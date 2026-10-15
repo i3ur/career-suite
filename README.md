@@ -8,10 +8,10 @@ Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/).
 
 ```bash
 npm install
-npm link        # optional: makes `learn` available everywhere
+npm link        # optional: run `learn` from any folder
 ```
 
-Without `npm link`, run `./bin/learn` from the repo root. Examples below use `learn`.
+`npm link` puts a `learn` command on your `PATH`. It always works on this repo's library, whichever folder you run it from (undo with `npm unlink -g self-education`). Without it, run `./bin/learn` from the repo root. Examples below use `learn`.
 
 ## Core ideas
 
