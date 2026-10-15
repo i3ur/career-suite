@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addSource, guessTypeFromUrl, titleFromFilename } from "../src/core/intake.ts";
+import { addSource, guessTypeFromUrl, sameUrl, titleFromFilename } from "../src/core/intake.ts";
 import { ItemError, Store, today } from "../src/core/store.ts";
 import { tempStore } from "./helpers.ts";
 
@@ -39,7 +39,21 @@ describe("titleFromFilename", () => {
   });
 });
 
+describe("sameUrl", () => {
+  it("treats a missing trailing slash on the host as the same page", () => {
+    expect(sameUrl("https://neovim.io", "https://neovim.io/")).toBe(true);
+    expect(sameUrl("https://a.com/x", "https://a.com/y")).toBe(false);
+    expect(sameUrl(null, "https://a.com/")).toBe(false);
+  });
+});
+
 describe("addSource", () => {
+  it("refuses a URL already stored without its trailing slash", async () => {
+    const store = tempStore();
+    store.save({ id: "neovim", type: "link", title: "Neovim", url: "https://neovim.io", added: "2026-09-03" });
+    await expect(addSource(store, "https://neovim.io/", { fetchTitle: false })).rejects.toThrow(/already tracked as "neovim"/);
+  });
+
   it("accepts a file inside the root when the root is reached through a symlink", async () => {
     const real = tempStore().root;
     mkdirSync(join(real, "books"));

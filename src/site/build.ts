@@ -72,14 +72,8 @@ export function buildSite(store: Store, outDir: string, now = new Date()): { pat
   return { path, count: items.length };
 }
 
-const PAGE = String.raw`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Learning library</title>
-<style>
-:root {
+/** Shared with `learn serve`, which renders the same look. */
+export const PAGE_STYLE = String.raw`:root {
   color-scheme: light dark;
   --bg: #f7f6f2; --surface: #ffffff; --text: #1d2125; --muted: #5a626b; --border: #dcd9d0;
   --accent: #2456a6; --focus: #1b5fd6;
@@ -139,7 +133,16 @@ ul.items { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap:
 .tag { color: var(--muted); }
 .empty { color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-</style>
+`;
+
+const PAGE = String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning library</title>
+<style>
+${PAGE_STYLE}</style>
 </head>
 <body>
 <main>

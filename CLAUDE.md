@@ -21,7 +21,7 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 - `books/` — PDF binaries, gitignored; items point at them via `file:`
 - `inbox/` — drop zone for new files (gitignored); `inbox/inbox.md` holds URLs to process
 - `site/` — generated dashboard, gitignored
-- `src/core` shared logic, `src/cli` the CLI, `src/site` dashboard builder, `tools/pdf_meta.py` PDF metadata (`uv run -q tools/pdf_meta.py FILE...`)
+- `src/core` shared logic, `src/cli` the CLI, `src/site` dashboard builder, `src/server` local web app + JSON API (`learn serve`; `/api` contract is relied on by the Chrome extension, don't change shapes), `tools/pdf_meta.py` PDF metadata (`uv run -q tools/pdf_meta.py FILE...`)
 - `.claude/skills/` — `/intake`, `/triage`, `/next`
 
 ## Rules
@@ -37,6 +37,7 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 ./bin/learn list [--all] [-l|--long] [-s status] [-p priority] [--tag t] [-q text]
 ./bin/learn show <id>   # all fields + notes of one item
 ./bin/learn next | stats | build
+./bin/learn serve [--port 7878] [--open]   # web app with write actions, 127.0.0.1 only
 npm test            # vitest
 npm run typecheck   # tsc --noEmit
 ```
