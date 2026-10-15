@@ -10,7 +10,11 @@ export function updateItem(store: Store, id: string, patch: Partial<ItemInput>, 
   const next: ItemInput = { ...item.meta, ...patch };
   if (patch.status) Object.assign(next, statusDates(item.meta.status, patch.status, next));
 
-  const meta = ItemSchema.parse(next);
+  const parsed = ItemSchema.safeParse(next);
+  if (!parsed.success) {
+    throw new ItemError(parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; "));
+  }
+  const meta = parsed.data;
   const saved = store.save(meta, notes ?? item.notes);
   // A type change moves the file to another folder.
   if (saved.path !== item.path) rmSync(join(store.root, item.path));
