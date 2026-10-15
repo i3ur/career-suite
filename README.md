@@ -111,6 +111,10 @@ Open Claude Code in this folder. It reads `CLAUDE.md` for the conventions, and t
 - **`/triage`** goes through `someday` items five at a time. Answer a whole batch in one line, e.g. `1 next, 2 note, 3 drop, 4-5 skip`. It also asks about items started more than 30 days ago.
 - **`/next`** recommends one thing to do now, with a reason, and offers to start it.
 
+## Chrome extension
+
+`extension/` holds a Manifest V3 extension that saves the current tab, or a ticked selection of the window's tabs, into the library with a chosen priority and tags. It talks to `learn serve`; if the server is down it can copy the URLs for `inbox/inbox.md` instead. Install and usage: [extension/README.md](extension/README.md).
+
 ## Item files
 
 Items live in `library/<type>/<id>.md`. The YAML header holds the fields; anything below it is your notes, free Markdown.
@@ -147,6 +151,7 @@ Fields left at their default are omitted. Prefer `learn` commands for field chan
 | `inbox/` | Drop zone for new files; `inbox/inbox.md` for URLs | only `inbox.md` |
 | `site/` | Generated dashboard | no |
 | `src/core/` | Shared logic: schema, store, queries, stats | yes |
+| `extension/` | Chrome extension (plain JS) | yes |
 | `src/cli/`, `src/site/` | The `learn` CLI and the dashboard builder | yes |
 | `tools/pdf_meta.py` | PDF page count, metadata and opening text as JSON | yes |
 | `.claude/skills/` | `/intake`, `/triage`, `/next` | yes |

@@ -1,0 +1,30 @@
+:root { color-scheme: light dark; --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#d8d8dc; --accent:#2f6fed; --ok:#1a7f37; --warn:#9a6700; --err:#c62828; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1e1e20; --fg:#f2f2f4; --muted:#9a9aa0; --line:#3a3a3e; --accent:#6c9bff; --ok:#4cc26a; --warn:#e0b341; --err:#ff7b72; } }
+* { box-sizing: border-box; }
+body { margin: 0; width: 420px; padding: 12px; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.modes { display: flex; gap: 4px; }
+.mode { border: 1px solid var(--line); background: none; color: inherit; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.mode.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#open-options { text-decoration: none; color: var(--muted); font-size: 16px; }
+.banner { border: 1px solid var(--warn); color: var(--warn); padding: 6px 8px; border-radius: 6px; margin-bottom: 10px; }
+code { font-family: ui-monospace, Menlo, monospace; }
+ul { list-style: none; margin: 0 0 10px; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+li:last-child { border-bottom: 0; }
+li input { margin-top: 3px; }
+li .body { min-width: 0; flex: 1; }
+li .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
+li .tag { font-size: 11px; white-space: nowrap; }
+.tag.saved { color: var(--ok); } .tag.exists { color: var(--warn); } .tag.error { color: var(--err); }
+li.disabled .title { opacity: .55; }
+.form { display: flex; gap: 8px; margin-bottom: 10px; }
+.form label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.grow { flex: 1; }
+select, input[type=text] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.actions { display: flex; align-items: center; gap: 8px; }
+button.primary { background: var(--accent); color: #fff; border: 0; padding: 6px 16px; border-radius: 6px; cursor: pointer; font: inherit; }
+button:disabled { opacity: .5; cursor: default; }
+#copy { border: 1px solid var(--line); background: none; color: inherit; padding: 6px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
+.muted { color: var(--muted); }
