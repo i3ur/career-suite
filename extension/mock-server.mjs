@@ -31,10 +31,25 @@ const tabs = [
   { id: 6, url: "chrome://extensions", title: "Extensions" },
   { id: 7, url: "file:///Users/me/notes.pdf", title: "notes.pdf" },
   { id: 8, url: "about:blank", title: "" },
+  { id: 9, url: "https://www.youtube.com/watch?v=course1", title: "Full course: Unity DOTS" },
+  { id: 10, url: "https://www.youtube.com/watch?v=cats", title: "Funny cats compilation" },
+  { id: 11, url: "https://arxiv.org/abs/2401.00001", title: "A paper on agents" },
+  { id: 12, url: "https://example.com/files/book.pdf", title: "book.pdf" },
+  { id: 13, url: "https://blog.example.org/posts/profiling", title: "Profiling in practice" },
+  { id: 14, url: "https://mail.google.com/mail/u/0/#inbox", title: "Inbox" },
+  { id: 15, url: "https://app.slack.com/client/T1/C1", title: "Slack" },
+  { id: 16, url: "https://www.google.com/search?q=cats", title: "cats - Google Search" },
+  { id: 17, url: "https://news.example.com/frontpage", title: "News front page" },
 ];
 window.chrome = {
   tabs: { query: async (f) => (f.active ? tabs.filter((t) => t.active) : tabs) },
-  storage: { sync: { get: async () => ({ server: q.get("server") || location.origin }), set: async () => {} } },
+  storage: {
+    sync: { get: async () => ({ server: q.get("server") || location.origin }), set: async () => {} },
+    local: {
+      get: async (k) => ({ [k]: JSON.parse(localStorage.getItem(k) || "null") ?? undefined }),
+      set: async (o) => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, JSON.stringify(v)); },
+    },
+  },
   runtime: { openOptionsPage() { location.href = "options.html" + location.search; } },
 };
 </script>`;
