@@ -2,6 +2,16 @@
 
 Manifest V3, plain JS/HTML/CSS, no build step. It sends tabs to the local server (`learn serve`), which adds them exactly like `learn add <url>`.
 
+## How it works
+
+```
+Chrome popup  --HTTP-->  learn serve (127.0.0.1:7878)  -->  library/<type>/<id>.md
+```
+
+A browser extension can't write files in your repo, so it talks to the local server. For each ticked tab the popup sends `POST /api/items` with the tab's URL and title. The server runs the same code as `learn add`: it creates the item (`on-shelf`, your priority, your tags) and refuses URLs already in the library. Then run `learn build` (or open the web app) to see the new items.
+
+When the popup opens it asks `GET /api/health`. If that fails, saving is disabled and you get the "copy URLs" fallback: paste the URLs into `inbox/inbox.md` and run `/intake`.
+
 ## Install
 
 1. Start the server: `learn serve` (listens on `http://127.0.0.1:7878`).
