@@ -1,6 +1,6 @@
 import { Command, InvalidArgumentError, Option } from "commander";
 import { addSource } from "../core/intake.ts";
-import { updateItem } from "../core/mutate.ts";
+import { renameItem, updateItem } from "../core/mutate.ts";
 import { filterItems, nextUp, sortItems } from "../core/query.ts";
 import { ITEM_TYPES, PRIORITIES, STATUSES, itemJsonSchema, type Item, type ItemInput, type Status } from "../core/schema.ts";
 import { computeStats } from "../core/stats.ts";
@@ -107,12 +107,13 @@ program
   .addOption(new Option("-t, --type <type>", `item type (${ITEM_TYPES.join(", ")})`).argParser(choice(ITEM_TYPES)))
   .option("--tags <list>", "comma-separated tags", splitList)
   .option("--title <title>", "title (default: fetched or derived from the source)")
+  .option("--id <id>", "item id (default: slug of the title)")
   .option("--no-fetch", "don't fetch the page title")
   .action(async (source, o) => {
     const extra: Partial<ItemInput> = {};
     if (o.priority) extra.priority = o.priority;
     if (o.tags) extra.tags = o.tags;
-    const item = await addSource(store, source, { title: o.title, type: o.type, fetchTitle: o.fetch, extra });
+    const item = await addSource(store, source, { id: o.id, title: o.title, type: o.type, fetchTitle: o.fetch, extra });
     console.log(formatItem(item));
   });
 
@@ -124,6 +125,13 @@ program
   .action((id, assignments: string[]) => {
     console.log(formatItem(updateItem(store, id, parseAssignments(assignments))));
   });
+
+program
+  .command("rename")
+  .description("change an item's id (renames the file, updates related links)")
+  .argument("<old-id>")
+  .argument("<new-id>")
+  .action((oldId, newId) => console.log(formatItem(renameItem(store, oldId, newId))));
 
 const SHORTCUTS: [string, Status, string][] = [
   ["start", "started", "mark an item as started"],

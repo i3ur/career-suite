@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { updateItem } from "../src/core/mutate.ts";
+import { renameItem, updateItem } from "../src/core/mutate.ts";
 import { ItemError, today } from "../src/core/store.ts";
 import { tempStore } from "./helpers.ts";
 
@@ -55,5 +55,31 @@ describe("updateItem", () => {
 
   it("throws ItemError for an unknown id", () => {
     expect(() => updateItem(seeded(), "nope", { status: "done" })).toThrow(ItemError);
+  });
+});
+
+describe("renameItem", () => {
+  const base = { type: "book" as const, title: "T", added: "2026-01-01" };
+
+  it("renames the file and rewrites related links in other items", () => {
+    const store = tempStore();
+    store.save({ ...base, id: "long-old-id" }, "notes kept");
+    store.save({ ...base, id: "companion", related: ["long-old-id"] });
+
+    const renamed = renameItem(store, "long-old-id", "short");
+    expect(renamed.path).toBe("library/book/short.md");
+    expect(existsSync(join(store.root, "library/book/long-old-id.md"))).toBe(false);
+    expect(store.get("short")?.notes).toBe("notes kept");
+    expect(store.get("companion")?.meta.related).toEqual(["short"]);
+  });
+
+  it("refuses a taken or invalid id and an unknown item", () => {
+    const store = tempStore();
+    store.save({ ...base, id: "a" });
+    store.save({ ...base, id: "b" });
+    expect(() => renameItem(store, "a", "b")).toThrow(/already taken/);
+    expect(() => renameItem(store, "a", "Not A Slug")).toThrow(ItemError);
+    expect(() => renameItem(store, "nope", "c")).toThrow(/no item/);
+    expect(store.get("a")).toBeDefined();
   });
 });

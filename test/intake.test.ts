@@ -40,6 +40,14 @@ describe("titleFromFilename", () => {
 });
 
 describe("addSource", () => {
+  it("uses an explicit id and refuses one that is taken", async () => {
+    const store = tempStore();
+    const item = await addSource(store, "https://example.com/long/path", { id: "short", fetchTitle: false });
+    expect(item.path).toBe("library/link/short.md");
+    await expect(addSource(store, "https://example.com/other", { id: "short", fetchTitle: false })).rejects.toThrow(/already taken/);
+    expect(store.get("short")?.meta.url).toBe("https://example.com/long/path");
+  });
+
   it("adds a URL without fetching a title", async () => {
     const store = tempStore();
     const item = await addSource(store, "https://www.youtube.com/watch/abc/", { fetchTitle: false });

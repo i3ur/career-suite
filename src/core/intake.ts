@@ -46,6 +46,8 @@ function decodeEntities(s: string): string {
 }
 
 export interface AddOptions {
+  /** Explicit id; default is a slug of the title. */
+  id?: string;
   title?: string;
   type?: ItemType;
   fetchTitle?: boolean;
@@ -77,6 +79,12 @@ export async function addSource(store: Store, source: string, opts: AddOptions =
   }
 
   input = { ...input, ...opts.extra };
-  input.id = input.id || store.uniqueId(input.title);
+  if (opts.id) {
+    // An explicit id must be free: save() would otherwise silently overwrite that item.
+    if (items.some((i) => i.meta.id === opts.id)) throw new ItemError(`id "${opts.id}" is already taken`);
+    input.id = opts.id;
+  } else {
+    input.id = store.uniqueId(input.title);
+  }
   return store.save(input);
 }

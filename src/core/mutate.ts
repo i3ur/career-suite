@@ -28,3 +28,24 @@ function statusDates(from: Status, to: Status, meta: ItemInput): Partial<ItemInp
   if (to === "done" || to === "dropped") return { finished: meta.finished ?? d };
   return { started: null, finished: null }; // back on the shelf
 }
+
+/** Changes an item's id: renames its file and rewrites `related` references in other items. */
+export function renameItem(store: Store, oldId: string, newId: string): Item {
+  const items = store.items();
+  const item = items.find((i) => i.meta.id === oldId);
+  if (!item) throw new ItemError(`no item with id "${oldId}"`);
+  if (items.some((i) => i.meta.id === newId)) throw new ItemError(`id "${newId}" is already taken`);
+
+  const parsed = ItemSchema.safeParse({ ...item.meta, id: newId });
+  if (!parsed.success) throw new ItemError(`invalid id "${newId}": ${parsed.error.issues[0].message}`);
+  const saved = store.save(parsed.data, item.notes);
+  rmSync(join(store.root, item.path));
+
+  for (const other of items) {
+    if (other.meta.related.includes(oldId)) {
+      const related = other.meta.related.map((r) => (r === oldId ? newId : r));
+      store.save({ ...other.meta, related }, other.notes);
+    }
+  }
+  return saved;
+}
