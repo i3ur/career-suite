@@ -34,7 +34,8 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 ## Commands
 
 ```
-./bin/learn list [--all] [-s status] [-p priority] [--tag t] [-q text]
+./bin/learn list [--all] [-l|--long] [-s status] [-p priority] [--tag t] [-q text]
+./bin/learn show <id>   # all fields + notes of one item
 ./bin/learn next | stats | build
 npm test            # vitest
 npm run typecheck   # tsc --noEmit

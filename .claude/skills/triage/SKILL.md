@@ -7,9 +7,9 @@ description: Decide priorities for the backlog. Use when the user says /triage, 
 
 Walk the backlog and set priorities; the user decides every item.
 
-1. **Stale started items first**: `./bin/learn list -s started`. For each whose `started` date is more than 30 days ago (`grep -H '^started:' library/*/<id>.md`; `learn list` doesn't show dates), ask: keep / shelve (`./bin/learn shelve <id>`) / drop (`./bin/learn drop <id>`).
-2. **Someday items**: `./bin/learn list -p someday -s on-shelf`, sorted newest `added` first (`grep -H '^added:' library/*/*.md | sort -t: -k3 -r`). Take batches of 5.
-3. For each item in a batch show: id, title, tags, summary, added date. Ask for one of:
+1. **Stale started items first**: `./bin/learn list -s started`. For each whose `started` date is more than 30 days ago (`./bin/learn list -s started -l` shows the dates), ask: keep / shelve (`./bin/learn shelve <id>`) / drop (`./bin/learn drop <id>`).
+2. **Someday items**: `./bin/learn list -p someday -s on-shelf -l` (shows added date and summary); order newest `added` first. Take batches of 5. Use `./bin/learn show <id>` if you need the goal or notes.
+3. For each item in a batch show: id, title, tags, summary, added date (all in the `-l` output). Ask for one of:
    - `today` / `next` / `someday` (keep) / `note` → `./bin/learn set <id> priority=<value>`
    - `drop` → `./bin/learn drop <id>`
    - `skip` → leave untouched

@@ -8,7 +8,7 @@ import { ITEM_TYPES, PRIORITIES, STATUSES, itemJsonSchema, type Item, type ItemI
 import { computeStats } from "../core/stats.ts";
 import { ItemError, Store } from "../core/store.ts";
 import { buildSite } from "../site/build.ts";
-import { formatItem, formatList, formatStats } from "./format.ts";
+import { formatDetail, formatItem, formatList, formatStats } from "./format.ts";
 
 // LEARN_ROOT lets you point the CLI at a scratch copy of the library.
 const store = new Store(process.env.LEARN_ROOT);
@@ -80,10 +80,21 @@ program
   .option("--tag <tag...>", "only items having all these tags")
   .option("-q, --query <text>", "search title, author, summary, tags")
   .option("-a, --all", "include done and dropped items")
+  .option("-l, --long", "also show dates and summary under each item")
   .action((o) => {
     const status = o.status ?? (o.all ? undefined : ["started", "on-shelf"]);
     const items = filterItems(load(), { status, priority: o.priority, type: o.type, tag: o.tag, text: o.query });
-    console.log(formatList(sortItems(items)));
+    console.log(formatList(sortItems(items), o.long));
+  });
+
+program
+  .command("show")
+  .description("print one item in full: all fields and notes")
+  .argument("<id>", "item id")
+  .action((id) => {
+    const item = store.get(id);
+    if (!item) throw new ItemError(`no item with id "${id}"`);
+    console.log(formatDetail(item));
   });
 
 program

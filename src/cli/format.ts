@@ -17,8 +17,39 @@ export function formatItem({ meta }: Item): string {
   return `${mark} ${prio} ${paint("dim", meta.type.padEnd(7))} ${title}${tags}  ${paint("gray", meta.id)}`;
 }
 
-export function formatList(items: Item[]): string {
-  return items.length ? items.map(formatItem).join("\n") : paint("gray", "(nothing here)");
+/** The row plus an indented, dimmed line with dates and summary (`learn list --long`). */
+export function formatItemLong(item: Item): string {
+  const { added, started, finished, summary } = item.meta;
+  const dates = [`added ${added}`, started && `started ${started}`, finished && `finished ${finished}`].filter(Boolean).join("  ");
+  return `${formatItem(item)}\n    ${paint("dim", summary ? `${dates} — ${summary}` : dates)}`;
+}
+
+export function formatList(items: Item[], long = false): string {
+  return items.length ? items.map(long ? formatItemLong : formatItem).join("\n") : paint("gray", "(nothing here)");
+}
+
+/** Every non-empty field plus the Markdown notes (`learn show`). */
+export function formatDetail({ meta, notes }: Item): string {
+  const row = (label: string, value: string | null | undefined) => (value ? `${paint("bold", label.padEnd(9))} ${value}` : null);
+  const lines = [
+    paint("bold", meta.title),
+    row("id", meta.id),
+    row("type", meta.type),
+    row("status", `${STATUS_MARK[meta.status]} ${meta.status}`),
+    row("priority", paint(PRIORITY_STYLE[meta.priority], meta.priority)),
+    row("author", meta.author),
+    row("url", meta.url),
+    row("file", meta.file),
+    row("tags", meta.tags.length ? meta.tags.map((t) => `#${t}`).join(" ") : null),
+    row("goal", meta.goal),
+    row("added", meta.added),
+    row("started", meta.started),
+    row("finished", meta.finished),
+    row("summary", meta.summary),
+    row("related", meta.related.length ? meta.related.join(", ") : null),
+  ].filter((l): l is string => l !== null);
+  const body = notes.trim();
+  return body ? `${lines.join("\n")}\n\n${body}` : lines.join("\n");
 }
 
 export function formatStats(s: Stats): string {

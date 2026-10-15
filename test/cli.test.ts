@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -110,5 +110,42 @@ describe("status shortcuts", () => {
     const r = learn("start", "ghost");
     expect(r.code).toBe(1);
     expect(r.err).toContain("ghost");
+  });
+});
+
+describe("learn show", () => {
+  it("prints all non-empty fields and the notes", () => {
+    addBook();
+    learn("set", "deep-work", "author=Cal Newport", "summary=Focus matters", "goal=ship more");
+    const file = join(root, "library", "book", "deep-work.md");
+    appendFileSync(file, "\nMy notes here\n");
+    const r = learn("show", "deep-work");
+    expect(r.code).toBe(0);
+    for (const s of ["Deep Work", "deep-work", "Cal Newport", "books/Deep_Work.pdf", "#focus #work", "ship more", "Focus matters", "My notes here"]) {
+      expect(r.out).toContain(s);
+    }
+    expect(r.out).toMatch(/added\s+\d{4}-\d{2}-\d{2}/);
+    expect(r.out).not.toMatch(/^started/m);
+    expect(r.out).not.toMatch(/^url/m);
+  });
+
+  it("fails on an unknown id with a one-line error", () => {
+    const r = learn("show", "nope");
+    expect(r.code).toBe(1);
+    expect(r.err.trim().split("\n")).toEqual(['error: no item with id "nope"']);
+  });
+});
+
+describe("learn list --long", () => {
+  it("adds a dates + summary line under each row", () => {
+    addBook();
+    learn("set", "deep-work", "summary=Focus matters");
+    learn("start", "deep-work");
+    const lines = learn("list", "--long").out.trimEnd().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Deep Work");
+    expect(lines[1]).toMatch(/^ {4}added \d{4}-\d{2}-\d{2}  started \d{4}-\d{2}-\d{2} — Focus matters$/);
+    expect(learn("list", "-l").out).toBe(learn("list", "--long").out);
+    expect(learn("list").out.trimEnd().split("\n")).toHaveLength(1);
   });
 });
