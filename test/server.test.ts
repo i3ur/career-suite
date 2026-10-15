@@ -50,6 +50,15 @@ describe("reads", () => {
     expect((await fetch(`${base}/api/items?status=bogus`)).status).toBe(400);
   });
 
+  it("matches a stored URL without trailing slash against the browser's normalised one", async () => {
+    store.save({ id: "neovim", type: "link", title: "Neovim", url: "https://neovim.io", added: "2026-09-03" });
+    const found = await (await fetch(`${base}/api/items?url=${encodeURIComponent("https://neovim.io/")}`)).json();
+    expect(found.map((i: any) => i.meta.id)).toEqual(["neovim"]);
+    const dup = await fetch(`${base}/api/items`, json("POST", { source: "https://neovim.io/" }));
+    expect(dup.status).toBe(409);
+    expect(await dup.json()).toMatchObject({ id: "neovim" });
+  });
+
   it("gets one item or 404", async () => {
     const res = await fetch(`${base}/api/items/post`);
     expect((await res.json()).meta.title).toBe("A post");

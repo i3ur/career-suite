@@ -16,6 +16,23 @@ export function guessTypeFromUrl(url: URL): ItemType {
   return "link";
 }
 
+/**
+ * True when two URLs point at the same page once normalised: "https://neovim.io" and
+ * "https://neovim.io/" are equal. Older items (e.g. migrated ones) store URLs as typed,
+ * while browsers and `new URL()` add the trailing slash.
+ */
+export function sameUrl(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const norm = (u: string) => {
+    try {
+      return new URL(u).href;
+    } catch {
+      return u;
+    }
+  };
+  return norm(a) === norm(b);
+}
+
 /** Turns "Level_up_your_code_e-book.pdf" into "Level up your code e-book". */
 export function titleFromFilename(name: string): string {
   return basename(name, extname(name)).replace(/_+/g, " ").replace(/\s+/g, " ").trim();
@@ -62,7 +79,7 @@ export async function addSource(store: Store, source: string, opts: AddOptions =
 
   if (/^https?:\/\//i.test(source)) {
     const url = new URL(source);
-    const dup = items.find((i) => i.meta.url === url.href);
+    const dup = items.find((i) => sameUrl(i.meta.url, url.href));
     if (dup) throw new ItemError(`already tracked as "${dup.meta.id}"`);
     const fetched = opts.title || opts.fetchTitle === false ? null : await fetchPageTitle(url.href);
     const title = opts.title ?? fetched ?? url.hostname + url.pathname.replace(/\/$/, "");

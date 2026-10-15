@@ -1,7 +1,7 @@
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, relative, resolve, sep, isAbsolute } from "node:path";
-import { addSource } from "../core/intake.ts";
+import { addSource, sameUrl } from "../core/intake.ts";
 import { updateItem } from "../core/mutate.ts";
 import { filterItems, sortItems } from "../core/query.ts";
 import { ITEM_TYPES, PRIORITIES, STATUSES, type Item, type ItemInput } from "../core/schema.ts";
@@ -116,7 +116,7 @@ export function createApp(store: Store, opts: ServerOptions = {}) {
       text: q.get("q") || undefined,
     });
     const exact = q.get("url");
-    if (exact !== null) items = items.filter((i) => i.meta.url === exact || i.meta.url === safeHref(exact));
+    if (exact !== null) items = items.filter((i) => sameUrl(i.meta.url, exact));
     return sortItems(items);
   }
 
@@ -249,10 +249,3 @@ export function createApp(store: Store, opts: ServerOptions = {}) {
   };
 }
 
-function safeHref(s: string): string | null {
-  try {
-    return new URL(s).href;
-  } catch {
-    return null;
-  }
-}
