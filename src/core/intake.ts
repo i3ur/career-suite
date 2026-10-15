@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Item, ItemInput, ItemType } from "./schema.ts";
 import { ItemError, Store, today } from "./store.ts";
@@ -70,7 +70,8 @@ export async function addSource(store: Store, source: string, opts: AddOptions =
   } else {
     const abs = isAbsolute(source) ? source : resolve(process.cwd(), source);
     if (!existsSync(abs) || !statSync(abs).isFile()) throw new ItemError(`not a file or URL: ${source}`);
-    const file = relative(store.root, abs);
+    // Compare real paths: on macOS /var is a symlink to /private/var, so equal locations can be spelled differently.
+    const file = relative(realpathSync(store.root), realpathSync(abs));
     if (file === ".." || file.startsWith(`..${sep}`) || isAbsolute(file)) throw new ItemError(`file must live inside the repo (e.g. books/): ${source}`);
     const dup = items.find((i) => i.meta.file === file);
     if (dup) throw new ItemError(`already tracked as "${dup.meta.id}"`);

@@ -1,0 +1,149 @@
+# self-education
+
+A personal library for everything I want to learn from: books, links, videos, podcasts, courses and practice projects. Each item is a small Markdown file in git. The `learn` CLI reads and changes those files, `learn build` turns them into a dashboard page, and Claude skills handle the fiddly parts (cataloguing new material, prioritising, picking what's next).
+
+## Setup
+
+Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/).
+
+```bash
+npm install
+npm link        # optional: makes `learn` available everywhere
+```
+
+Without `npm link`, run `./bin/learn` from the repo root. Examples below use `learn`.
+
+## Core ideas
+
+Every item has a **status** (where it is) and a **priority** (how much you want it).
+
+| Status | Meaning |
+|---|---|
+| `on-shelf` | Saved, not started (default) |
+| `started` | Reading / watching / working on it |
+| `done` | Finished |
+| `dropped` | Abandoned on purpose (kept for the record) |
+
+| Priority | Meaning |
+|---|---|
+| `today` | Read today |
+| `next` | Should be next |
+| `someday` | Interesting, maybe sometime (default) |
+| `note` | Just keep a note of it (tools, references) |
+
+Each item has a short **id** like `unity-profiling-guide`. It's the file name and what you type in commands. Types: `book`, `link`, `video`, `podcast`, `course`, `project`.
+
+Changing status fills in dates for you: `start` sets `started`, `done`/`drop` set `finished`, `shelve` clears both.
+
+## Daily use
+
+**What should I do now?**
+```bash
+learn next                 # today items, then next items
+```
+
+**Start and finish something**
+```bash
+learn start dotnet-interview-prep-guide
+learn done dotnet-interview-prep-guide
+```
+
+**Save something new**
+```bash
+learn add https://example.com/great-article                  # type and title guessed
+learn add https://youtu.be/abc123 -p next --tags ai-agents   # becomes a video
+learn add books/new-book.pdf --id short-id --title "Proper Title"
+```
+URLs get their page title fetched (use `--no-fetch` offline). Files must be inside the repo, normally in `books/`. Duplicates are refused.
+
+**Change things**
+```bash
+learn set neovim priority=note
+learn set five-dysfunctions-of-a-team tags=leadership,teams author="Patrick Lencioni"
+learn set some-id goal=null                  # null or empty clears a field
+learn drop some-id                           # or: shelve, start, done
+learn rename long-generated-id short-id      # also fixes `related` links
+```
+
+**Look around**
+```bash
+learn list                       # open items (started + on-shelf)
+learn list -l                    # ...with dates and summaries
+learn list --all                 # include done and dropped
+learn list -p today,next         # filter by priority
+learn list -t book --tag unity   # by type and tag
+learn list -q interview          # text search
+learn show unity-profiling-guide # everything about one item, plus notes
+learn stats                      # counts, done this month, top tags
+```
+Filters combine; `-s`, `-p` and `-t` take comma lists.
+
+**Dashboard**
+```bash
+learn build --open
+```
+Writes `site/index.html`: a "Next up" strip, items grouped by status, and filters by type, priority, tag and text. The filter is kept in the URL, so you can bookmark a view. Book titles link to the local PDFs. Re-run `build` after changes; the page is generated, never edited.
+
+## With Claude Code
+
+Open Claude Code in this folder. It reads `CLAUDE.md` for the conventions, and three skills are available:
+
+- **`/intake`** catalogues new material. Drop PDFs in `inbox/` or `books/`, or paste URLs into `inbox/inbox.md`, then run it. Claude reads each file or page, proposes id, title, author, tags and a one-line summary, and waits for your OK before adding anything.
+- **`/triage`** goes through `someday` items five at a time. Answer a whole batch in one line, e.g. `1 next, 2 note, 3 drop, 4-5 skip`. It also asks about items started more than 30 days ago.
+- **`/next`** recommends one thing to do now, with a reason, and offers to start it.
+
+## Item files
+
+Items live in `library/<type>/<id>.md`. The YAML header holds the fields; anything below it is your notes, free Markdown.
+
+```markdown
+---
+id: five-dysfunctions-of-a-team
+type: book
+title: The Five Dysfunctions of a Team
+author: Patrick Lencioni
+file: books/lencioni.pdf
+status: on-shelf
+priority: someday
+tags:
+  - leadership
+  - teams
+added: 2025-02-16
+summary: Leadership fable on the five behaviours that undermine teams (242 pages).
+related:
+  - overcoming-five-dysfunctions
+---
+
+My notes go here.
+```
+
+Fields left at their default are omitted. Prefer `learn` commands for field changes (they validate input and keep dates right). Editing the notes by hand is the normal way to take notes. If a file is broken, `learn` warns about that file and keeps working with the rest. `learn schema` prints every field and its allowed values.
+
+## Folders
+
+| Path | What | In git |
+|---|---|---|
+| `library/` | Item files, the source of truth | yes |
+| `books/` | PDFs and other binaries; items point at them via `file:` | no |
+| `inbox/` | Drop zone for new files; `inbox/inbox.md` for URLs | only `inbox.md` |
+| `site/` | Generated dashboard | no |
+| `src/core/` | Shared logic: schema, store, queries, stats | yes |
+| `src/cli/`, `src/site/` | The `learn` CLI and the dashboard builder | yes |
+| `tools/pdf_meta.py` | PDF page count, metadata and opening text as JSON | yes |
+| `.claude/skills/` | `/intake`, `/triage`, `/next` | yes |
+
+## Tips
+
+- **Try things safely:** `LEARN_ROOT=/tmp/copy learn ...` runs against a copy of the repo layout instead of the real library.
+- **Book files are never renamed:** an item's id and title are independent of the file name, so `book2.pdf` can stay `book2.pdf`.
+- **Commit your library changes like code.** Git history is your reading log, and your undo.
+
+## Development
+
+```bash
+npm test            # vitest
+npm run typecheck   # tsc --noEmit
+uv run tools/pdf_meta.py books/*.pdf --chars 500
+```
+
+Roadmap and tickets: [Linear project](https://linear.app/i3ur/project/self-education-593308560aec). Next up: OpenRouter enrichment, a local web app, a Telegram bot, and a Chrome extension.

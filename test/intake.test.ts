@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addSource, guessTypeFromUrl, titleFromFilename } from "../src/core/intake.ts";
-import { ItemError, today } from "../src/core/store.ts";
+import { ItemError, Store, today } from "../src/core/store.ts";
 import { tempStore } from "./helpers.ts";
 
 // Guard against accidental network calls.
@@ -40,6 +40,21 @@ describe("titleFromFilename", () => {
 });
 
 describe("addSource", () => {
+  it("accepts a file inside the root when the root is reached through a symlink", async () => {
+    const real = tempStore().root;
+    mkdirSync(join(real, "books"));
+    writeFileSync(join(real, "books", "a.pdf"), "x");
+    const linkDir = mkdtempSync(join(tmpdir(), "self-education-link-"));
+    const link = join(linkDir, "root");
+    symlinkSync(real, link);
+    try {
+      const item = await addSource(new Store(link), join(real, "books", "a.pdf"));
+      expect(item.meta.file).toBe(join("books", "a.pdf"));
+    } finally {
+      rmSync(linkDir, { recursive: true }); // removes the link, not its target
+    }
+  });
+
   it("uses an explicit id and refuses one that is taken", async () => {
     const store = tempStore();
     const item = await addSource(store, "https://example.com/long/path", { id: "short", fetchTitle: false });
