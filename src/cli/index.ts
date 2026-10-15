@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { join, resolve } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { addSource } from "../core/intake.ts";
 import { renameItem, updateItem } from "../core/mutate.ts";
@@ -5,6 +7,7 @@ import { filterItems, nextUp, sortItems } from "../core/query.ts";
 import { ITEM_TYPES, PRIORITIES, STATUSES, itemJsonSchema, type Item, type ItemInput, type Status } from "../core/schema.ts";
 import { computeStats } from "../core/stats.ts";
 import { ItemError, Store } from "../core/store.ts";
+import { buildSite } from "../site/build.ts";
 import { formatItem, formatList, formatStats } from "./format.ts";
 
 // LEARN_ROOT lets you point the CLI at a scratch copy of the library.
@@ -98,6 +101,18 @@ program
   .command("schema")
   .description("print the item JSON Schema")
   .action(() => console.log(JSON.stringify(itemJsonSchema(), null, 2)));
+
+program
+  .command("build")
+  .description("generate the static dashboard (site/index.html)")
+  .option("-o, --out <dir>", "output directory (default: site/ in the library root)")
+  .option("--open", "open the page in the default browser (macOS)")
+  .action((o) => {
+    for (const e of store.loadAll().errors) console.error(`warning: ${e.message}`);
+    const { path, count } = buildSite(store, o.out ? resolve(o.out) : join(store.root, "site"));
+    console.log(`wrote ${path} (${count} items)`);
+    if (o.open) spawn("open", [path], { stdio: "ignore", detached: true }).unref();
+  });
 
 program
   .command("add")
