@@ -84,6 +84,25 @@ learn build --open
 ```
 Writes `site/index.html`: a "Next up" strip, items grouped by status, and filters by type, priority, tag and text. The filter is kept in the URL, so you can bookmark a view. Book titles link to the local PDFs. Re-run `build` after changes; the page is generated, never edited.
 
+## Web app
+
+```bash
+learn serve --open        # http://127.0.0.1:7878, Ctrl-C to stop; --port to change
+```
+Same look as the dashboard, but live and editable: start / done / drop / shelve buttons, a priority dropdown, an Edit panel for tags and Markdown notes, and an "Add URL" box (the page title is fetched for you). Changes are written straight to the Markdown files; there is no build step. It listens on 127.0.0.1 only.
+
+It also exposes a small JSON API (used by the Chrome extension), all under `/api`:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/items` | all items; filters `status`, `priority`, `type`, `tag`, `q`, `url` (exact) |
+| `GET /api/items/:id` | one item, or 404 |
+| `POST /api/items` | `{source, title?, priority?, tags?, type?, id?}` → 201, 409 `{error, id}` if already tracked, 400 |
+| `PATCH /api/items/:id` | partial fields (status, priority, tags, title, author, goal, summary, type, url, file) and/or `notes` |
+| `GET /api/health` | `{ok: true, version}` |
+
+An item is `{meta, notes, path}`; errors are `{error}`. Writes must be `Content-Type: application/json` and may only come from the page itself or a `chrome-extension://` origin; other websites get 403. `GET /files/:id` serves an item's local file (only from inside the repo).
+
 ## With Claude Code
 
 Open Claude Code in this folder. It reads `CLAUDE.md` for the conventions, and three skills are available:
@@ -146,4 +165,4 @@ npm run typecheck   # tsc --noEmit
 uv run tools/pdf_meta.py books/*.pdf --chars 500
 ```
 
-Roadmap and tickets: [Linear project](https://linear.app/i3ur/project/self-education-593308560aec). Next up: OpenRouter enrichment, a local web app, a Telegram bot, and a Chrome extension.
+Roadmap and tickets: [Linear project](https://linear.app/i3ur/project/self-education-593308560aec). Next up: OpenRouter enrichment, a Telegram bot, and a Chrome extension.
