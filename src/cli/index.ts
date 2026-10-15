@@ -7,6 +7,7 @@ import { filterItems, nextUp, sortItems } from "../core/query.ts";
 import { ITEM_TYPES, PRIORITIES, STATUSES, itemJsonSchema, type Item, type ItemInput, type Status } from "../core/schema.ts";
 import { computeStats } from "../core/stats.ts";
 import { ItemError, Store } from "../core/store.ts";
+import { DEFAULT_PORT, createApp } from "../server/server.ts";
 import { buildSite } from "../site/build.ts";
 import { formatDetail, formatItem, formatList, formatStats } from "./format.ts";
 
@@ -123,6 +124,23 @@ program
     const { path, count } = buildSite(store, o.out ? resolve(o.out) : join(store.root, "site"));
     console.log(`wrote ${path} (${count} items)`);
     if (o.open) spawn("open", [path], { stdio: "ignore", detached: true }).unref();
+  });
+
+program
+  .command("serve")
+  .description("run the local web app (127.0.0.1 only) with write actions")
+  .option("-P, --port <n>", "port to listen on", (v) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > 65535) throw new InvalidArgumentError("expected a port number");
+    return n;
+  }, DEFAULT_PORT)
+  .option("--open", "open the page in the default browser (macOS)")
+  .action(async (o) => {
+    for (const e of store.loadAll().errors) console.error(`warning: ${e.message}`);
+    const port = await createApp(store).listen(o.port);
+    const url = `http://127.0.0.1:${port}/`;
+    console.log(`serving ${store.root} at ${url} (Ctrl-C to stop)`);
+    if (o.open) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
   });
 
 program
