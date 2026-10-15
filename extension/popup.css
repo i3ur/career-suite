@@ -9,7 +9,12 @@ header { display: flex; align-items: center; justify-content: space-between; mar
 #open-options { text-decoration: none; color: var(--muted); font-size: 16px; }
 .banner { border: 1px solid var(--warn); color: var(--warn); padding: 6px 8px; border-radius: 6px; margin-bottom: 10px; }
 code { font-family: ui-monospace, Menlo, monospace; }
-ul { list-style: none; margin: 0 0 10px; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+#tabs { max-height: 300px; overflow-y: auto; margin-bottom: 10px; }
+ul { list-style: none; margin: 0 0 6px; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+details.group > summary { cursor: pointer; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 4px 0; }
+details.call > summary { color: var(--warn); }
+details.suggested > summary { color: var(--ok); }
+li .reason { font-size: 11px; color: var(--muted); font-style: italic; }
 li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 li:last-child { border-bottom: 0; }
 li input { margin-top: 3px; }

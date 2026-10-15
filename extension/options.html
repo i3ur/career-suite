@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Library extension options</title>
   <link rel="stylesheet" href="popup.css">
-  <style>body { width: 360px; }</style>
+  <style>body { width: 420px; } table { width: 100%; border-collapse: collapse; margin: 6px 0; } td, th { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--line); font-size: 12px; } button.small { font-size: 11px; }</style>
 </head>
 <body>
   <label class="grow">Server URL
@@ -12,6 +12,12 @@
   </label>
   <p class="muted">Run <code>learn serve</code> to start it. Only 127.0.0.1 and localhost are permitted by the extension.</p>
   <div class="actions"><button id="save" class="primary">Save</button><span id="status" class="muted"></span></div>
+
+  <h3>Learned sites</h3>
+  <p class="muted">From your past choices in "All tabs" mode. With 3+ observations a site you usually save is pre-ticked, one you usually skip is not.</p>
+  <table id="sites"></table>
+  <p id="no-sites" class="muted" hidden>Nothing learned yet.</p>
+  <button id="reset-all">Reset all</button>
   <script type="module" src="options.js"></script>
 </body>
 </html>
