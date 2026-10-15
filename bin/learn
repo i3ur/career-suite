@@ -1,0 +1,4 @@
+#!/bin/sh
+# Thin launcher so `npm link` exposes `learn` globally.
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+exec "$DIR/node_modules/.bin/tsx" "$DIR/src/cli/index.ts" "$@"
