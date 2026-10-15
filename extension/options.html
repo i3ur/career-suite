@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Library extension options</title>
+  <link rel="stylesheet" href="popup.css">
+  <style>body { width: 360px; }</style>
+</head>
+<body>
+  <label class="grow">Server URL
+    <input id="server" type="text" placeholder="http://127.0.0.1:7878">
+  </label>
+  <p class="muted">Run <code>learn serve</code> to start it. Only 127.0.0.1 and localhost are permitted by the extension.</p>
+  <div class="actions"><button id="save" class="primary">Save</button><span id="status" class="muted"></span></div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
