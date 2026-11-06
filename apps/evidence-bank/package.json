@@ -1,0 +1,13 @@
+{
+  "name": "@career/evidence-bank",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evidence Bank app (placeholder until phase 3)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@career/core": "*"
+  }
+}

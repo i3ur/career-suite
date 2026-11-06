@@ -1,0 +1,10 @@
+{
+  "name": "@career/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared data format and file access for the career apps",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

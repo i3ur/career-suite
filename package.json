@@ -1,0 +1,27 @@
+{
+  "name": "career-suite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Career products: Evidence Bank, CV and Letters, Applications, Self Education, Gap Checker",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bank": "tsx packages/core/src/cli.ts",
+    "bank:compare": "tsx packages/core/scripts/compare-with-python.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.4"
+  }
+}
