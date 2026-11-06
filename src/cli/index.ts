@@ -11,8 +11,8 @@ import { DEFAULT_PORT, createApp } from "../server/server.ts";
 import { buildSite } from "../site/build.ts";
 import { formatDetail, formatItem, formatList, formatStats } from "./format.ts";
 
-// LEARN_ROOT lets you point the CLI at a scratch copy of the library.
-const store = new Store(process.env.LEARN_ROOT);
+// LEARN_ROOT points the CLI at a scratch copy; CAREER_DATA (or .career-data) at the shared data folder.
+const store = Store.fromEnv();
 
 /** Loads items, printing (not failing on) any broken files. */
 function load(): Item[] {
@@ -121,7 +121,7 @@ program
   .option("--open", "open the page in the default browser (macOS)")
   .action((o) => {
     for (const e of store.loadAll().errors) console.error(`warning: ${e.message}`);
-    const { path, count } = buildSite(store, o.out ? resolve(o.out) : join(store.root, "site"));
+    const { path, count } = buildSite(store, o.out ? resolve(o.out) : join(store.filesRoot, "site"));
     console.log(`wrote ${path} (${count} items)`);
     if (o.open) spawn("open", [path], { stdio: "ignore", detached: true }).unref();
   });

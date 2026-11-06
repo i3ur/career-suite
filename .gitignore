@@ -9,3 +9,7 @@ books/*
 inbox/*
 !inbox/.gitkeep
 !inbox/inbox.md
+.career-data
+
+# Items live in the data folder (../career-data/library); library here is a link to it
+/library

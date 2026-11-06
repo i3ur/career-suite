@@ -17,7 +17,7 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 
 ## Where things live
 
-- `library/` — items (tracked in git)
+- `library/` — items. When `CAREER_DATA` (or a gitignored `.career-data` file holding the path) is set, items live in the shared data folder instead, `~/work/career-data/library/`; `books/`, `inbox/` and `site/` stay here and `file:` paths stay relative to this repo. `library` in this repo is a gitignored link to that folder
 - `books/` — PDF binaries, gitignored; items point at them via `file:`
 - `inbox/` — drop zone for new files (gitignored); `inbox/inbox.md` holds URLs to process
 - `site/` — generated dashboard, gitignored

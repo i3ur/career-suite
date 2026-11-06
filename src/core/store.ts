@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
+import { dataRoot } from "./data-root.ts";
 import { ITEM_TYPES, ItemSchema, type Item, type ItemInput, type ItemMeta } from "./schema.ts";
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -62,7 +63,27 @@ export function today(): string {
 }
 
 export class Store {
-  constructor(readonly root: string = REPO_ROOT) {}
+  /**
+   * @param root folder holding `library/` (the item files)
+   * @param filesRoot folder that item `file:` paths are relative to (books/, inbox/, site/); defaults to `root`
+   */
+  constructor(
+    readonly root: string = REPO_ROOT,
+    readonly filesRoot: string = root,
+  ) {}
+
+  /**
+   * The store the CLI and server use:
+   * - LEARN_ROOT: a scratch copy holding everything (library/, books/, ...);
+   * - else the shared data folder (CAREER_DATA, or a `.career-data` file in this repo) holds library/,
+   *   while books/, inbox/ and site/ stay in this repo;
+   * - else everything in this repo.
+   */
+  static fromEnv(env: NodeJS.ProcessEnv = process.env): Store {
+    if (env.LEARN_ROOT) return new Store(env.LEARN_ROOT);
+    const data = dataRoot(env);
+    return data ? new Store(data, REPO_ROOT) : new Store(REPO_ROOT);
+  }
 
   get libraryDir() {
     return join(this.root, "library");

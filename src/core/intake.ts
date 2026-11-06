@@ -88,7 +88,7 @@ export async function addSource(store: Store, source: string, opts: AddOptions =
     const abs = isAbsolute(source) ? source : resolve(process.cwd(), source);
     if (!existsSync(abs) || !statSync(abs).isFile()) throw new ItemError(`not a file or URL: ${source}`);
     // Compare real paths: on macOS /var is a symlink to /private/var, so equal locations can be spelled differently.
-    const file = relative(realpathSync(store.root), realpathSync(abs));
+    const file = relative(realpathSync(store.filesRoot), realpathSync(abs));
     if (file === ".." || file.startsWith(`..${sep}`) || isAbsolute(file)) throw new ItemError(`file must live inside the repo (e.g. books/): ${source}`);
     const dup = items.find((i) => i.meta.file === file);
     if (dup) throw new ItemError(`already tracked as "${dup.meta.id}"`);

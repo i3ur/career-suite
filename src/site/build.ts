@@ -23,7 +23,7 @@ function hrefFor(item: Item, store: Store, outDir: string): string | null {
   const { url, file } = item.meta;
   if (url && /^https?:\/\//i.test(url)) return url;
   if (file) {
-    const rel = relative(resolve(outDir), resolve(store.root, file));
+    const rel = relative(resolve(outDir), resolve(store.filesRoot, file));
     return rel.split(sep).map(encodeURIComponent).join("/");
   }
   return null;

@@ -158,6 +158,7 @@ Fields left at their default are omitted. Prefer `learn` commands for field chan
 
 ## Tips
 
+- **Shared data folder:** set `CAREER_DATA=~/work/career-data` (or write that path into a `.career-data` file here) and items are read from and written to `~/work/career-data/library/`, next to the Evidence Bank. PDFs stay in this repo's `books/`.
 - **Try things safely:** `LEARN_ROOT=/tmp/copy learn ...` runs against a copy of the repo layout instead of the real library.
 - **Book files are never renamed:** an item's id and title are independent of the file name, so `book2.pdf` can stay `book2.pdf`.
 - **Commit your library changes like code.** Git history is your reading log, and your undo.

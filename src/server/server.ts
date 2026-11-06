@@ -140,7 +140,7 @@ export function createApp(store: Store, opts: ServerOptions = {}) {
     }
     try {
       // Relative file paths mean "inside the library root", not wherever the server was started.
-      const src = /^https?:\/\//i.test(source) || isAbsolute(source) ? source : resolve(store.root, source);
+      const src = /^https?:\/\//i.test(source) || isAbsolute(source) ? source : resolve(store.filesRoot, source);
       return await addSource(store, src, { id, title, type, fetchTitle, extra });
     } catch (e) {
       if (!(e instanceof ItemError)) throw e;
@@ -168,9 +168,9 @@ export function createApp(store: Store, opts: ServerOptions = {}) {
   function serveFile(res: ServerResponse, id: string) {
     const rel = getItem(id).meta.file;
     if (!rel) throw new HttpError(404, "item has no local file");
-    const abs = resolve(store.root, rel);
+    const abs = resolve(store.filesRoot, rel);
     if (!existsSync(abs) || !statSync(abs).isFile()) throw new HttpError(404, "file not found");
-    const back = relative(realpathSync(store.root), realpathSync(abs));
+    const back = relative(realpathSync(store.filesRoot), realpathSync(abs));
     if (back === ".." || back.startsWith(`..${sep}`) || isAbsolute(back)) throw new HttpError(404, "file not found");
     res.writeHead(200, { "Content-Type": FILE_TYPES[extname(abs).toLowerCase()] ?? "application/octet-stream", "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff" });
     createReadStream(abs).pipe(res);
