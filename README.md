@@ -3,11 +3,13 @@
 Code for the career products that replace Career Tracker one app at a time (see the "Career products: migration roadmap" doc). Your data lives in a separate private repo, `~/work/career-data`; nothing personal goes in this one.
 
 ```
+home/                 home screen: `npm start` opens it, it links every product
 apps/evidence-bank/   Evidence Bank app (empty until phase 3)
 packages/core/        shared data format and file access (@career/core)
+packages/ui/          shared UI kit: layout, buttons, tables, cards, badges (@career/ui)
 ```
 
-Later steps add `apps/cv-letters`, `apps/applications`, `apps/self-education`, `services/gap-checker`, `tools/cv-render` and `home/`.
+Later steps add `apps/cv-letters`, `apps/applications`, `apps/self-education`, `services/gap-checker` and `tools/cv-render`.
 
 ## Setup
 
@@ -21,6 +23,9 @@ export CAREER_DATA=~/work/career-data   # or: echo ~/work/career-data > .career-
 ## Commands
 
 ```bash
+npm start                     # home screen at http://127.0.0.1:5170, opens the browser (--port N, --no-open)
+npm run status                # what runs: the home screen and each tool, with pid
+npm run stop                  # stop the home screen and every tool it started (-- gap-checker: just that tool)
 npm run check                 # typecheck + tests; run before every commit
 npm run bank -- stats         # record counts of the bank in the data folder
 npm run bank -- show CLM-...  # one record or note as JSON
@@ -31,6 +36,31 @@ npm run bank -- convert --to DIR [--plan F]  # today's bank -> Bank v2 under DIR
 ```
 
 There is no CI: run `npm run check` yourself, or let the agent run it when it changes code. `bank:compare` needs `~/work/career-tracker` (or `--career-tracker DIR`) and `python3`; it is not part of `check` because it reads your real data.
+
+## Home screen
+
+`npm start` runs one process (`home/src/server/main.ts`): a JSON API under `/api` and Vite for the React page, which reloads when you change its code. It runs under `tsx watch`, so it also restarts by itself when server code changes (`home/src/server`, `packages/core`); tools it started keep running through a restart. The page lists every product (`home/src/products.ts`) and shows the Bank v2 counts from the data folder.
+
+It also runs the tools you use today until their new apps exist: Career Tracker (`make scan serve`, port 8765), Gap Checker (`pnpm dev`, port 3000) and Self Education (`npm run learn -- serve`, port 7878). Each has Start, Stop and Log on the page, and a dot that shows whether something listens on its port, with the pid and whether the home screen started it.
+
+- A tool the home screen starts runs in the background in its own process group; its pid file and log are in `career-suite/.run/`.
+- Ctrl-C on `npm start` stops the home screen and every tool it started. `npm run stop` does the same from another terminal.
+- Stop on the page, or `npm run stop -- <tool>`, also stops a tool you started yourself (found through `lsof` on its port).
+
+API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (only from the page itself: other origins get 403), `GET /api/tools/<id>/log`.
+
+## @career/ui
+
+React components every app shares, styled by `@career/ui/styles.css` (import it once per app). Colours are CSS variables on `:root` that follow the system light or dark mode; every class starts with `ck-`.
+
+- Layout: `AppShell` (top bar with the suite name and app links, then the page), `Page` (title, description, actions), `Section`, `Grid`.
+- `Button`: `primary`, `secondary` or `ghost`, `sm` or `md`; with `href` it renders a link.
+- `Card` (title, badge on the right, footer), `Stat` and `Stats` for counts.
+- `Badge` (`neutral`, `good`, `warn`, `bad`, `info`) and `StatusDot`.
+- `Table`: typed columns (`cell` renders a cell, `numeric` right-aligns), rows, and a message when empty.
+- `EmptyState` and `Message` (info, warning, error).
+
+Add a component when a second app needs it; app-only styles stay in the app.
 
 ## @career/core
 

@@ -1,0 +1,20 @@
+/* Home-only styles. Anything a second app needs moves into @career/ui. */
+.home-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.home-start {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.home-desc {
+  color: var(--ck-muted);
+  margin: 0 0 12px;
+}
+.home-note {
+  margin-top: 12px;
+  font-size: 13px;
+}

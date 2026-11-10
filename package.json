@@ -9,9 +9,13 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "home"
   ],
   "scripts": {
+    "start": "tsx watch --clear-screen=false --exclude \"home/src/client/**\" home/src/server/main.ts",
+    "status": "tsx home/src/server/cli.ts status",
+    "stop": "tsx home/src/server/cli.ts stop",
     "check": "npm run typecheck && npm test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -21,8 +25,11 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
+    "vite": "^8.3.6",
     "vitest": "^5.0.4"
   }
 }

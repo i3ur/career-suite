@@ -7,3 +7,5 @@
 - Do not commit or push without the user's go-ahead.
 - Bank v2 files are written only through `serializeEntity`/`writeEntity` (or fixed with `bank fmt`), so they stay in canonical form. Run `npm run bank -- check` on a v2 bank after changing it.
 - The Zod schemas in `src/bank-v2/schemas.ts` are the Bank v2 contract. After changing one, update the field order in `src/bank-v2/kinds.ts` and run `npm run schemas`; never edit `packages/core/schemas/*.json` by hand.
+- UI: React, served by Vite through `npm start` (no build step). Shared components and styles live in `packages/ui` (`@career/ui`); use its components and `--ck-*` colour tokens rather than new ones, and move a component there once a second app needs it. UI tests render to static markup (`react-dom/server`), no browser needed.
+- `packages/core` stays free of React and browser code, so command-line tools and services can use it.

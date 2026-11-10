@@ -1,0 +1,130 @@
+/**
+ * `npm start`: serves the home screen at http://127.0.0.1:5170 and opens it.
+ * One process: a small JSON API under /api, and Vite for the page (it reloads
+ * the page when you change its code). `npm start` runs it under `tsx watch`,
+ * which restarts it when server code changes (SIGTERM): tools it started keep
+ * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP) or
+ * `npm run stop` stop it and every tool it started. Flags: --port N, --no-open.
+ */
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { createServer as createViteServer } from "vite";
+import { HOME_PID_FILE, type HomePidFile } from "./home-pid.ts";
+import { ProcessManager, ToolError } from "./processes.ts";
+import { summary } from "./summary.ts";
+
+export const DEFAULT_PORT = 5170;
+const HOST = "127.0.0.1";
+const HOME_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+function openBrowser(url: string): void {
+  const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+  spawn(command, [url], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    options: { port: { type: "string" }, "no-open": { type: "boolean" } },
+  });
+  const port = values.port ? Number(values.port) : DEFAULT_PORT;
+  const origin = `http://${HOST}:${port}`;
+  const processes = new ProcessManager();
+
+  async function handleApi(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const path = new URL(req.url ?? "/", origin).pathname;
+    if (req.method === "GET" && path === "/api/summary") return sendJson(res, 200, await summary(processes));
+
+    const log = path.match(/^\/api\/tools\/([a-z-]+)\/log$/);
+    if (req.method === "GET" && log) {
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+      res.end(processes.log(log[1]!) || "No log yet: the home screen hasn't started this tool.\n");
+      return;
+    }
+
+    const action = path.match(/^\/api\/tools\/([a-z-]+)\/(start|stop)$/);
+    if (req.method === "POST" && action) {
+      // Only this page may start or stop things, never another website open in the browser.
+      if (req.headers.origin !== origin) return sendJson(res, 403, { error: "requests must come from the home screen" });
+      const [, id, verb] = action;
+      const status = verb === "start" ? await processes.start(id!) : await processes.stop(id!);
+      return sendJson(res, 200, status);
+    }
+    sendJson(res, 404, { error: `no such endpoint: ${req.method} ${path}` });
+  }
+
+  const vite = await createViteServer({
+    root: HOME_ROOT,
+    configFile: false,
+    appType: "spa",
+    logLevel: "warn",
+    server: { middlewareMode: true },
+  });
+
+  const server = createHttpServer((req, res) => {
+    if (req.url?.startsWith("/api/")) {
+      handleApi(req, res).catch((error: Error) =>
+        sendJson(res, error instanceof ToolError ? 409 : 500, { error: error.message }),
+      );
+      return;
+    }
+    vite.middlewares(req, res);
+  });
+
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    console.error(error.code === "EADDRINUSE" ? `Port ${port} is busy: is the home screen already running? npm run status shows it.` : error.message);
+    process.exit(1);
+  });
+
+  const pidFile = join(processes.runDir, HOME_PID_FILE);
+  // Under `tsx watch` the parent stays the same across restarts: open the browser only on the first run.
+  let previous: Partial<HomePidFile> = {};
+  try {
+    previous = JSON.parse(readFileSync(pidFile, "utf8")) as HomePidFile;
+  } catch {
+    // first run
+  }
+  const restarted = previous.parentPid === process.ppid;
+
+  server.listen(port, HOST, () => {
+    const url = `${origin}/`;
+    mkdirSync(processes.runDir, { recursive: true });
+    const file: HomePidFile = { pid: process.pid, parentPid: process.ppid, url, startedAt: new Date().toISOString() };
+    writeFileSync(pidFile, JSON.stringify(file) + "\n");
+    if (restarted) {
+      console.log(`Restarted after a code change: ${url}`);
+      return;
+    }
+    console.log(`Career suite home: ${url}`);
+    console.log(`Restarts by itself when server code changes. Ctrl-C stops it and every tool it started. Logs: ${processes.runDir}`);
+    if (!values["no-open"]) openBrowser(url);
+  });
+
+  let stopping = false;
+  /** `all`: stop the tools too and forget this run; otherwise only this process ends (a restart). */
+  const stop = async (all: boolean) => {
+    if (stopping) return;
+    stopping = true;
+    if (all) {
+      const stopped = await processes.stopManaged();
+      if (stopped.length) console.log(`Stopped ${stopped.join(", ")}`);
+      rmSync(pidFile, { force: true });
+    }
+    server.close();
+    await vite.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", () => void stop(true));
+  process.on("SIGHUP", () => void stop(true));
+  process.on("SIGTERM", () => void stop(false));
+}
+
+await main();

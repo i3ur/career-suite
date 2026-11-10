@@ -1,0 +1,14 @@
+{
+  "name": "@career/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared UI kit for the career apps: layout, buttons, tables, cards, badges",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  }
+}

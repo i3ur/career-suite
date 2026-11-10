@@ -1,0 +1,13 @@
+{
+  "name": "@career/home",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Home screen: starts the suite and links every product",
+  "dependencies": {
+    "@career/core": "*",
+    "@career/ui": "*",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}
