@@ -38,6 +38,8 @@ export interface ConversionLog {
   linksDropped: { from: string; to: string; reason: string }[];
   linksAdded: { from: string; to: string }[];
   roleBodies: { id: string; body: string }[];
+  /** Role id → the `cv_note` the plan gave it. */
+  cvNotes: { id: string; note: string }[];
   filePreambles: { file: string; text: string; keptAs?: string }[];
   proseFiles: { file: string; to: string }[];
   noteFieldsDropped: { id: string; field: string; value: string }[];
@@ -90,6 +92,7 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     linksDropped: [],
     linksAdded: [],
     roleBodies: [],
+    cvNotes: [],
     filePreambles: [],
     proseFiles: [],
     noteFieldsDropped: [],
@@ -222,6 +225,8 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
   }
   for (const record of old.ofKind("Role")) {
     if (record.body) log.roleBodies.push({ id: record.id, body: record.body });
+    const cvNote = plan.roleNotes?.[record.id];
+    if (cvNote) log.cvNotes.push({ id: record.id, note: cvNote });
     write({
       id: record.id,
       kind: "role",

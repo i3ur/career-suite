@@ -33,8 +33,8 @@ export function renderReport(input: {
   const { log, issues, oldCounts } = input;
   const summary = summarize(issues);
   const out: string[] = [];
-  out.push(`# Bank v2 dry run, ${input.date}`, "");
-  out.push(`From \`${input.from}\` to \`${input.to}\`. Statements, wordings, notes and stories are copied word for word; only the structure changes.`, "");
+  out.push(`# Bank v2 conversion, ${input.date}`, "");
+  out.push(`From \`${input.from}\` to Bank v2: \`bank/\` and \`cv-letters/\`. Statements, wordings, notes and stories are copied word for word; only the structure changes.`, "");
   out.push(
     `**bank check on the result:** ${summary.errors} errors, ${summary.warnings} warnings.`,
     "",
@@ -87,8 +87,10 @@ export function renderReport(input: {
   out.push(table(["Open item", "Went to"], log.backlog.filter((b) => b.status === "open").map((b) => [b.id, b.to])));
 
   out.push("## Text that has no place in v2", "");
-  out.push("Role notes (decided: drop; a CV instruction can become the Role's `cv_note` field):", "");
-  out.push(table(["Role", "Text"], log.roleBodies.map((r) => [r.id, short(r.body, 300)])));
+  out.push("Role notes (decided: drop; a CV instruction can become the Role's `cv_note` field). In this bank they were section headings over the Role's Guardrails:", "");
+  out.push(table(["Role", "Text"], log.roleBodies.map((r) => [r.id, short(r.body.replace(/\s+/g, " ").trim(), 300)])));
+  out.push(`Roles given a \`cv_note\` by the plan (${log.cvNotes.length}):`, "");
+  out.push(table(["Role", "cv_note"], log.cvNotes.map((r) => [r.id, r.note])));
   out.push("Notes at the top of files (decided: drop, unless the plan keeps one for CV and Letters):", "");
   out.push(table(["File", "Text", "Kept as"], log.filePreambles.map((p) => [p.file, short(p.text, 300), p.keptAs ?? "dropped"])));
   out.push("Prose files:", "");
