@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "question.schema.json",
+  "title": "Entities Review question",
+  "description": "A missing fact to ask you about. Lives in review/questions/ until answered.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "missing_competency",
+    "question"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^Q-[A-Z0-9]+(-[A-Z0-9]+)*$"
+    },
+    "kind": {
+      "const": "question"
+    },
+    "target_role": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "missing_competency": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "question": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "priority": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "links": {
+      "$ref": "common.schema.json#/$defs/idList"
+    }
+  }
+}

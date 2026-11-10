@@ -25,6 +25,9 @@ npm run check                 # typecheck + tests; run before every commit
 npm run bank -- stats         # record counts of the bank in the data folder
 npm run bank -- show CLM-...  # one record or note as JSON
 npm run bank:compare          # TypeScript reader vs Career Tracker's Python validator, record by record
+npm run bank -- check --bank DIR             # check a Bank v2 folder (exit 1 on errors; --strict: wording warnings are errors)
+npm run bank -- fmt --bank DIR               # rewrite Bank v2 files in canonical form
+npm run bank -- convert --to DIR [--plan F]  # today's bank -> Bank v2 under DIR, with REPORT.md (dry run; never touches the data folder)
 ```
 
 There is no CI: run `npm run check` yourself, or let the agent run it when it changes code. `bank:compare` needs `~/work/career-tracker` (or `--career-tracker DIR`) and `python3`; it is not part of `check` because it reads your real data.
@@ -32,5 +35,15 @@ There is no CI: run `npm run check` yourself, or let the agent run it when it ch
 ## @career/core
 
 `readBank(dir)` reads today's bank format (Career Tracker's `bank/`) into a `Bank`: raw records (`kind`, `id`, `fields`, `body`, `file`, `line`), the confirmed notes, typed views (`claims()`, `roles()`, `stories()`, `guardrails()`, `positionings()`, `backlog()`, `situation()`), `eligibleClaims()` (the one eligibility query every app uses), and links in both directions. It reads exactly what `tools/validate_bank.py` reads. Validation and writing come in roadmap step 0.4.
+
+### Bank v2 (`v2` namespace)
+
+Format `evidence-bank/2` (roadmap step 0.7). One Markdown file per entity, `<folder>/<id>.md`, YAML frontmatter for the fields and a body for free text. The folder is the status: `claims/`, `roles/`, `projects/`, `stories/`, `situation/`, `notes/` and `log/` hold confirmed entities; `review/questions/` holds open questions; `sources/` holds the files entities cite. `bank.md` carries the format version, and readers refuse a version they don't support.
+
+- `v2.readBankV2(dir)`: entities, typed `claims()` and `roles()`, `eligibleClaims()`, one-way links with computed `linksTo()`.
+- `v2.serializeEntity` / `v2.writeEntity`: canonical form (fixed field order, block lists, no folding); reading then writing gives the same text. Every YAML scalar is read as text (failsafe schema); Python readers should use `yaml.BaseLoader`.
+- `packages/core/schemas/`: one JSON Schema per kind, plus `bank.md` and CV positioning.
+- `v2.checkBank(dir)`: the schemas, then filename = id, ids unique, links resolve, cited notes and source files exist, and as warnings: each wording against its statement (no number the statement lacks, no verb stronger than the statement's), printed Claims without a wording, non-canonical files, passed `review_after`, facts not `checked` for 12 months.
+- `v2.convertBank(oldBank, outDir, plan)`: today's format to v2. The plan (where open Backlog items go, which Projects to create) is personal, so it lives in the data folder.
 
 `resolveDataRoot()` finds the data folder: `CAREER_DATA`, else the first line of `.career-data` in the repo root.

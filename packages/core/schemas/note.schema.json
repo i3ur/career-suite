@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "note.schema.json",
+  "title": "Confirmed note",
+  "description": "The record of one review: what you confirmed, when and from which source. The body holds the confirmed words.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "date",
+    "title"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "kind": {
+      "const": "note"
+    },
+    "date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "title": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "source": {
+      "enum": [
+        "cv",
+        "story",
+        "gap",
+        "manual",
+        "conversation"
+      ]
+    },
+    "supersedes": {
+      "$ref": "common.schema.json#/$defs/noteId"
+    }
+  }
+}

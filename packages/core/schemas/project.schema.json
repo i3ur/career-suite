@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "project.schema.json",
+  "title": "Project",
+  "description": "A product or project, at a job (role) or personal. Claims about it link to it.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^PROJ-[A-Z0-9]+(-[A-Z0-9]+)*$"
+    },
+    "kind": {
+      "const": "project"
+    },
+    "name": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "role": {
+      "type": "string",
+      "pattern": "^ROLE-[A-Z0-9]+-[0-9]{4}$"
+    },
+    "personal": {
+      "$ref": "common.schema.json#/$defs/boolString"
+    },
+    "when": {
+      "type": "string",
+      "pattern": "^\\d{4}(-\\d{2})?(/(\\d{4}(-\\d{2})?|present))?$"
+    },
+    "stack": {
+      "$ref": "common.schema.json#/$defs/idList"
+    },
+    "outcome": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "links": {
+      "$ref": "common.schema.json#/$defs/idList"
+    },
+    "sources": {
+      "$ref": "common.schema.json#/$defs/sources"
+    },
+    "checked": {
+      "$ref": "common.schema.json#/$defs/date"
+    }
+  }
+}

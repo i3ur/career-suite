@@ -1,0 +1,265 @@
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readBank, v2 } from "../src/index.ts";
+
+const SAMPLE_V2 = join(import.meta.dirname, "fixtures", "sample-bank-v2");
+const SAMPLE_V1 = join(import.meta.dirname, "fixtures", "sample-bank");
+const TODAY = "2026-03-01";
+
+function copySample(): string {
+  const dir = join(mkdtempSync(join(tmpdir(), "bank-v2-")), "bank");
+  cpSync(SAMPLE_V2, dir, { recursive: true });
+  return dir;
+}
+
+function allFiles(dir: string, prefix = ""): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? allFiles(path, `${prefix}${name}/`) : [`${prefix}${name}`];
+  });
+}
+
+const codes = (issues: v2.CheckIssue[]) => [...new Set(issues.map((issue) => issue.code))].sort();
+
+describe("Bank v2 reader", () => {
+  const bank = v2.readBankV2(SAMPLE_V2);
+
+  it("reads one entity per file from every kind's folder", () => {
+    expect(bank.settings?.format).toBe("evidence-bank/2");
+    expect(bank.counts()).toEqual({ claim: 4, role: 1, project: 1, story: 1, situation: 1, note: 2, question: 1, log: 1 });
+    expect(bank.issues).toEqual([]);
+  });
+
+  it("gives typed Claims with every scalar as text", () => {
+    const go = bank.claims().find((claim) => claim.id === "CLM-SKILL-GO-01")!;
+    expect(go).toMatchObject({ type: "skill", level: "strong", wording: ["Go: backend services"], checked: "2026-02-03" });
+    expect(bank.roles()[0]).toMatchObject({ id: "ROLE-ACME-2020", start: "2020-03", end: "present" });
+  });
+
+  it("has one eligibility query: every Claim in claims/ is confirmed, visibility filters", () => {
+    expect(bank.eligibleClaims().map((claim) => claim.id)).toEqual(["CLM-ACME-API-01", "CLM-ACME-TITLE-01", "CLM-SKILL-GO-01"]);
+    expect(bank.eligibleClaims({ visibility: "application_only" }).map((claim) => claim.id)).toEqual(["CLM-APP-GLOBEX-MOTIVATION-01"]);
+    expect(bank.eligibleClaims({ roleTag: "go" }).map((claim) => claim.id)).toEqual(["CLM-SKILL-GO-01"]);
+  });
+
+  it("computes reverse links, so a Role's Claims are not listed twice", () => {
+    expect(bank.linksTo("ROLE-ACME-2020")).toEqual(
+      expect.arrayContaining(["CLM-ACME-API-01", "CLM-ACME-TITLE-01", "CLM-SKILL-GO-01", "PROJ-ACME-PAYMENTS", "STORY-ACME-OUTAGE"]),
+    );
+    expect(bank.linksFrom("PROJ-ACME-PAYMENTS")).toEqual(["ROLE-ACME-2020", "CLM-SKILL-GO-01"]);
+  });
+
+  it("refuses a format it does not support", () => {
+    const dir = copySample();
+    writeFileSync(join(dir, "bank.md"), "---\nformat: evidence-bank/3\n---\n");
+    expect(() => v2.readBankV2(dir)).toThrow(v2.BankFormatError);
+    expect(codes(v2.checkBank(dir, { today: TODAY }).issues)).toEqual(["format"]);
+  });
+});
+
+describe("Bank v2 writer", () => {
+  it("reading then writing leaves every sample file unchanged", () => {
+    for (const entity of v2.readBankV2(SAMPLE_V2).entities) {
+      expect(v2.serializeEntity(entity), entity.file).toBe(entity.text);
+    }
+  });
+
+  it("writes an entity to its kind's folder in canonical form", () => {
+    const dir = copySample();
+    const file = v2.writeEntity(dir, {
+      id: "CLM-ACME-ONCALL-01",
+      kind: "claim",
+      fields: {
+        statement: "Was on call for payments: 2024, true",
+        evidence: ["UCN-2026-02-03-acme-api"],
+        role_tags: ["staff_tl"],
+        type: "experience",
+        visibility: "private",
+        wording: [],
+        as_of: "2024",
+      },
+      body: "",
+    });
+    expect(file).toBe("claims/CLM-ACME-ONCALL-01.md");
+    const text = readFileSync(join(dir, file), "utf8");
+    expect(text).toBe(
+      [
+        "---",
+        "id: CLM-ACME-ONCALL-01",
+        "kind: claim",
+        "type: experience",
+        '"statement": "Was on call for payments: 2024, true"',
+        "visibility: private",
+        "role_tags:",
+        "  - staff_tl",
+        "evidence:",
+        "  - UCN-2026-02-03-acme-api",
+        "as_of: 2024",
+        "---",
+        "",
+      ].join("\n").replace('"statement": ', "statement: "),
+    );
+    const again = v2.parseEntityFile(text);
+    expect(again.fields.as_of).toBe("2024");
+    expect(v2.serializeEntity(again)).toBe(text);
+  });
+
+  it("reports a file without frontmatter instead of failing", () => {
+    const dir = copySample();
+    writeFileSync(join(dir, "claims", "CLM-BROKEN-01.md"), "no frontmatter\n");
+    const { issues } = v2.checkBank(dir, { today: TODAY });
+    expect(issues).toContainEqual(expect.objectContaining({ level: "error", code: "parse", file: "claims/CLM-BROKEN-01.md" }));
+  });
+});
+
+describe("bank check", () => {
+  it("passes the sample bank with no errors or warnings", () => {
+    expect(v2.checkBank(SAMPLE_V2, { today: TODAY }).issues).toEqual([]);
+  });
+
+  it("checks every entity against its kind's JSON Schema", () => {
+    expect(v2.schemaNames()).toEqual(["bank", "claim", "log", "note", "positioning", "project", "question", "role", "situation", "story"]);
+    expect(v2.validate("claim", { id: "CLM-X-01", kind: "claim", type: "experience", visibility: "public_cv", role_tags: ["staff_tl"], evidence: ["UCN-2026-01-02-x"], attribution: "sole" })).toEqual([
+      "missing field statement",
+      "unknown field attribution",
+    ]);
+    expect(v2.validate("role", { id: "ROLE-ACME", kind: "role", employer: "Acme", title: "Eng", start: "2020", end: "soon" })).toEqual([
+      "id: must match pattern \"^ROLE-[A-Z0-9]+-[0-9]{4}$\"",
+      "end: must match pattern \"^\\d{4}(-\\d{2}(-\\d{2})?)?$\"",
+      "end: must be equal to constant",
+    ]);
+  });
+
+  it("finds what a schema can't: location, duplicates, links, notes, sources", () => {
+    const dir = copySample();
+    const claim = (id: string, extra: string) =>
+      `---\nid: ${id}\nkind: claim\ntype: experience\nstatement: Fixed 3 bugs.\nvisibility: private\nrole_tags:\n  - staff_tl\n${extra}---\n`;
+    writeFileSync(join(dir, "claims", "CLM-ACME-MOVED-01.md"), claim("CLM-ACME-OTHER-01", "evidence:\n  - UCN-2026-02-03-acme-api\n"));
+    writeFileSync(join(dir, "stories", "CLM-ACME-TITLE-01.md"), claim("CLM-ACME-TITLE-01", "evidence:\n  - UCN-2026-02-03-acme-api\n"));
+    writeFileSync(
+      join(dir, "claims", "CLM-ACME-LINKS-01.md"),
+      claim("CLM-ACME-LINKS-01", "links:\n  - ROLE-GONE-2020\nevidence:\n  - UCN-2026-09-09-missing\nsources:\n  - sources/missing.pdf\n"),
+    );
+    const { issues } = v2.checkBank(dir, { today: TODAY });
+    expect(issues.filter((i) => i.level === "error").map((i) => `${i.code} ${i.file}`).sort()).toEqual([
+      "duplicate-id stories/CLM-ACME-TITLE-01.md",
+      "evidence claims/CLM-ACME-LINKS-01.md",
+      "link claims/CLM-ACME-LINKS-01.md",
+      "location claims/CLM-ACME-MOVED-01.md",
+      "location stories/CLM-ACME-TITLE-01.md",
+      "source claims/CLM-ACME-LINKS-01.md",
+    ]);
+  });
+
+  it("warns on wordings that don't match their statement, and --strict makes them errors", () => {
+    const dir = copySample();
+    const path = join(dir, "claims", "CLM-ACME-API-01.md");
+    const text = readFileSync(path, "utf8").replace("  - Built about 12 internal APIs\n", "  - Led 15 internal APIs\n");
+    writeFileSync(path, text);
+    const title = join(dir, "claims", "CLM-ACME-TITLE-01.md");
+    writeFileSync(title, readFileSync(title, "utf8").replace(/wording:\n  - .*\n/, ""));
+    const { issues } = v2.checkBank(dir, { today: TODAY });
+    expect(issues.map((i) => `${i.level} ${i.code} ${i.id}`).sort()).toEqual([
+      "warning wording-missing CLM-ACME-TITLE-01",
+      "warning wording-number CLM-ACME-API-01",
+      "warning wording-verb CLM-ACME-API-01",
+    ]);
+    expect(v2.checkBank(dir, { today: TODAY, strict: true }).issues.every((i) => i.level === "error")).toBe(true);
+  });
+
+  it("warns on files not in canonical form, passed review dates and stale facts", () => {
+    const dir = copySample();
+    const path = join(dir, "claims", "CLM-SKILL-GO-01.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("level: strong\n", "").replace("type: skill\n", "type: skill\nlevel: strong\n"));
+    const { issues } = v2.checkBank(dir, { today: "2027-03-01" });
+    expect(issues.map((i) => `${i.code} ${i.id}`).sort()).toEqual([
+      "not-canonical CLM-SKILL-GO-01",
+      "stale CLM-ACME-API-01",
+      "stale CLM-ACME-TITLE-01",
+      "stale CLM-APP-GLOBEX-MOTIVATION-01",
+      "stale CLM-SKILL-GO-01",
+    ]);
+  });
+});
+
+describe("wording checks", () => {
+  it("compares numbers", () => {
+    expect(v2.numbersIn("from 1,300 MB to ~750 MB, 1.3 GB, 80k MAU")).toEqual(["1300", "750", "1.3", "80"]);
+    expect(v2.checkWording("Interviewed 12 candidates in 2023.", "Interviewed 12 candidates")).toEqual([]);
+    expect(v2.checkWording("Interviewed 12 candidates.", "Interviewed 13 candidates")[0]?.code).toBe("wording-number");
+  });
+
+  it("allows no verb stronger than the statement's strongest", () => {
+    expect(v2.checkWording("Helped build the CI pipeline.", "Built the CI pipeline")[0]?.code).toBe("wording-verb");
+    expect(v2.checkWording("Led a team of 3 and built the CI pipeline.", "Built the CI pipeline")).toEqual([]);
+    expect(v2.checkWording("C# is the primary language.", "Used C# daily")).toEqual([]);
+  });
+});
+
+describe("convertBank", () => {
+  it("converts today's sample bank into a v2 bank that passes bank check", () => {
+    const out = join(mkdtempSync(join(tmpdir(), "convert-")), "out");
+    const log = v2.convertBank(readBank(SAMPLE_V1), out, {
+      backlog: { "BLG-ACME-CLOUD-01": "gap" },
+      projects: [{ id: "PROJ-ACME-PAYMENTS", name: "Acme Payments", role: "ROLE-ACME-2020", claims: ["CLM-ACME-API-01"] }],
+      roleNotes: { "ROLE-ACME-2020": "Compress unless relevant." },
+      keepFileNotes: { "experience/acme-2020.md": "acme" },
+    });
+    expect(allFiles(out).sort()).toEqual([
+      "bank/bank.md",
+      "bank/claims/CLM-ACME-API-01.md",
+      "bank/claims/CLM-ACME-TITLE-01.md",
+      "bank/claims/CLM-SKILL-GO-01.md",
+      "bank/notes/UCN-2026-01-02-acme-title.md",
+      "bank/notes/UCN-2026-02-03-acme-api.md",
+      "bank/projects/PROJ-ACME-PAYMENTS.md",
+      "bank/roles/ROLE-ACME-2020.md",
+      "bank/situation/SIT-CURRENT.md",
+      "bank/sources/.gitkeep",
+      "bank/stories/STORY-ACME-OUTAGE.md",
+      "cv-letters/notes/acme.md",
+      "cv-letters/positioning/POS-STAFF-TL.md",
+      "to-gaps/BLG-ACME-CLOUD-01.md",
+    ]);
+    expect(log.claimsDeleted).toEqual([{ id: "CLM-ACME-OLD-01", supersededBy: "CLM-ACME-API-01" }]);
+    expect(log.guardrailsDropped.map((g) => g.id)).toEqual(["GRD-ACME-NO-MGMT"]);
+    expect(log.droppedClaimFields).toEqual({ attribution: 3, hedges: 1, guardrails: 1 });
+    expect(log.problems).toEqual(["CLM-SKILL-GO-01: status unresolved converted as confirmed"]);
+
+    const bank = v2.readBankV2(join(out, "bank"));
+    const api = bank.claims().find((claim) => claim.id === "CLM-ACME-API-01")!;
+    expect(api).toMatchObject({
+      statement: "Built about 12 internal APIs.",
+      wording: ["Built about 12 internal APIs"],
+      roleTags: ["staff_tl", "solution_architecture"],
+      links: ["ROLE-ACME-2020", "PROJ-ACME-PAYMENTS"],
+      evidence: ["source: chatgpt-interviews-2026", "UCN-2026-01-02-acme-title"],
+      checked: "2026-01-02",
+    });
+    expect(bank.get("ROLE-ACME-2020")!.fields).toEqual({
+      employer: "Acme",
+      title: "Software Engineer",
+      start: "2020-03",
+      end: "present",
+      cv_note: "Compress unless relevant.",
+    });
+    const errors = v2.checkBank(join(out, "bank"), { today: TODAY }).issues.filter((i) => i.level === "error");
+    expect(errors).toEqual([]);
+    rmSync(out, { recursive: true });
+  });
+
+  it("refuses to write into a folder that is not empty", () => {
+    const out = mkdtempSync(join(tmpdir(), "convert-"));
+    writeFileSync(join(out, "x"), "");
+    expect(() => v2.convertBank(readBank(SAMPLE_V1), out)).toThrow(/not empty/);
+  });
+});
+
+describe("wording checks on real-world shapes", () => {
+  it("ignores numbers that are names and verbs that are nouns", () => {
+    expect(v2.numbersIn("real-time 3D and 2D, 80k MAU, 1.3m installs, Unity 6")).toEqual(["80", "1.3", "6"]);
+    expect(v2.checkWording("Passed a gating review with a paper prototype.", "Passed a gating review instead of a playable build")).toEqual([]);
+  });
+});

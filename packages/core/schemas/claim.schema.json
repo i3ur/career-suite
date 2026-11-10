@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "claim.schema.json",
+  "title": "Claim",
+  "description": "One fact about you: the unit every CV line, letter line and gap match cites.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "type",
+    "statement",
+    "visibility",
+    "role_tags",
+    "evidence"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^CLM-[A-Z0-9]+(-[A-Z0-9]+)+$"
+    },
+    "kind": {
+      "const": "claim"
+    },
+    "type": {
+      "enum": [
+        "experience",
+        "skill",
+        "profile",
+        "application"
+      ],
+      "description": "What the fact is about"
+    },
+    "statement": {
+      "$ref": "common.schema.json#/$defs/text",
+      "description": "The distilled fact, for checking and plain fact lists. Never printed"
+    },
+    "wording": {
+      "$ref": "common.schema.json#/$defs/wording",
+      "description": "Accepted shapes the fact may print in, on a CV or in a letter"
+    },
+    "level": {
+      "enum": [
+        "learning",
+        "working",
+        "strong",
+        "expert"
+      ],
+      "description": "Skill Claims only: level shown through layout and verbs, never as a label"
+    },
+    "visibility": {
+      "$ref": "common.schema.json#/$defs/visibility"
+    },
+    "role_tags": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/tag"
+      }
+    },
+    "links": {
+      "$ref": "common.schema.json#/$defs/idList"
+    },
+    "evidence": {
+      "$ref": "common.schema.json#/$defs/evidence"
+    },
+    "sources": {
+      "$ref": "common.schema.json#/$defs/sources"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "review_after": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "checked": {
+      "$ref": "common.schema.json#/$defs/date"
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "situation.schema.json",
+  "title": "Situation",
+  "description": "The current job-search situation.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "visibility",
+    "evidence",
+    "as_of"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^SIT-[A-Z0-9]+(-[A-Z0-9]+)*$"
+    },
+    "kind": {
+      "const": "situation"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/text"
+      },
+      "description": "Facts that change over time: employer, notice, location"
+    },
+    "wording": {
+      "$ref": "common.schema.json#/$defs/wording"
+    },
+    "visibility": {
+      "$ref": "common.schema.json#/$defs/visibility"
+    },
+    "links": {
+      "$ref": "common.schema.json#/$defs/idList"
+    },
+    "evidence": {
+      "$ref": "common.schema.json#/$defs/evidence"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "review_after": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "checked": {
+      "$ref": "common.schema.json#/$defs/date"
+    }
+  }
+}

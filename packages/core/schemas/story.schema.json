@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "story.schema.json",
+  "title": "Story",
+  "description": "A STAR narrative for interviews; the body holds the text.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "summary",
+    "visibility"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^STORY-[A-Z0-9]+(-[A-Z0-9]+)+$"
+    },
+    "kind": {
+      "const": "story"
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "competency_tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/tag"
+      }
+    },
+    "visibility": {
+      "$ref": "common.schema.json#/$defs/visibility"
+    },
+    "links": {
+      "$ref": "common.schema.json#/$defs/idList"
+    },
+    "sources": {
+      "$ref": "common.schema.json#/$defs/sources"
+    },
+    "checked": {
+      "$ref": "common.schema.json#/$defs/date"
+    }
+  }
+}
