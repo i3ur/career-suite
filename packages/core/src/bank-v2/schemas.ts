@@ -180,7 +180,7 @@ export const positioningSchema = z
     headline_variants: text.optional(),
     lead: text.optional(),
     skill_labels: text.optional(),
-    summary_sentence: text.optional(),
+    summary_sentence: z.array(text).optional().describe("Summary sentences learned from accepted CVs: `CLM-A, CLM-B | sentence`"),
     prioritize: z.array(text).optional().describe("Groups of ids, one comma-separated line each"),
     compress: z.array(text).optional(),
     links: z.array(z.string()).optional(),

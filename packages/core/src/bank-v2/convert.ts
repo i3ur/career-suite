@@ -30,6 +30,7 @@ export interface ConversionLog {
   claimsImported: string[];
   claimsDeleted: { id: string; supersededBy: string }[];
   claimsTeam: string[];
+  companyTags: { id: string; tag: string }[];
   claimTypes: Record<string, number>;
   droppedClaimFields: Record<string, number>;
   guardrailsDropped: { id: string; scope: string; statement: string }[];
@@ -81,6 +82,7 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     claimsImported: [],
     claimsDeleted: [],
     claimsTeam: [],
+    companyTags: [],
     claimTypes: {},
     droppedClaimFields: {},
     guardrailsDropped: [],
@@ -102,10 +104,20 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
   }
   for (const project of plan.projects ?? []) survivors.add(project.id);
   for (const note of old.notes) survivors.add(note.id);
+  // Open Backlog items that become questions keep their links under the new Q- id.
+  const renamed = new Map<string, string>();
+  for (const record of old.ofKind("Backlog")) {
+    if (firstField(record, "status") === "open" && (plan.backlog?.[record.id] ?? "question") === "question") {
+      renamed.set(record.id, record.id.replace(/^BLG-/, "Q-"));
+    }
+  }
+  for (const id of renamed.values()) survivors.add(id);
+  const profiles = new Set(old.ofKind("Positioning").map((record) => record.id));
 
   const keepLinks = (from: string, targets: string[]): string[] => {
     const out: string[] = [];
-    for (const target of targets) {
+    for (const original of targets) {
+      const target = renamed.get(original) ?? original;
       if (target === from || out.includes(target)) continue;
       if (survivors.has(target)) out.push(target);
       else {
@@ -158,6 +170,17 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
   const noteDate = (id: string) => (id.startsWith("UCN-") ? id.slice(4, 14) : "");
   const CLAIM_KEEP = ["statement", "status", "evidence", "visibility", "role_tags", "links", "approved_wording", "as_of", "review_after"];
 
+  // An application Claim was tied to its company by its file, applications/<company>.md; in v2 a tag says it.
+  const roleTags = (record: BankRecord): string[] => {
+    const tags = commaTokens(record, "role_tags");
+    const company = /^applications\/([a-z0-9-]+)\.md$/.exec(record.file)?.[1]?.replace(/-/g, "_");
+    if (company && !tags.includes(company)) {
+      tags.push(company);
+      log.companyTags.push({ id: record.id, tag: company });
+    }
+    return tags;
+  };
+
   for (const record of old.ofKind("Claim")) {
     const status = firstField(record, "status");
     if (status === RETIRED) {
@@ -182,7 +205,7 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
         statement: firstField(record, "statement"),
         wording: fieldValues(record, "approved_wording").filter(Boolean),
         visibility: firstField(record, "visibility"),
-        role_tags: commaTokens(record, "role_tags"),
+        role_tags: roleTags(record),
         links: linksOf(record),
         evidence,
         ...optional(record, "as_of"),
@@ -322,9 +345,24 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     mkdirSync(positioningDir, { recursive: true });
     const fields: Fields = {};
     for (const [name, values] of Object.entries(record.fields)) {
-      if (name === "links") fields.links = commaTokens(record, "links").filter((id) => !id.startsWith("GRD-"));
-      else if (name === "prioritize" || name === "compress") fields[name] = values;
-      else fields[name] = values[0]!;
+      // Profiles stay linked to each other; any other link must resolve in the new Bank.
+      if (name === "links") {
+        const links = commaTokens(record, "links");
+        fields.links = links.flatMap((id) => (profiles.has(id) ? [id] : keepLinks(record.id, [id])));
+      }
+      else if (name === "prioritize" || name === "compress") {
+        // One comma-separated group of ids per line; ids that did not survive are dropped.
+        fields[name] = values
+          .map((line) => {
+            const ids = line.split(",").map((id) => id.trim()).filter(Boolean);
+            return ids.flatMap((id) => (profiles.has(id) ? [id] : keepLinks(record.id, [id]))).join(", ");
+          })
+          .filter(Boolean);
+      } else if (name === "summary_sentence") fields[name] = values;
+      else {
+        if (values.length > 1) log.problems.push(`${record.id}: ${name} has ${values.length} values; kept the first`);
+        fields[name] = values[0]!;
+      }
     }
     if (record.body) log.problems.push(`${record.id}: free text dropped: ${record.body.slice(0, 120)}`);
     writeFileSync(

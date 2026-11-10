@@ -64,6 +64,7 @@ export function renderReport(input: {
     `- **Types**, from the file each Claim was in: ${Object.entries(log.claimTypes).map(([k, v]) => `${k} ${v}`).join(", ")}.`,
     `- **Imported (${log.claimsImported.length})** stay in claims/ with the import tag in evidence, so CVs can still use them; the 0.10 review confirms them.`,
     `- **Team Claims (${log.claimsTeam.length})** stay Claims and link to a Project when the plan lists them: ${log.claimsTeam.join(", ") || "none"}.`,
+    `- **Company tags (${log.companyTags.length})**: an application Claim's company came from its file, applications/<company>.md, so the converter adds it as a role tag: ${log.companyTags.map((t) => `${t.id} +${t.tag}`).join(", ") || "none"}.`,
     `- **Fields dropped:** ${Object.entries(log.droppedClaimFields).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
     "",
   );

@@ -55,8 +55,12 @@
       "pattern": "\\S"
     },
     "summary_sentence": {
-      "type": "string",
-      "pattern": "\\S"
+      "description": "Summary sentences learned from accepted CVs: `CLM-A, CLM-B | sentence`",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
     },
     "prioritize": {
       "description": "Groups of ids, one comma-separated line each",
