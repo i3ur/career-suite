@@ -1,9 +1,71 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "role.schema.json",
-  "title": "Role",
-  "description": "One job. Claims, Projects and Stories link to it; the reverse links are computed.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^ROLE-[A-Z0-9]+-[0-9]{4}$"
+    },
+    "kind": {
+      "type": "string",
+      "const": "role"
+    },
+    "employer": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Title on the contract"
+    },
+    "start": {
+      "type": "string",
+      "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+    },
+    "end": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+        },
+        {
+          "type": "string",
+          "const": "present"
+        }
+      ]
+    },
+    "location": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "cv_note": {
+      "description": "Short instruction for CVs, such as compress unless relevant",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^sources\\/[^\\s/][^/]*(\\/[^/]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "checked": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  },
   "required": [
     "id",
     "kind",
@@ -13,49 +75,5 @@
     "end"
   ],
   "additionalProperties": false,
-  "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^ROLE-[A-Z0-9]+-[0-9]{4}$"
-    },
-    "kind": {
-      "const": "role"
-    },
-    "employer": {
-      "$ref": "common.schema.json#/$defs/text"
-    },
-    "title": {
-      "$ref": "common.schema.json#/$defs/text",
-      "description": "Title on the contract"
-    },
-    "start": {
-      "$ref": "common.schema.json#/$defs/partialDate"
-    },
-    "end": {
-      "anyOf": [
-        {
-          "$ref": "common.schema.json#/$defs/partialDate"
-        },
-        {
-          "const": "present"
-        }
-      ]
-    },
-    "location": {
-      "$ref": "common.schema.json#/$defs/text"
-    },
-    "cv_note": {
-      "$ref": "common.schema.json#/$defs/text",
-      "description": "Short instruction for CVs, such as compress unless relevant"
-    },
-    "links": {
-      "$ref": "common.schema.json#/$defs/idList"
-    },
-    "sources": {
-      "$ref": "common.schema.json#/$defs/sources"
-    },
-    "checked": {
-      "$ref": "common.schema.json#/$defs/date"
-    }
-  }
+  "description": "Role: one job. Claims, Projects and Stories link to it; the reverse links are computed"
 }

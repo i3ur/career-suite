@@ -1,9 +1,83 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "situation.schema.json",
-  "title": "Situation",
-  "description": "The current job-search situation.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^SIT-[A-Z0-9]+(-[A-Z0-9]+)*$"
+    },
+    "kind": {
+      "type": "string",
+      "const": "situation"
+    },
+    "facts": {
+      "description": "Facts that change over time: employer, notice, location",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "wording": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "public_cv",
+        "application_only",
+        "interview_only",
+        "private"
+      ]
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "evidence": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          {
+            "type": "string",
+            "pattern": "^source: [a-z0-9-]+$"
+          }
+        ]
+      },
+      "uniqueItems": true
+    },
+    "as_of": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "review_after": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "checked": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  },
   "required": [
     "id",
     "kind",
@@ -12,41 +86,5 @@
     "as_of"
   ],
   "additionalProperties": false,
-  "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^SIT-[A-Z0-9]+(-[A-Z0-9]+)*$"
-    },
-    "kind": {
-      "const": "situation"
-    },
-    "facts": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "common.schema.json#/$defs/text"
-      },
-      "description": "Facts that change over time: employer, notice, location"
-    },
-    "wording": {
-      "$ref": "common.schema.json#/$defs/wording"
-    },
-    "visibility": {
-      "$ref": "common.schema.json#/$defs/visibility"
-    },
-    "links": {
-      "$ref": "common.schema.json#/$defs/idList"
-    },
-    "evidence": {
-      "$ref": "common.schema.json#/$defs/evidence"
-    },
-    "as_of": {
-      "$ref": "common.schema.json#/$defs/date"
-    },
-    "review_after": {
-      "$ref": "common.schema.json#/$defs/date"
-    },
-    "checked": {
-      "$ref": "common.schema.json#/$defs/date"
-    }
-  }
+  "description": "Situation: the current job-search situation"
 }

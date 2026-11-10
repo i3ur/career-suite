@@ -1,9 +1,58 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "story.schema.json",
-  "title": "Story",
-  "description": "A STAR narrative for interviews; the body holds the text.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^STORY-[A-Z0-9]+(-[A-Z0-9]+)+$"
+    },
+    "kind": {
+      "type": "string",
+      "const": "story"
+    },
+    "summary": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "competency_tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$"
+      },
+      "uniqueItems": true
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "public_cv",
+        "application_only",
+        "interview_only",
+        "private"
+      ]
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^sources\\/[^\\s/][^/]*(\\/[^/]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "checked": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  },
   "required": [
     "id",
     "kind",
@@ -11,35 +60,5 @@
     "visibility"
   ],
   "additionalProperties": false,
-  "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^STORY-[A-Z0-9]+(-[A-Z0-9]+)+$"
-    },
-    "kind": {
-      "const": "story"
-    },
-    "summary": {
-      "$ref": "common.schema.json#/$defs/text"
-    },
-    "competency_tags": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "$ref": "common.schema.json#/$defs/tag"
-      }
-    },
-    "visibility": {
-      "$ref": "common.schema.json#/$defs/visibility"
-    },
-    "links": {
-      "$ref": "common.schema.json#/$defs/idList"
-    },
-    "sources": {
-      "$ref": "common.schema.json#/$defs/sources"
-    },
-    "checked": {
-      "$ref": "common.schema.json#/$defs/date"
-    }
-  }
+  "description": "Story: a STAR narrative for interviews; the body holds the text"
 }

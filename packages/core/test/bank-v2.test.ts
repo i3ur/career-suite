@@ -35,6 +35,9 @@ describe("Bank v2 reader", () => {
   it("gives typed Claims with every scalar as text", () => {
     const go = bank.claims().find((claim) => claim.id === "CLM-SKILL-GO-01")!;
     expect(go).toMatchObject({ type: "skill", level: "strong", wording: ["Go: backend services"], checked: "2026-02-03" });
+    // The view's type comes from the Zod schema: a typo in a field name fails to compile.
+    const level: "learning" | "working" | "strong" | "expert" | undefined = go.level;
+    expect(level).toBe("strong");
     expect(bank.roles()[0]).toMatchObject({ id: "ROLE-ACME-2020", start: "2020-03", end: "present" });
   });
 
@@ -119,16 +122,32 @@ describe("bank check", () => {
     expect(v2.checkBank(SAMPLE_V2, { today: TODAY }).issues).toEqual([]);
   });
 
-  it("checks every entity against its kind's JSON Schema", () => {
+  it("keeps the JSON Schema files in step with the Zod schemas (npm run schemas)", () => {
+    for (const file of v2.jsonSchemaFiles()) {
+      expect(readFileSync(join(v2.SCHEMA_DIR, file.name), "utf8"), file.name).toBe(file.text);
+    }
+    expect(readdirSync(v2.SCHEMA_DIR).sort()).toEqual(v2.jsonSchemaFiles().map((file) => file.name).sort());
+  });
+
+  it("keeps the enum lists in kinds.ts equal to the Zod schemas", () => {
+    expect([...v2.VISIBILITIES]).toEqual(v2.VISIBILITY.options);
+    expect([...v2.CLAIM_TYPES]).toEqual(v2.CLAIM_TYPE.options);
+    expect([...v2.SKILL_LEVELS]).toEqual(v2.SKILL_LEVEL.options);
+  });
+
+  it("checks every entity against its kind's schema", () => {
     expect(v2.schemaNames()).toEqual(["bank", "claim", "log", "note", "positioning", "project", "question", "role", "situation", "story"]);
     expect(v2.validate("claim", { id: "CLM-X-01", kind: "claim", type: "experience", visibility: "public_cv", role_tags: ["staff_tl"], evidence: ["UCN-2026-01-02-x"], attribution: "sole" })).toEqual([
       "missing field statement",
       "unknown field attribution",
     ]);
     expect(v2.validate("role", { id: "ROLE-ACME", kind: "role", employer: "Acme", title: "Eng", start: "2020", end: "soon" })).toEqual([
-      "id: must match pattern \"^ROLE-[A-Z0-9]+-[0-9]{4}$\"",
-      "end: must match pattern \"^\\d{4}(-\\d{2}(-\\d{2})?)?$\"",
-      "end: must be equal to constant",
+      "id: must be a role id",
+      "end: must be YYYY, YYYY-MM or YYYY-MM-DD",
+    ]);
+    expect(v2.validate("claim", { id: "CLM-X-01", kind: "claim", type: "job", statement: "x", visibility: "public_cv", role_tags: ["a", "a"], evidence: ["UCN-2026-01-02-x"] })).toEqual([
+      "type: must be one of experience, skill, profile, application",
+      "role_tags: must not repeat an item",
     ]);
   });
 
@@ -233,7 +252,7 @@ describe("convertBank", () => {
     expect(api).toMatchObject({
       statement: "Built about 12 internal APIs.",
       wording: ["Built about 12 internal APIs"],
-      roleTags: ["staff_tl", "solution_architecture"],
+      role_tags: ["staff_tl", "solution_architecture"],
       links: ["ROLE-ACME-2020", "PROJ-ACME-PAYMENTS"],
       evidence: ["source: chatgpt-interviews-2026", "UCN-2026-01-02-acme-title"],
       checked: "2026-01-02",

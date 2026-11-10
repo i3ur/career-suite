@@ -3,6 +3,7 @@ export * from "./file.ts";
 export * from "./read.ts";
 export * from "./write.ts";
 export * from "./schema.ts";
+export * from "./schemas.ts";
 export * from "./wording.ts";
 export * from "./check.ts";
 export * from "./convert.ts";

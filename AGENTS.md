@@ -6,4 +6,4 @@
 - The bank reader must keep matching Career Tracker's Python parser: after changing `packages/core/src/bank`, run `npm run bank:compare` against the real bank.
 - Do not commit or push without the user's go-ahead.
 - Bank v2 files are written only through `serializeEntity`/`writeEntity` (or fixed with `bank fmt`), so they stay in canonical form. Run `npm run bank -- check` on a v2 bank after changing it.
-- The JSON Schemas in `packages/core/schemas/` and the field order in `src/bank-v2/kinds.ts` change together.
+- The Zod schemas in `src/bank-v2/schemas.ts` are the Bank v2 contract. After changing one, update the field order in `src/bank-v2/kinds.ts` and run `npm run schemas`; never edit `packages/core/schemas/*.json` by hand.

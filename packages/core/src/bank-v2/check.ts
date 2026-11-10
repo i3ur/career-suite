@@ -126,15 +126,17 @@ export function checkBank(bankDir: string, options: CheckOptions = {}): { bank: 
 
 function checkClaim(entity: Entity, at: (level: Level, code: string, message: string) => void): void {
   const claim = toClaim(entity);
-  if (claim.roleTags.length > 0 && !claim.roleTags.some((tag) => (CORE_ROLE_TAGS as readonly string[]).includes(tag))) {
+  const roleTags = Array.isArray(claim.role_tags) ? claim.role_tags : [];
+  const wordings = Array.isArray(claim.wording) ? claim.wording : [];
+  if (roleTags.length > 0 && !roleTags.some((tag) => (CORE_ROLE_TAGS as readonly string[]).includes(tag))) {
     at("error", "role-tags", `role_tags needs one core tag: ${CORE_ROLE_TAGS.join(", ")}`);
   }
   if (claim.level && claim.type !== "skill") at("error", "level", "only skill Claims have a level");
-  if ((PRINTED_VISIBILITIES as readonly string[]).includes(claim.visibility) && claim.wording.length === 0) {
+  if ((PRINTED_VISIBILITIES as readonly string[]).includes(claim.visibility) && wordings.length === 0) {
     at("warning", "wording-missing", `a ${claim.visibility} Claim needs at least one wording`);
   }
-  for (const wording of claim.wording) {
-    for (const problem of checkWording(claim.statement, wording)) {
+  for (const wording of wordings) {
+    for (const problem of checkWording(claim.statement ?? "", wording)) {
       at("warning", problem.code, `wording "${wording}": ${problem.message}`);
     }
   }

@@ -1,20 +1,20 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "bank.schema.json",
-  "title": "bank.md settings",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": [
-    "format"
-  ],
-  "additionalProperties": false,
   "properties": {
     "format": {
       "type": "string",
-      "pattern": "^evidence-bank/\\d+$"
+      "pattern": "^evidence-bank\\/\\d+$"
     },
     "stale_after_months": {
       "type": "string",
       "pattern": "^[1-9]\\d*$"
     }
-  }
+  },
+  "required": [
+    "format"
+  ],
+  "additionalProperties": false,
+  "description": "bank.md settings"
 }

@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bank": "tsx packages/core/src/cli.ts",
-    "bank:compare": "tsx packages/core/scripts/compare-with-python.ts"
+    "bank:compare": "tsx packages/core/scripts/compare-with-python.ts",
+    "schemas": "tsx packages/core/scripts/write-schemas.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

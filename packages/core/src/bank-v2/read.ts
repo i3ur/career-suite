@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { EntityFileError, parseEntityFile, splitFrontmatter, type EntityFile, type Fields, type Value } from "./file.ts";
 import { parseDocument } from "yaml";
+import type { ClaimData, ProjectData, RoleData, StoryData } from "./schemas.ts";
 import {
   BANK_FILE,
   DEFAULT_STALE_AFTER_MONTHS,
@@ -35,66 +36,24 @@ export class BankFormatError extends Error {}
 const str = (value: Value | undefined): string | undefined => (typeof value === "string" ? value : undefined);
 const list = (value: Value | undefined): string[] => (Array.isArray(value) ? value : typeof value === "string" ? [value] : []);
 
-/** Typed views. Each keeps its entity for the fields not listed. */
-export interface Claim {
-  id: string;
-  entity: Entity;
-  type: string;
-  statement: string;
-  wording: string[];
-  level?: string;
-  visibility: string;
-  roleTags: string[];
-  links: string[];
-  evidence: string[];
-  asOf?: string;
-  reviewAfter?: string;
-  checked?: string;
+/**
+ * Typed views. The field types come from the Zod schemas (schemas.ts), so the
+ * view and the contract can't drift. A view reads the fields as they are on
+ * disk; `bank check` is what says whether they are valid.
+ */
+export type Claim = ClaimData & { entity: Entity };
+export type Role = RoleData & { entity: Entity };
+export type Project = ProjectData & { entity: Entity };
+export type Story = StoryData & { entity: Entity };
+
+function view<T>(entity: Entity): T & { entity: Entity } {
+  return { id: entity.id, kind: entity.kind, ...entity.fields, entity } as unknown as T & { entity: Entity };
 }
 
-export function toClaim(entity: Entity): Claim {
-  const f = entity.fields;
-  return {
-    id: entity.id,
-    entity,
-    type: str(f.type) ?? "",
-    statement: str(f.statement) ?? "",
-    wording: list(f.wording),
-    level: str(f.level),
-    visibility: str(f.visibility) ?? "",
-    roleTags: list(f.role_tags),
-    links: list(f.links),
-    evidence: list(f.evidence),
-    asOf: str(f.as_of),
-    reviewAfter: str(f.review_after),
-    checked: str(f.checked),
-  };
-}
-
-export interface Role {
-  id: string;
-  entity: Entity;
-  employer: string;
-  title: string;
-  start: string;
-  end: string;
-  location?: string;
-  cvNote?: string;
-}
-
-export function toRole(entity: Entity): Role {
-  const f = entity.fields;
-  return {
-    id: entity.id,
-    entity,
-    employer: str(f.employer) ?? "",
-    title: str(f.title) ?? "",
-    start: str(f.start) ?? "",
-    end: str(f.end) ?? "",
-    location: str(f.location),
-    cvNote: str(f.cv_note),
-  };
-}
+export const toClaim = (entity: Entity): Claim => view<ClaimData>(entity);
+export const toRole = (entity: Entity): Role => view<RoleData>(entity);
+export const toProject = (entity: Entity): Project => view<ProjectData>(entity);
+export const toStory = (entity: Entity): Story => view<StoryData>(entity);
 
 /** Bank v2, read whole. Reading never fails on content; problems are listed in `issues`. */
 export class BankV2 {
@@ -128,6 +87,14 @@ export class BankV2 {
     return this.ofKind("role").map(toRole);
   }
 
+  projects(): Project[] {
+    return this.ofKind("project").map(toProject);
+  }
+
+  stories(): Story[] {
+    return this.ofKind("story").map(toStory);
+  }
+
   /**
    * Claims a CV, letter or gap match may use: every Claim in claims/ is
    * confirmed, so only visibility and an optional role tag filter. The one
@@ -136,7 +103,7 @@ export class BankV2 {
   eligibleClaims(options: { visibility?: string; roleTag?: string } = {}): Claim[] {
     const visibility = options.visibility ?? "public_cv";
     return this.claims().filter(
-      (claim) => claim.visibility === visibility && (!options.roleTag || claim.roleTags.includes(options.roleTag)),
+      (claim) => claim.visibility === visibility && (!options.roleTag || (claim.role_tags ?? []).includes(options.roleTag)),
     );
   }
 

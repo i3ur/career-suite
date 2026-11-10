@@ -1,53 +1,33 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
+import { resolve } from "node:path";
+import type { z } from "zod";
+import { jsonSchema, SCHEMAS, type SchemaName } from "./schemas.ts";
 
-/** Folder of the JSON Schemas: one per kind, plus common, bank.md and positioning. */
+/** Folder of the generated JSON Schema files (`npm run schemas` writes them from schemas.ts). */
 export const SCHEMA_DIR = resolve(import.meta.dirname, "../../schemas");
 
-let ajv: Ajv | undefined;
-const validators = new Map<string, ValidateFunction>();
-
-function load(): Ajv {
-  if (ajv) return ajv;
-  ajv = new Ajv({ allErrors: true, strict: true });
-  for (const name of readdirSync(SCHEMA_DIR).filter((file) => file.endsWith(".schema.json")).sort()) {
-    ajv.addSchema(JSON.parse(readFileSync(join(SCHEMA_DIR, name), "utf8")));
-  }
-  return ajv;
+/** Names of the schemas, such as "claim" or "bank". */
+export function schemaNames(): SchemaName[] {
+  return (Object.keys(SCHEMAS) as SchemaName[]).sort();
 }
 
-/** Names of the loaded schemas, such as "claim" or "bank". */
-export function schemaNames(): string[] {
-  return readdirSync(SCHEMA_DIR)
-    .filter((file) => file.endsWith(".schema.json"))
-    .map((file) => file.replace(/\.schema\.json$/, ""))
-    .filter((name) => name !== "common")
-    .sort();
-}
-
-function describe(error: ErrorObject): string {
-  const where = error.instancePath ? error.instancePath.slice(1).replace(/\//g, ".") : "";
-  if (error.keyword === "additionalProperties") {
-    return `${where ? `${where}: ` : ""}unknown field ${(error.params as { additionalProperty: string }).additionalProperty}`;
-  }
-  if (error.keyword === "required") return `missing field ${(error.params as { missingProperty: string }).missingProperty}`;
-  if (error.keyword === "enum") {
-    return `${where}: must be one of ${((error.params as { allowedValues: unknown[] }).allowedValues).join(", ")}`;
-  }
-  return `${where || "value"}: ${error.message ?? "is invalid"}`;
+function describe(issue: z.core.$ZodIssue): string {
+  const where = issue.path.map(String).join(".");
+  if (issue.code === "unrecognized_keys") return issue.keys.map((key) => `${where ? `${where}: ` : ""}unknown field ${key}`).join("\n");
+  if (issue.code === "invalid_type" && issue.input === undefined && issue.path.length === 1) return `missing field ${where}`;
+  if (issue.code === "invalid_value" && "values" in issue) return `${where}: must be one of ${issue.values.join(", ")}`;
+  return `${where || "value"}: ${issue.message}`;
 }
 
 /** Validates data against the named schema and returns readable messages; empty when valid. */
 export function validate(schema: string, data: unknown): string[] {
-  let validator = validators.get(schema);
-  if (!validator) {
-    const found = load().getSchema(`${schema}.schema.json`);
-    if (!found) return [`no schema for kind ${schema}`];
-    validator = found;
-    validators.set(schema, validator);
-  }
-  if (validator(data)) return [];
-  // anyOf failures repeat once per branch; keep each message once.
-  return [...new Set((validator.errors ?? []).filter((e) => e.keyword !== "anyOf").map(describe))];
+  const found = SCHEMAS[schema as SchemaName];
+  if (!found) return [`no schema for kind ${schema}`];
+  const result = found.safeParse(data);
+  if (result.success) return [];
+  return [...new Set(result.error.issues.flatMap((issue) => describe(issue).split("\n")))];
+}
+
+/** Every JSON Schema file's name and text, as `npm run schemas` writes them. */
+export function jsonSchemaFiles(): { name: string; text: string }[] {
+  return schemaNames().map((name) => ({ name: `${name}.schema.json`, text: `${JSON.stringify(jsonSchema(name), null, 2)}\n` }));
 }

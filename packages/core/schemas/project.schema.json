@@ -1,51 +1,74 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "project.schema.json",
-  "title": "Project",
-  "description": "A product or project, at a job (role) or personal. Claims about it link to it.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": [
-    "id",
-    "kind",
-    "name"
-  ],
-  "additionalProperties": false,
   "properties": {
     "id": {
       "type": "string",
       "pattern": "^PROJ-[A-Z0-9]+(-[A-Z0-9]+)*$"
     },
     "kind": {
+      "type": "string",
       "const": "project"
     },
     "name": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "role": {
       "type": "string",
       "pattern": "^ROLE-[A-Z0-9]+-[0-9]{4}$"
     },
     "personal": {
-      "$ref": "common.schema.json#/$defs/boolString"
+      "type": "string",
+      "enum": [
+        "true",
+        "false"
+      ]
     },
     "when": {
       "type": "string",
-      "pattern": "^\\d{4}(-\\d{2})?(/(\\d{4}(-\\d{2})?|present))?$"
+      "pattern": "^\\d{4}(-\\d{2})?(\\/(\\d{4}(-\\d{2})?|present))?$"
     },
     "stack": {
-      "$ref": "common.schema.json#/$defs/idList"
+      "description": "Skill Claims the project used",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
     },
     "outcome": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "links": {
-      "$ref": "common.schema.json#/$defs/idList"
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
     },
     "sources": {
-      "$ref": "common.schema.json#/$defs/sources"
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^sources\\/[^\\s/][^/]*(\\/[^/]+)*$"
+      },
+      "uniqueItems": true
     },
     "checked": {
-      "$ref": "common.schema.json#/$defs/date"
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     }
-  }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name"
+  ],
+  "additionalProperties": false,
+  "description": "Project: a product or project, at a job or personal. Claims about it link to it"
 }

@@ -6,6 +6,8 @@
  */
 
 /** The format this code reads and writes. `bank.md` carries it. */
+import { ID_PATTERNS } from "./schemas.ts";
+
 export const FORMAT = "evidence-bank/2";
 export const SUPPORTED_FORMATS: readonly string[] = [FORMAT];
 
@@ -22,12 +24,10 @@ export interface KindInfo {
   hasBody: boolean;
 }
 
-const UPPER_ID = "[A-Z0-9]+(-[A-Z0-9]+)*";
-
 export const KIND_INFO: Record<Kind, KindInfo> = {
   claim: {
     folder: "claims",
-    idPattern: new RegExp(`^CLM-[A-Z0-9]+(-[A-Z0-9]+)+$`),
+    idPattern: ID_PATTERNS.claim,
     fieldOrder: [
       "type",
       "statement",
@@ -46,43 +46,43 @@ export const KIND_INFO: Record<Kind, KindInfo> = {
   },
   role: {
     folder: "roles",
-    idPattern: /^ROLE-[A-Z0-9]+-[0-9]{4}$/,
+    idPattern: ID_PATTERNS.role,
     fieldOrder: ["employer", "title", "start", "end", "location", "cv_note", "links", "sources", "checked"],
     hasBody: false,
   },
   project: {
     folder: "projects",
-    idPattern: new RegExp(`^PROJ-${UPPER_ID}$`),
+    idPattern: ID_PATTERNS.project,
     fieldOrder: ["name", "role", "personal", "when", "stack", "outcome", "links", "sources", "checked"],
     hasBody: true,
   },
   story: {
     folder: "stories",
-    idPattern: new RegExp(`^STORY-[A-Z0-9]+(-[A-Z0-9]+)+$`),
+    idPattern: ID_PATTERNS.story,
     fieldOrder: ["summary", "competency_tags", "visibility", "links", "sources", "checked"],
     hasBody: true,
   },
   situation: {
     folder: "situation",
-    idPattern: new RegExp(`^SIT-${UPPER_ID}$`),
+    idPattern: ID_PATTERNS.situation,
     fieldOrder: ["facts", "wording", "visibility", "links", "evidence", "as_of", "review_after", "checked"],
     hasBody: false,
   },
   note: {
     folder: "notes",
-    idPattern: /^UCN-\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*$/,
+    idPattern: ID_PATTERNS.note,
     fieldOrder: ["date", "title", "source", "supersedes"],
     hasBody: true,
   },
   question: {
     folder: "review/questions",
-    idPattern: new RegExp(`^Q-${UPPER_ID}$`),
+    idPattern: ID_PATTERNS.question,
     fieldOrder: ["target_role", "missing_competency", "question", "priority", "links"],
     hasBody: true,
   },
   log: {
     folder: "log",
-    idPattern: /^LOG-\d{4}-\d{2}-\d{2}(-[a-z0-9]+)*$/,
+    idPattern: ID_PATTERNS.log,
     fieldOrder: ["date", "links"],
     hasBody: true,
   },
@@ -95,6 +95,7 @@ export function kindOfId(id: string): Kind | undefined {
 
 export const CLAIM_TYPES = ["experience", "skill", "profile", "application"] as const;
 export const VISIBILITIES = ["public_cv", "application_only", "interview_only", "private"] as const;
+// The enums above repeat the Zod schemas' values for code that only needs the list; a test keeps them equal.
 /** Visibilities whose Claims print, so they need at least one wording. */
 export const PRINTED_VISIBILITIES = ["public_cv", "application_only"] as const;
 export const CORE_ROLE_TAGS = ["staff_tl", "solution_architecture", "unity_game", "ai_dx", "em_track"] as const;

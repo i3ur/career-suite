@@ -42,7 +42,7 @@ Format `evidence-bank/2` (roadmap step 0.7). One Markdown file per entity, `<fol
 
 - `v2.readBankV2(dir)`: entities, typed `claims()` and `roles()`, `eligibleClaims()`, one-way links with computed `linksTo()`.
 - `v2.serializeEntity` / `v2.writeEntity`: canonical form (fixed field order, block lists, no folding); reading then writing gives the same text. Every YAML scalar is read as text (failsafe schema); Python readers should use `yaml.BaseLoader`.
-- `packages/core/schemas/`: one JSON Schema per kind, plus `bank.md` and CV positioning.
+- `src/bank-v2/schemas.ts`: one Zod schema per kind, plus `bank.md` and CV positioning. It is the source: TypeScript types come from it, and `npm run schemas` writes the JSON Schema files in `packages/core/schemas/` for Python and other readers (a test fails when they are out of date).
 - `v2.checkBank(dir)`: the schemas, then filename = id, ids unique, links resolve, cited notes and source files exist, and as warnings: each wording against its statement (no number the statement lacks, no verb stronger than the statement's), printed Claims without a wording, non-canonical files, passed `review_after`, facts not `checked` for 12 months.
 - `v2.convertBank(oldBank, outDir, plan)`: today's format to v2. The plan (where open Backlog items go, which Projects to create) is personal, so it lives in the data folder.
 

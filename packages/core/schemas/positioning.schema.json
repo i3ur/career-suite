@@ -1,58 +1,76 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "positioning.schema.json",
-  "title": "CV positioning profile",
-  "description": "Lives with CV and Letters (cv-letters/positioning/), not in the Bank. Temporary until step 1.3.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": [
-    "id",
-    "kind",
-    "intent"
-  ],
-  "additionalProperties": false,
   "properties": {
     "id": {
       "type": "string",
       "pattern": "^POS-[A-Z0-9]+(-[A-Z0-9]+)*$"
     },
     "kind": {
+      "type": "string",
       "const": "positioning"
     },
     "intent": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "default": {
-      "$ref": "common.schema.json#/$defs/boolString"
+      "type": "string",
+      "enum": [
+        "true",
+        "false"
+      ]
     },
     "archetype": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "headline": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "descriptor": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "headline_levels": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "headline_rule": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
     },
     "headline_variants": {
-      "$ref": "common.schema.json#/$defs/text"
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "lead": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "skill_labels": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "summary_sentence": {
+      "type": "string",
+      "pattern": "\\S"
     },
     "prioritize": {
+      "description": "Groups of ids, one comma-separated line each",
       "type": "array",
       "items": {
-        "$ref": "common.schema.json#/$defs/text"
-      },
-      "description": "Groups of ids, one comma-separated line each"
+        "type": "string",
+        "pattern": "\\S"
+      }
     },
     "compress": {
       "type": "array",
       "items": {
-        "$ref": "common.schema.json#/$defs/text"
+        "type": "string",
+        "pattern": "\\S"
       }
     },
     "links": {
@@ -60,15 +78,13 @@
       "items": {
         "type": "string"
       }
-    },
-    "lead": {
-      "$ref": "common.schema.json#/$defs/text"
-    },
-    "skill_labels": {
-      "$ref": "common.schema.json#/$defs/text"
-    },
-    "summary_sentence": {
-      "$ref": "common.schema.json#/$defs/text"
     }
-  }
+  },
+  "required": [
+    "id",
+    "kind",
+    "intent"
+  ],
+  "additionalProperties": false,
+  "description": "CV positioning profile: lives with CV and Letters (cv-letters/positioning/), not in the Bank, until step 1.3"
 }
