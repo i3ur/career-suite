@@ -36,6 +36,11 @@
       },
       "uniqueItems": true
     },
+    "approved": {
+      "description": "Approval stamp: a hash of the statement and wordings when you approved them. Written by `bank approve`",
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
     "level": {
       "description": "Skill Claims only: shown through layout and verbs, never as a label",
       "type": "string",

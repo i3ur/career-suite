@@ -6,5 +6,6 @@ export * from "./schema.ts";
 export * from "./schemas.ts";
 export * from "./wording.ts";
 export * from "./check.ts";
+export * from "./approve.ts";
 export * from "./convert.ts";
 export * from "./report.ts";

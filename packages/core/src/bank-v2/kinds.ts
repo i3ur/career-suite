@@ -32,6 +32,7 @@ export const KIND_INFO: Record<Kind, KindInfo> = {
       "type",
       "statement",
       "wording",
+      "approved",
       "level",
       "visibility",
       "role_tags",

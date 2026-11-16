@@ -52,6 +52,11 @@ export const claimSchema = z
     type: CLAIM_TYPE.describe("What the fact is about"),
     statement: text.describe("The distilled fact, for checking and plain fact lists. Never printed"),
     wording: wording.optional().describe("Accepted shapes the fact may print in, on a CV or in a letter"),
+    approved: z
+      .string()
+      .regex(/^[0-9a-f]{12}$/, "must be 12 hex characters; `bank approve` writes it")
+      .optional()
+      .describe("Approval stamp: a hash of the statement and wordings when you approved them. Written by `bank approve`"),
     level: SKILL_LEVEL.optional().describe("Skill Claims only: shown through layout and verbs, never as a label"),
     visibility: VISIBILITY,
     role_tags: unique(tag).min(1),

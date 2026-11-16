@@ -5,6 +5,7 @@ type: skill
 statement: Wrote Go services at Acme for 3 years.
 wording:
   - "Go: backend services"
+approved: 3a28f5b1cf27
 level: strong
 visibility: public_cv
 role_tags:
