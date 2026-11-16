@@ -172,20 +172,36 @@ describe("bank check", () => {
     ]);
   });
 
-  it("warns on wordings that don't match their statement, and --strict makes them errors", () => {
+  it("warns on missing and unapproved wordings, and --strict makes them errors", () => {
     const dir = copySample();
     const path = join(dir, "claims", "CLM-ACME-API-01.md");
-    const text = readFileSync(path, "utf8").replace("  - Built about 12 internal APIs\n", "  - Led 15 internal APIs\n");
-    writeFileSync(path, text);
+    writeFileSync(path, readFileSync(path, "utf8").replace("  - Built about 12 internal APIs\n", "  - Led 15 internal APIs\n"));
     const title = join(dir, "claims", "CLM-ACME-TITLE-01.md");
-    writeFileSync(title, readFileSync(title, "utf8").replace(/wording:\n  - .*\n/, ""));
+    writeFileSync(title, readFileSync(title, "utf8").replace(/wording:\n  - .*\n/, "").replace(/approved: .*\n/, ""));
+    const go = join(dir, "claims", "CLM-SKILL-GO-01.md");
+    writeFileSync(go, readFileSync(go, "utf8").replace(/approved: .*\n/, ""));
     const { issues } = v2.checkBank(dir, { today: TODAY });
     expect(issues.map((i) => `${i.level} ${i.code} ${i.id}`).sort()).toEqual([
+      "warning wording-changed CLM-ACME-API-01",
+      "warning wording-changed CLM-SKILL-GO-01",
       "warning wording-missing CLM-ACME-TITLE-01",
-      "warning wording-number CLM-ACME-API-01",
-      "warning wording-verb CLM-ACME-API-01",
     ]);
     expect(v2.checkBank(dir, { today: TODAY, strict: true }).issues.every((i) => i.level === "error")).toBe(true);
+  });
+
+  it("flags a statement edited after approval", () => {
+    const dir = copySample();
+    const path = join(dir, "claims", "CLM-ACME-API-01.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("statement: Built about 12 internal APIs.", "statement: Built about 15 internal APIs."));
+    expect(codes(v2.checkBank(dir, { today: TODAY }).issues)).toEqual(["wording-changed"]);
+  });
+
+  it("does not flag only a non-strict code under --strict", () => {
+    const dir = copySample();
+    const path = join(dir, "claims", "CLM-ACME-API-01.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("type: experience\n", "").replace("visibility: public_cv\n", "visibility: public_cv\ntype: experience\n"));
+    const { issues } = v2.checkBank(dir, { today: TODAY, strict: true });
+    expect(issues.map((i) => `${i.level} ${i.code}`)).toEqual(["warning not-canonical"]);
   });
 
   it("warns on files not in canonical form, passed review dates and stale facts", () => {
@@ -203,17 +219,54 @@ describe("bank check", () => {
   });
 });
 
-describe("wording checks", () => {
-  it("compares numbers", () => {
-    expect(v2.numbersIn("from 1,300 MB to ~750 MB, 1.3 GB, 80k MAU")).toEqual(["1300", "750", "1.3", "80"]);
-    expect(v2.checkWording("Interviewed 12 candidates in 2023.", "Interviewed 12 candidates")).toEqual([]);
-    expect(v2.checkWording("Interviewed 12 candidates.", "Interviewed 13 candidates")[0]?.code).toBe("wording-number");
+describe("wording approval", () => {
+  it("hashes the statement and wordings, ignoring whitespace and wording order", () => {
+    const stamp = v2.approvalHash("Built about 12 internal APIs.", ["Built 12 APIs", "Built about 12 internal APIs"]);
+    expect(stamp).toMatch(/^[0-9a-f]{12}$/);
+    expect(v2.approvalHash(" Built about  12 internal\nAPIs. ", ["Built about 12 internal APIs", "Built 12 APIs"])).toBe(stamp);
+    expect(v2.approvalHash("Built about 12 internal APIs.", ["Built 13 APIs", "Built about 12 internal APIs"])).not.toBe(stamp);
+    expect(v2.approvalHash("Built about 13 internal APIs.", ["Built 12 APIs", "Built about 12 internal APIs"])).not.toBe(stamp);
   });
 
-  it("allows no verb stronger than the statement's strongest", () => {
-    expect(v2.checkWording("Helped build the CI pipeline.", "Built the CI pipeline")[0]?.code).toBe("wording-verb");
-    expect(v2.checkWording("Led a team of 3 and built the CI pipeline.", "Built the CI pipeline")).toEqual([]);
-    expect(v2.checkWording("C# is the primary language.", "Used C# daily")).toEqual([]);
+  it("keeps the stamp valid when the YAML quoting or layout changes", () => {
+    const dir = copySample();
+    const path = join(dir, "claims", "CLM-ACME-API-01.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("  - Built about 12 internal APIs\n", "  - \"Built about 12 internal APIs\"\n"));
+    expect(codes(v2.checkBank(dir, { today: TODAY }).issues)).toEqual(["not-canonical"]);
+    const bank = v2.readBankV2(dir);
+    const entity = bank.get("CLM-ACME-API-01")!;
+    writeFileSync(path, v2.serializeEntity(entity));
+    expect(v2.checkBank(dir, { today: TODAY }).issues).toEqual([]);
+  });
+
+  it("bank approve stamps the given Claims, or all with --all, and changes nothing else", () => {
+    const dir = copySample();
+    const path = join(dir, "claims", "CLM-ACME-API-01.md");
+    const before = readFileSync(path, "utf8");
+    writeFileSync(path, before.replace("  - Built about 12 internal APIs\n", "  - Built 12 internal APIs\n"));
+    expect(v2.approveClaims(dir, { ids: ["CLM-ACME-API-01", "CLM-ACME-TITLE-01", "CLM-NOPE-01", "ROLE-ACME-2020"] })).toEqual({
+      approved: ["CLM-ACME-API-01"],
+      unchanged: ["CLM-ACME-TITLE-01"],
+      refused: [
+        { id: "CLM-NOPE-01", reason: "not found" },
+        { id: "ROLE-ACME-2020", reason: "a role, not a Claim" },
+      ],
+    });
+    const after = readFileSync(path, "utf8");
+    expect(after.replace(/approved: .*\n/, "")).toBe(before.replace(/approved: .*\n/, "").replace("  - Built about 12 internal APIs\n", "  - Built 12 internal APIs\n"));
+    expect(v2.checkBank(dir, { today: TODAY }).issues).toEqual([]);
+
+    const title = join(dir, "claims", "CLM-ACME-TITLE-01.md");
+    writeFileSync(title, readFileSync(title, "utf8").replace(/approved: .*\n/, ""));
+    expect(v2.approveClaims(dir, { all: true }).approved).toEqual(["CLM-ACME-TITLE-01"]);
+    expect(v2.checkBank(dir, { today: TODAY }).issues).toEqual([]);
+  });
+
+  it("refuses to stamp a Claim without wordings", () => {
+    const dir = copySample();
+    const title = join(dir, "claims", "CLM-ACME-TITLE-01.md");
+    writeFileSync(title, readFileSync(title, "utf8").replace(/wording:\n  - .*\n/, "").replace(/approved: .*\n/, ""));
+    expect(v2.approveClaims(dir, { ids: ["CLM-ACME-TITLE-01"] }).refused).toEqual([{ id: "CLM-ACME-TITLE-01", reason: "has no wordings to approve" }]);
   });
 });
 
@@ -273,12 +326,5 @@ describe("convertBank", () => {
     const out = mkdtempSync(join(tmpdir(), "convert-"));
     writeFileSync(join(out, "x"), "");
     expect(() => v2.convertBank(readBank(SAMPLE_V1), out)).toThrow(/not empty/);
-  });
-});
-
-describe("wording checks on real-world shapes", () => {
-  it("ignores numbers that are names and verbs that are nouns", () => {
-    expect(v2.numbersIn("real-time 3D and 2D, 80k MAU, 1.3m installs, Unity 6")).toEqual(["80", "1.3", "6"]);
-    expect(v2.checkWording("Passed a gating review with a paper prototype.", "Passed a gating review instead of a playable build")).toEqual([]);
   });
 });

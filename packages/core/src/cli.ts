@@ -5,6 +5,7 @@
  *   show <ID> [--bank DIR]                   one record or note of today's bank, as JSON
  *   check [--bank DIR] [--strict] [--json]   check a Bank v2 folder; exit 1 on errors
  *   fmt [--bank DIR]                         rewrite every Bank v2 entity in canonical form
+ *   approve <CLM-ID>... | --all [--bank DIR] stamp Claims' current wordings as approved
  *   convert --to DIR [--bank DIR] [--plan FILE]
  *                                            convert today's bank into Bank v2 under DIR, with REPORT.md
  * The bank defaults to <data folder>/bank (see resolveDataRoot).
@@ -14,6 +15,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { RECORD_KINDS } from "./bank/kinds.ts";
 import { readBank } from "./bank/read.ts";
+import { approveClaims } from "./bank-v2/approve.ts";
 import { checkBank, summarize } from "./bank-v2/check.ts";
 import { convertBank, type ConversionPlan } from "./bank-v2/convert.ts";
 import { serializeEntity } from "./bank-v2/file.ts";
@@ -26,6 +28,7 @@ const USAGE = `usage:
   bank show <ID> [--bank DIR]
   bank check [--bank DIR] [--strict] [--json]
   bank fmt [--bank DIR]
+  bank approve <CLM-ID>... | --all [--bank DIR]
   bank convert --to DIR [--bank DIR] [--plan FILE]`;
 
 function main(argv: string[]): number {
@@ -36,6 +39,7 @@ function main(argv: string[]): number {
       bank: { type: "string" },
       json: { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
+      all: { type: "boolean", default: false },
       to: { type: "string" },
       plan: { type: "string" },
     },
@@ -90,6 +94,13 @@ function main(argv: string[]): number {
     }
     console.log(`bank fmt: ${changed} of ${bank.entities.length} files rewritten`);
     return 0;
+  }
+  if (command === "approve" && (values.all ? rest.length === 0 : rest.length > 0)) {
+    const result = approveClaims(bankDir(), values.all ? { all: true } : { ids: rest });
+    for (const id of result.approved) console.log(`approved ${id}`);
+    for (const { id, reason } of result.refused) console.error(`not approved ${id}: ${reason}`);
+    console.log(`bank approve: ${result.approved.length} stamped, ${result.unchanged.length} already current, ${result.refused.length} refused`);
+    return result.refused.length > 0 ? 1 : 0;
   }
   if (command === "convert" && values.to) {
     const old = readBank(bankDir());

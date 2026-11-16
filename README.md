@@ -30,7 +30,8 @@ npm run check                 # typecheck + tests; run before every commit
 npm run bank -- stats         # record counts of the bank in the data folder
 npm run bank -- show CLM-...  # one record or note as JSON
 npm run bank:compare          # TypeScript reader vs Career Tracker's Python validator, record by record
-npm run bank -- check --bank DIR             # check a Bank v2 folder (exit 1 on errors; --strict: wording warnings are errors)
+npm run bank -- check --bank DIR             # check a Bank v2 folder (exit 1 on errors; --strict: a missing or unapproved wording is an error)
+npm run bank -- approve CLM-... --bank DIR   # stamp a Claim's current wordings as approved (--all: every Claim with wordings)
 npm run bank -- fmt --bank DIR               # rewrite Bank v2 files in canonical form
 npm run bank -- convert --to DIR [--plan F]  # today's bank -> Bank v2 under DIR, with REPORT.md (dry run; never touches the data folder)
 ```

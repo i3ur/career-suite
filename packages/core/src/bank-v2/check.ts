@@ -12,7 +12,7 @@ import {
 } from "./kinds.ts";
 import { readBankV2, toClaim, type BankV2, type Entity } from "./read.ts";
 import { validate } from "./schema.ts";
-import { checkWording } from "./wording.ts";
+import { approvalHash } from "./wording.ts";
 
 export type Level = "error" | "warning";
 
@@ -28,12 +28,12 @@ export interface CheckIssue {
 export interface CheckOptions {
   /** The day to compare review_after and checked dates with; defaults to today. */
   today?: string;
-  /** Treat wording warnings as errors (after the 0.10 Claim review). */
+  /** Treat a missing or unapproved wording as an error (the career-data pre-commit hook uses this). */
   strict?: boolean;
 }
 
 /** Codes that --strict turns into errors. */
-export const STRICT_CODES = ["wording-number", "wording-verb", "wording-missing"] as const;
+export const STRICT_CODES = ["wording-missing", "wording-changed"] as const;
 
 const asList = (value: unknown): string[] => (Array.isArray(value) ? value : typeof value === "string" ? [value] : []);
 
@@ -47,8 +47,8 @@ function addMonths(date: string, months: number): string {
  * Checks a Bank v2 folder: the schema of every entity, then what a schema
  * can't see — filename = id, the right folder for the kind, unique ids, links
  * that resolve, cited notes and source files that exist, the format version —
- * and, as warnings, each wording against its statement, missing wordings on
- * printed Claims, files not in canonical form, and facts due for review.
+ * and, as warnings, missing wordings on printed Claims, wordings not approved
+ * since their last change, files not in canonical form, and facts due for review.
  */
 export function checkBank(bankDir: string, options: CheckOptions = {}): { bank: BankV2; issues: CheckIssue[] } {
   const bank = readBankV2(bankDir, { allowAnyFormat: true });
@@ -135,10 +135,10 @@ function checkClaim(entity: Entity, at: (level: Level, code: string, message: st
   if ((PRINTED_VISIBILITIES as readonly string[]).includes(claim.visibility) && wordings.length === 0) {
     at("warning", "wording-missing", `a ${claim.visibility} Claim needs at least one wording`);
   }
-  for (const wording of wordings) {
-    for (const problem of checkWording(claim.statement ?? "", wording)) {
-      at("warning", problem.code, `wording "${wording}": ${problem.message}`);
-    }
+  if (wordings.length > 0) {
+    const stamp = approvalHash(claim.statement ?? "", wordings);
+    if (!claim.approved) at("warning", "wording-changed", "wordings are not approved; run the bank-wording skill");
+    else if (claim.approved !== stamp) at("warning", "wording-changed", "statement or wordings changed since approval; run the bank-wording skill");
   }
 }
 
