@@ -53,6 +53,7 @@ describe("tool status", () => {
     expect(await manager.statuses()).toEqual([
       { id: "career-tracker", running: true, pid: 4242, managed: false },
       { id: "gap-checker", running: false, managed: false },
+      { id: "gap-service", running: false, managed: false },
       { id: "self-education", running: false, managed: false },
     ]);
   });
