@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readFit, readGaps, readJob, readJobs } from "@career/core";
-import { checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
+import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, v2 } from "@career/core";
+import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
+import { createDraft, loadDraft, saveDraft, type DraftDeps } from "./draft.ts";
 import { jobSummary, jobView } from "./fit.ts";
 import type { JobsResponse, JobView } from "./view.ts";
 
@@ -12,9 +13,18 @@ import type { JobsResponse, JobView } from "./view.ts";
  *   POST /api/cv/jobs   {posting, title?, company?} → {job, created}: job intake (text, URL or file path)
  *   GET  /api/cv/jobs/<id>            → JobView: the job and its fit view
  *   POST /api/cv/jobs/<id>/check {model?} → JobView after a new check (writes gaps/ and fits/)
+ *   GET  /api/cv/jobs/<id>/draft      → DraftView: the job's CV draft with its checks
+ *   POST /api/cv/jobs/<id>/draft {relocation?, replace?} → DraftView: a new draft from the fit (writes cvs/)
+ *   PUT  /api/cv/jobs/<id>/draft {revision, draft: DraftEdit} → DraftView after saving the edits
  */
 
-export type CvDeps = JobDeps & { fitsDir: () => string };
+export type CvDeps = JobDeps & DraftDeps;
+
+export const defaultCvDeps: CvDeps = {
+  ...defaultJobDeps,
+  cvsDir: () => cvsDir(),
+  readBank: () => v2.readBankV2(bankDir()),
+};
 
 const MAX_BODY_BYTES = 200_000;
 
@@ -42,7 +52,10 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 export async function loadJobView(id: string, deps: CvDeps): Promise<JobView | undefined> {
   const job = readJob(id, deps.jobsDir());
   if (!job) return undefined;
-  return jobView(job, readFit(id, deps.fitsDir()), readGaps(deps.gapsDir()), await deps.loadBank());
+  const view = jobView(job, readFit(id, deps.fitsDir()), readGaps(deps.gapsDir()), await deps.loadBank());
+  const draft = readDraft(id, deps.cvsDir());
+  if (draft) view.draft = { revision: draft.revision, edited: draft.edited, fit: draft.fit };
+  return view;
 }
 
 export function listJobs(deps: CvDeps): JobsResponse {
@@ -57,7 +70,7 @@ export function listJobs(deps: CvDeps): JobsResponse {
  * Answers a request under /api/cv; false when the path is not the CV app's.
  * The caller checks that a POST comes from the page itself.
  */
-export async function handleCvApi(req: IncomingMessage, res: ServerResponse, path: string, deps: CvDeps = defaultJobDeps): Promise<boolean> {
+export async function handleCvApi(req: IncomingMessage, res: ServerResponse, path: string, deps: CvDeps = defaultCvDeps): Promise<boolean> {
   if (!path.startsWith("/api/cv/")) return false;
   try {
     if (path === "/api/cv/jobs" && req.method === "GET") {
@@ -68,6 +81,18 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       const body = await readJson(req);
       const saved = await saveJobPosting({ posting: body.posting, title: body.title, company: body.company }, deps);
       send(res, saved.created ? 201 : 200, saved);
+      return true;
+    }
+    const draftPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/draft$/);
+    if (draftPath) {
+      const id = draftPath[1]!;
+      if (req.method === "GET") {
+        const view = loadDraft(id, deps);
+        if (view) send(res, 200, view);
+        else send(res, 404, { error: `${id} has no draft yet.` });
+      } else if (req.method === "POST") send(res, 201, createDraft(id, await readJson(req), deps));
+      else if (req.method === "PUT") send(res, 200, saveDraft(id, await readJson(req), deps));
+      else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }
     const match = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)(\/check)?$/);
