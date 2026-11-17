@@ -7,9 +7,10 @@ home/                 home screen: `npm start` opens it, it links every product
 apps/evidence-bank/   Evidence Bank app (empty until phase 3)
 packages/core/        shared data format and file access (@career/core)
 packages/ui/          shared UI kit: layout, buttons, tables, cards, badges (@career/ui)
+services/gap-checker/ Gap Checker service: posting in, cited gap report out (@career/gap-checker)
 ```
 
-Later steps add `apps/cv-letters`, `apps/applications`, `apps/self-education`, `services/gap-checker` and `tools/cv-render`.
+Later steps add `apps/cv-letters`, `apps/applications`, `apps/self-education` and `tools/cv-render`.
 
 ## Setup
 
@@ -26,6 +27,7 @@ export CAREER_DATA=~/work/career-data   # or: echo ~/work/career-data > .career-
 npm start                     # home screen at http://127.0.0.1:5170, opens the browser (--port N, --no-open)
 npm run status                # what runs: the home screen and each tool, with pid
 npm run stop                  # stop the home screen and every tool it started (-- gap-checker: just that tool)
+npm run gap                   # Gap Checker service at http://127.0.0.1:4310 (see below)
 npm run check                 # typecheck + tests; run before every commit
 npm run bank -- stats         # record counts of the bank in the data folder
 npm run bank -- show CLM-...  # one record or note as JSON
@@ -42,13 +44,23 @@ There is no CI: run `npm run check` yourself, or let the agent run it when it ch
 
 `npm start` runs one process (`home/src/server/main.ts`): a JSON API under `/api` and Vite for the React page, which reloads when you change its code. It runs under `tsx watch`, so it also restarts by itself when server code changes (`home/src/server`, `packages/core`); tools it started keep running through a restart. The page lists every product (`home/src/products.ts`) and shows the Bank v2 counts from the data folder.
 
-It also runs the tools you use today until their new apps exist: Career Tracker (`make scan serve`, port 8765), Gap Checker (`pnpm dev`, port 3000) and Self Education (`npm run learn -- serve`, port 7878). Each has Start, Stop and Log on the page, and a dot that shows whether something listens on its port, with the pid and whether the home screen started it.
+It also runs the tools you use today until their new apps exist: Career Tracker (`make scan serve`, port 8765), Gap Checker (`pnpm dev`, port 3000) with its service (`npm run gap`, port 4310) and Self Education (`npm run learn -- serve`, port 7878). Each has Start, Stop and Log on the page, and a dot that shows whether something listens on its port, with the pid and whether the home screen started it.
 
 - A tool the home screen starts runs in the background in its own process group; its pid file and log are in `career-suite/.run/`.
 - Ctrl-C on `npm start` stops the home screen and every tool it started. `npm run stop` does the same from another terminal.
 - Stop on the page, or `npm run stop -- <tool>`, also stops a tool you started yourself (found through `lsof` on its port).
 
 API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (only from the page itself: other origins get 403), `GET /api/tools/<id>/log`.
+
+## Gap Checker service
+
+`services/gap-checker` holds Gap Checker's logic (roadmap 1.1): it reads the bank through `@career/core`'s Bank v2 reader (`eligibleClaims()`: public_cv Claims, each with its Role so the report knows what work is current), fetches a posting from a URL or a local file, asks Claude for the report and removes invented citations. The Gap Checker page (`~/work/gap-checker`) and its eval call it over HTTP; start it with `npm run gap` before them.
+
+- `POST /report` `{ posting, model? }`: posting text, URL or file path; returns the checked report with the text of each cited Claim. 400 for bad input, 422 when the text is not a posting or the URL can't be read.
+- `GET /bank`: the eligible Claims and Roles, and the bank exactly as the model reads it (the eval's judge uses it).
+- `GET /health`.
+
+It listens on 127.0.0.1 only. Settings: `GAP_MODE` (`local`, the default: `claude -p` on your Claude login; `remote`: Anthropic API, needs `ANTHROPIC_API_KEY`), `GAP_MODEL` (default model), `GAP_SERVICE_PORT` (4310), `BANK_PATH` (else `bank/` in the data folder).
 
 ## @career/ui
 

@@ -3,7 +3,7 @@
  * product is built. Shared by the page and the server, so it holds data only.
  */
 
-export type ToolId = "career-tracker" | "self-education" | "gap-checker";
+export type ToolId = "career-tracker" | "self-education" | "gap-checker" | "gap-service";
 
 export interface Tool {
   id: ToolId;
@@ -36,6 +36,16 @@ export const TOOLS: readonly Tool[] = [
     url: "http://localhost:3000/",
     cwd: "~/work/gap-checker",
     command: ["pnpm", "dev"],
+  },
+  {
+    // Gap Checker's page calls this service for every report (roadmap 1.1).
+    id: "gap-service",
+    name: "Gap Checker service",
+    host: "127.0.0.1",
+    port: 4310,
+    url: "http://127.0.0.1:4310/health",
+    cwd: "~/work/career-suite",
+    command: ["npm", "run", "gap"],
   },
   {
     id: "self-education",

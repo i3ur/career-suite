@@ -9,4 +9,5 @@
 - The Zod schemas in `src/bank-v2/schemas.ts` are the Bank v2 contract. After changing one, update the field order in `src/bank-v2/kinds.ts` and run `npm run schemas`; never edit `packages/core/schemas/*.json` by hand.
 - UI: React, served by Vite through `npm start` (no build step). Shared components and styles live in `packages/ui` (`@career/ui`); use its components and `--ck-*` colour tokens rather than new ones, and move a component there once a second app needs it. UI tests render to static markup (`react-dom/server`), no browser needed.
 - `packages/core` stays free of React and browser code, so command-line tools and services can use it.
+- `services/gap-checker` is used over HTTP by `~/work/gap-checker` (its page and eval), which keeps a copy of the response types in `src/lib/gap-service.ts`: change both together, and run Gap Checker's eval (`pnpm eval`) after changing the prompt or the bank rendering.
 - Agent skills for the data folder live in `packages/core/skills/<name>/SKILL.md`; career-data links each one from `.claude/skills/<name>`. Edit them here, never through the link.
