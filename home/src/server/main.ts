@@ -1,6 +1,7 @@
 /**
  * `npm start`: serves the home screen at http://127.0.0.1:5170 and opens it.
- * One process: a small JSON API under /api, and Vite for the page (it reloads
+ * One process: a small JSON API under /api (the CV app's under /api/cv), and
+ * Vite for the pages: home at /, CV and Letters at /cv (it reloads
  * the page when you change its code). `npm start` runs it under `tsx watch`,
  * which restarts it when server code changes (SIGTERM): tools it started keep
  * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP) or
@@ -13,6 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createServer as createViteServer } from "vite";
+import { handleCvApi } from "@career/cv-letters";
 import { HOME_PID_FILE, type HomePidFile } from "./home-pid.ts";
 import { ProcessManager, ToolError } from "./processes.ts";
 import { summary } from "./summary.ts";
@@ -42,6 +44,13 @@ async function main(): Promise<void> {
   async function handleApi(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = new URL(req.url ?? "/", origin).pathname;
     if (req.method === "GET" && path === "/api/summary") return sendJson(res, 200, await summary(processes));
+
+    if (path.startsWith("/api/cv/")) {
+      // Saving a job or running a check writes to the data folder: only from this page.
+      if (req.method !== "GET" && req.headers.origin !== origin) return sendJson(res, 403, { error: "requests must come from the home screen" });
+      await handleCvApi(req, res, path);
+      return;
+    }
 
     const log = path.match(/^\/api\/tools\/([a-z-]+)\/log$/);
     if (req.method === "GET" && log) {
@@ -78,6 +87,9 @@ async function main(): Promise<void> {
     }
     vite.middlewares(req, res);
   });
+
+  // A fit check (CV app) takes a minute or two; Node's default is 5 minutes, keep room.
+  server.requestTimeout = 10 * 60 * 1000;
 
   server.on("error", (error: NodeJS.ErrnoException) => {
     console.error(error.code === "EADDRINUSE" ? `Port ${port} is busy: is the home screen already running? npm run status shows it.` : error.message);
