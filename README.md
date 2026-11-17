@@ -67,12 +67,12 @@ Saved jobs and the gap list (roadmap 1.2) also work without the service:
 
 ```
 npm run jobs -- save <URL | file | text> [--title T] [--company C]
-npm run jobs -- check JOB-…            # writes gaps/GAP-….md
+npm run jobs -- check JOB-…            # writes gaps/GAP-…-R<n>.md
 npm run jobs -- list
 npm run jobs -- gaps [JOB-…]
 ```
 
-A check writes one gap file per requirement rated `gap` or `partial`; a requirement seen before keeps its id and first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
+A job's first check saves its requirement list into the job file (`requirements: {R1: …}`, `nice: [R…]`); later checks rate that same list instead of reading the posting again, so a requirement keeps its R number. A check writes one gap file per requirement rated `gap` or `partial`, named `GAP-<job>-R<n>`; a gap seen before keeps its first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
 
 It listens on 127.0.0.1 only. Settings: `GAP_MODE` (`local`, the default: `claude -p` on your Claude login; `remote`: Anthropic API, needs `ANTHROPIC_API_KEY`), `GAP_MODEL` (default model), `GAP_SERVICE_PORT` (4310), `BANK_PATH` (else `bank/` in the data folder).
 

@@ -6,34 +6,35 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { GapBank } from "../src/bank.ts";
 import { checkCitations } from "../src/citations.ts";
 import { checkSavedJob, guessTitle, saveJobPosting, type JobDeps } from "../src/jobs.ts";
+import type { FixedRequirement } from "../src/report.ts";
+import { readJob } from "@career/core";
 import { createGapServer } from "../src/server.ts";
 
 const bank: GapBank = { claims: [{ id: "CLM-GO-01", statement: "Used Go.", wording: ["Wrote services in Go"] }], roles: [] };
 const POSTING = "Backend Engineer at Acme\n\nYou know Go, Kubernetes and Terraform and like small teams.";
 
-function deps(): JobDeps & { postings: string[] } {
+const LINES = [
+  { requirement: "Go", kind: "must", verdict: "strong", reasoning: "You used Go.", claimIds: ["CLM-GO-01"] },
+  { requirement: "Kubernetes", kind: "must", verdict: "gap", reasoning: "No claim.", claimIds: [] },
+  { requirement: "Terraform", kind: "nice", verdict: "partial", reasoning: "Invented cite drops to gap.", claimIds: ["CLM-NOPE"] },
+] as const;
+
+function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | undefined)[] } {
   const root = mkdtempSync(join(tmpdir(), "gap-jobs-"));
   const postings: string[] = [];
+  const fixed: (FixedRequirement[] | undefined)[] = [];
   return {
     postings,
+    fixed,
     loadBank: () => bank,
-    generate: async (b, posting, model) => {
+    generate: async (b, posting, model, list) => {
       postings.push(posting);
-      return {
-        ...checkCitations(
-          {
-            postingFound: true,
-            summary: "Some fit.",
-            requirements: [
-              { requirement: "Go", kind: "must", verdict: "strong", reasoning: "You used Go.", claimIds: ["CLM-GO-01"] },
-              { requirement: "Kubernetes", kind: "must", verdict: "gap", reasoning: "No claim.", claimIds: [] },
-              { requirement: "Terraform", kind: "nice", verdict: "partial", reasoning: "Invented cite drops to gap.", claimIds: ["CLM-NOPE"] },
-            ],
-          },
-          b,
-        ),
-        model,
-      };
+      fixed.push(list);
+      // Like the real model, a fresh read words the requirements differently; a fixed list keeps them.
+      const lines = list
+        ? list.map((f, i) => ({ ...LINES[i]!, requirement: f.requirement, kind: f.kind }))
+        : LINES.map((l) => ({ ...l, requirement: `${l.requirement} (run ${postings.length})` }));
+      return { ...checkCitations({ postingFound: true, summary: "Some fit.", requirements: lines.map((l) => ({ ...l, claimIds: [...l.claimIds] })) }, b), model };
     },
     fetchUrl: async (url) => ({ url: url.href, title: "Backend Engineer", text: POSTING, source: "json-ld" }),
     readFile: async (path) => ({ url: path, text: POSTING, source: "file" }),
@@ -56,10 +57,22 @@ describe("saved jobs", () => {
 
     const result = await checkSavedJob({ job: saved.job.id }, d);
     expect(d.postings).toEqual([POSTING]);
-    expect(result.gaps.written.map((g) => [g.id, g.verdict])).toEqual([
-      ["GAP-ACME-BACKEND-ENGINEER-KUBERNETES", "gap"],
-      ["GAP-ACME-BACKEND-ENGINEER-TERRAFORM", "gap"],
+    expect(result.gaps.written.map((g) => [g.id, g.verdict, g.requirement])).toEqual([
+      ["GAP-ACME-BACKEND-ENGINEER-R2", "gap", "Kubernetes (run 1)"],
+      ["GAP-ACME-BACKEND-ENGINEER-R3", "gap", "Terraform (run 1)"],
     ]);
+    // The first check fixed the job's requirement list.
+    expect(readJob(saved.job.id, d.jobsDir())?.requirements).toEqual([
+      { id: "R1", requirement: "Go (run 1)", need: "must" },
+      { id: "R2", requirement: "Kubernetes (run 1)", need: "must" },
+      { id: "R3", requirement: "Terraform (run 1)", need: "nice" },
+    ]);
+
+    // The second check rates that list: same ids, nothing removed.
+    const again = await checkSavedJob({ job: saved.job.id }, d);
+    expect(d.fixed[1]?.map((f) => f.id)).toEqual(["R1", "R2", "R3"]);
+    expect(again.gaps.written.map((g) => g.id)).toEqual(["GAP-ACME-BACKEND-ENGINEER-R2", "GAP-ACME-BACKEND-ENGINEER-R3"]);
+    expect(again.gaps.removed).toEqual([]);
     expect(readdirSync(d.gapsDir())).toHaveLength(2);
   });
 
