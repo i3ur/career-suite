@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
-  allowedClaims,
   checkDraft,
   cvExportId,
   EXPORT_FORMATS,
@@ -11,8 +10,7 @@ import {
   exportPath,
   readDraft,
   readExport,
-  readFit,
-  readJob,
+  readVersion,
   renderInput,
   SUITE_ROOT,
   writeExport,
@@ -20,7 +18,7 @@ import {
   type ExportFormat,
 } from "@career/core";
 import { GapError } from "@career/gap-checker";
-import type { DraftDeps } from "./draft.ts";
+import { draftSource, sourceClaims, type DraftDeps, type DraftSource } from "./draft.ts";
 import type { TemplatesResponse } from "./view.ts";
 
 /**
@@ -29,8 +27,8 @@ import type { TemplatesResponse } from "./view.ts";
  * (same layout, same layout QA, same PDF word and font checks). The files go
  * to cvs/CV-<job>.docx and .pdf, replaced together or not at all.
  *
- * Export doesn't need a clean review yet: approving (roadmap 1.7) will.
- * It refuses a draft whose own checks fail, as saving does.
+ * Export needs the draft's current revision approved (roadmap 1.7), as
+ * Career Tracker's render did, and refuses a draft whose own checks fail.
  */
 
 export type RenderRequest = { input: string; template: string; docx: string; pdf: string };
@@ -97,15 +95,16 @@ function parseJson(text: string | undefined): Record<string, unknown> | undefine
 
 export type ExportDeps = DraftDeps & { renderer: Renderer };
 
-export async function exportSavedDraft(jobId: string, body: { template?: unknown; revision?: unknown }, deps: ExportDeps): Promise<CvExport> {
-  const draft = readDraft(jobId, deps.cvsDir());
-  if (!draft) throw new GapError("This job has no draft yet.", 404);
+export async function exportSavedDraft(target: string, body: { template?: unknown; revision?: unknown }, deps: ExportDeps): Promise<CvExport> {
+  const draft = readDraft(target, deps.cvsDir());
+  if (!draft) throw new GapError("This CV has no draft yet.", 404);
   if (body.revision !== undefined && body.revision !== draft.revision)
     throw new GapError("The draft changed since this page loaded it. Reload to see it.", 409);
-  const fit = readFit(jobId, deps.fitsDir());
-  if (!fit) throw new GapError("This job has no fit check; export checks the draft against it.", 409);
+  if (!readVersion(draft.id, draft.revision, deps.cvsDir()))
+    throw new GapError(`Approve revision ${draft.revision} first: export renders only an approved revision.`, 409);
+  const source = draftSource(target, deps);
   const bank = deps.readBank();
-  const errors = checkDraft(draft, bank, allowedClaims(bank, fit, draft.relocation)).filter((i) => i.level === "error");
+  const errors = checkDraft(draft, bank, sourceClaims(source, bank, draft.relocation)).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(`Fix the draft before exporting: ${errors.map((e) => e.message).join(" ")}`, 409);
 
   const { templates, default: fallback } = await deps.renderer.templates().catch((e: Error) => {
@@ -126,22 +125,27 @@ export async function exportSavedDraft(jobId: string, body: { template?: unknown
     } catch (e) {
       throw new GapError(`Export failed: ${(e as Error).message}`, e instanceof RenderError ? 422 : 500);
     }
-    if (readDraft(jobId, dir)?.revision !== draft.revision) throw new GapError("The draft changed while it was exported. Export again.", 409);
+    if (readDraft(target, dir)?.revision !== draft.revision) throw new GapError("The draft changed while it was exported. Export again.", 409);
     for (const f of EXPORT_FORMATS) renameSync(tmp[f], exportPath(draft, f, dir));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  const record: CvExport = { id: cvExportId(jobId), cv: draft.id, revision: draft.revision, template, exported: deps.today() };
+  const record: CvExport = { id: cvExportId(target), cv: draft.id, revision: draft.revision, template, exported: deps.today() };
   writeExport(record, dir);
   return record;
 }
 
+/** What a downloaded file is named after: the job's company and title, or a generic CV's headline. */
+export function fileTitle(source: DraftSource): { title: string; company?: string } {
+  return source.setup ? { title: source.setup.headline || source.setup.title } : source.job;
+}
+
 /** The exported file to download, with the name it should get. */
-export function exportedFile(jobId: string, format: ExportFormat, deps: DraftDeps): { path: string; name: string } {
-  const draft = readDraft(jobId, deps.cvsDir());
-  const job = readJob(jobId, deps.jobsDir());
-  if (!draft || !job || !readExport(jobId, deps.cvsDir())) throw new GapError("This CV hasn't been exported yet.", 404);
+export function exportedFile(target: string, format: ExportFormat, deps: DraftDeps): { path: string; name: string } {
+  const draft = readDraft(target, deps.cvsDir());
+  if (!draft || !readExport(target, deps.cvsDir())) throw new GapError("This CV hasn't been exported yet.", 404);
+  const source = draftSource(target, deps);
   const path = exportPath(draft, format, deps.cvsDir());
   if (!existsSync(path)) throw new GapError(`No ${format.toUpperCase()} for this CV yet. Export it.`, 404);
-  return { path, name: exportFileName(draft, job, format) };
+  return { path, name: exportFileName(draft, fileTitle(source), format) };
 }

@@ -1,4 +1,4 @@
-import type { CvDraft, CvExport, CvReview, DraftIssue, DraftLine } from "@career/core";
+import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -81,13 +81,33 @@ export type DraftView = {
   claims: Record<string, DraftClaim>;
   /** Allowed Claims no line cites yet. */
   unused: string[];
-  /** Date of the job's latest fit check; newer than draft.fit means the fit changed. */
+  /** Date of the job's latest fit check; newer than draft.fit means the fit changed. "" for a generic CV. */
   fitChecked: string;
+  /** The job's title and company, or the generic setup's title. */
+  title: string;
   /** The latest review (roadmap 1.5); out of date when its revision isn't the draft's. */
   review?: CvReview;
   /** The latest export (roadmap 1.6); out of date when its revision isn't the draft's. */
   export?: CvExport;
+  /** Approved revisions (roadmap 1.7), newest first; sent ones keep their files. */
+  versions: VersionSummary[];
 };
+
+/** An approved revision as the page lists it (its draft copy stays on the server). */
+export type VersionSummary = Omit<CvVersion, "draft">;
+
+/** A generic CV setup and its draft, if any (roadmap 1.7). */
+export type SetupSummary = {
+  id: string;
+  title: string;
+  headline: string;
+  descriptor: string;
+  default: boolean;
+  claims: number;
+  draft?: { revision: number; edited: string };
+};
+
+export type SetupsResponse = { setups: SetupSummary[] };
 
 /** A CV template the renderer offers (tools/cv-render). */
 export type CvTemplate = { id: string; name: string; description: string };
@@ -97,6 +117,9 @@ export type TemplatesResponse = { default: string; templates: CvTemplate[] };
 /** What the page sends to save: the lines, and each Role's bullets by Role id. */
 export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "education" | "languages"> & {
   roles: Record<string, DraftLine[]>;
+  /** Left out: kept as they are. */
+  headline?: string;
+  descriptor?: string;
 };
 
 export type JobsResponse = { jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };

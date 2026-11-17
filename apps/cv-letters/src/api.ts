@@ -1,12 +1,13 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, v2 } from "@career/core";
+import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, readSetups, v2 } from "@career/core";
 import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
 import { createDraft, loadDraft, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
+import { approveDraft, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
 import { reviewSavedDraft, type ReviewDeps } from "./review.ts";
 import { jobSummary, jobView } from "./fit.ts";
-import type { JobsResponse, JobView } from "./view.ts";
+import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
 
 /**
  * The CV app's JSON API, served by the home screen under /api/cv. It runs
@@ -23,9 +24,16 @@ import type { JobsResponse, JobView } from "./view.ts";
  *   GET  /api/cv/templates            → TemplatesResponse: the renderer's CV templates
  *   POST /api/cv/jobs/<id>/export {template?, revision?} → DraftView after exporting (writes cvs/CV-<job>.docx, .pdf, EXPORT-<job>.md)
  *   GET  /api/cv/jobs/<id>/export/docx|pdf → the exported file, as a download
+ *   POST /api/cv/jobs/<id>/approve {revision, accept?: [at…]} → DraftView after approving (writes cvs/versions/CV-<job>-r<n>.md)
+ *   POST /api/cv/jobs/<id>/sent {revision, application?} → DraftView after marking the export sent (copies its files beside the version)
+ *   GET  /api/cv/jobs/<id>/versions/<n>/docx|pdf → a sent version's file, as a download
+ *   GET  /api/cv/applications         → {applications: [folder…]}: applications/ folders a sent PDF can go to
+ *   GET  /api/cv/setups               → SetupsResponse: generic CV setups (cvs/setups/) and their drafts
+ *
+ * Every /jobs/<JOB-id>/… route under a draft also answers as /setups/<SETUP-id>/…, for a generic CV (roadmap 1.7).
  */
 
-export type CvDeps = JobDeps & ReviewDeps & ExportDeps;
+export type CvDeps = JobDeps & ReviewDeps & ExportDeps & SentDeps;
 
 export const defaultCvDeps: CvDeps = {
   ...defaultJobDeps,
@@ -62,6 +70,16 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
+function download(res: ServerResponse, file: { path: string; name: string }, format: keyof typeof MIME): void {
+  res.writeHead(200, {
+    "content-type": MIME[format],
+    "content-length": statSync(file.path).size,
+    "content-disposition": `attachment; filename="${file.name}"`,
+    "cache-control": "no-store",
+  });
+  createReadStream(file.path).pipe(res);
+}
+
 export async function loadJobView(id: string, deps: CvDeps): Promise<JobView | undefined> {
   const job = readJob(id, deps.jobsDir());
   if (!job) return undefined;
@@ -69,6 +87,22 @@ export async function loadJobView(id: string, deps: CvDeps): Promise<JobView | u
   const draft = readDraft(id, deps.cvsDir());
   if (draft) view.draft = { revision: draft.revision, edited: draft.edited, fit: draft.fit };
   return view;
+}
+
+export function listSetups(deps: CvDeps): SetupsResponse {
+  const setups = readSetups(deps.cvsDir()).map((s) => {
+    const draft = readDraft(s.id, deps.cvsDir());
+    return {
+      id: s.id,
+      title: s.title,
+      headline: s.headline,
+      descriptor: s.descriptor,
+      default: s.default,
+      claims: s.claims.length,
+      ...(draft ? { draft: { revision: draft.revision, edited: draft.edited } } : {}),
+    };
+  });
+  return { setups };
 }
 
 export function listJobs(deps: CvDeps): JobsResponse {
@@ -96,7 +130,33 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       send(res, saved.created ? 201 : 200, saved);
       return true;
     }
-    const draftPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/draft$/);
+    if (path === "/api/cv/setups" && req.method === "GET") {
+      send(res, 200, listSetups(deps));
+      return true;
+    }
+    if (path === "/api/cv/applications" && req.method === "GET") {
+      send(res, 200, { applications: listApplications(deps) });
+      return true;
+    }
+    const versionPath = path.match(/^\/api\/cv\/(?:jobs\/(JOB-[A-Z0-9-]+)|setups\/(SETUP-[A-Z0-9-]+))\/versions\/(\d+)\/(docx|pdf)$/);
+    if (versionPath && req.method === "GET") {
+      const format = versionPath[4] as "docx" | "pdf";
+      const file = versionDownload((versionPath[1] ?? versionPath[2])!, Number(versionPath[3]), format, deps);
+      download(res, file, format);
+      return true;
+    }
+    const lifecyclePath = path.match(/^\/api\/cv\/(?:jobs\/(JOB-[A-Z0-9-]+)|setups\/(SETUP-[A-Z0-9-]+))\/(approve|sent)$/);
+    if (lifecyclePath && req.method === "POST") {
+      const id = (lifecyclePath[1] ?? lifecyclePath[2])!;
+      const body = await readJson(req);
+      if (lifecyclePath[3] === "approve") approveDraft(id, body, deps);
+      else markSent(id, body, deps);
+      send(res, 200, loadDraft(id, deps));
+      return true;
+    }
+    // A generic CV's draft, review and export answer under /setups/<SETUP-id>/ as a job's do under /jobs/<JOB-id>/.
+    path = path.replace(/^\/api\/cv\/setups\/(SETUP-[A-Z0-9-]+)\/(draft|review|export)/, "/api/cv/jobs/$1/$2");
+    const draftPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/draft$/);
     if (draftPath) {
       const id = draftPath[1]!;
       if (req.method === "GET") {
@@ -108,7 +168,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }
-    const reviewPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/review$/);
+    const reviewPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/review$/);
     if (reviewPath && req.method === "POST") {
       const id = reviewPath[1]!;
       await reviewSavedDraft(id, await readJson(req), deps);
@@ -119,7 +179,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       send(res, 200, await deps.renderer.templates().catch((e: Error) => Promise.reject(new GapError(e.message, 500))));
       return true;
     }
-    const exportPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/export(?:\/(docx|pdf))?$/);
+    const exportPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/export(?:\/(docx|pdf))?$/);
     if (exportPath) {
       const id = exportPath[1]!;
       const format = exportPath[2] as "docx" | "pdf" | undefined;
@@ -127,14 +187,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
         await exportSavedDraft(id, await readJson(req), deps);
         send(res, 200, loadDraft(id, deps));
       } else if (format && req.method === "GET") {
-        const file = exportedFile(id, format, deps);
-        res.writeHead(200, {
-          "content-type": MIME[format],
-          "content-length": statSync(file.path).size,
-          "content-disposition": `attachment; filename="${file.name}"`,
-          "cache-control": "no-store",
-        });
-        createReadStream(file.path).pipe(res);
+        download(res, exportedFile(id, format, deps), format);
       } else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }

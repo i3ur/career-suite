@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Value } from "./bank-v2/file.ts";
-import { cvsDir, draftToMarkdown, type CvDraft } from "./cv-draft.ts";
+import { cvsDir, draftToMarkdown, targetSlug, type CvDraft } from "./cv-draft.ts";
 
 /**
  * Exported CVs (roadmap 1.6). The CV app renders a job's draft through the
@@ -26,8 +26,8 @@ export type CvExport = {
 export type ExportFormat = "docx" | "pdf";
 export const EXPORT_FORMATS: readonly ExportFormat[] = ["docx", "pdf"];
 
-export function cvExportId(jobId: string): string {
-  return `EXPORT-${jobId.replace(/^JOB-/, "")}`;
+export function cvExportId(target: string): string {
+  return `EXPORT-${targetSlug(target)}`;
 }
 
 /** Where a job's exported file sits: cvs/CV-<job>.docx or .pdf. */
@@ -41,7 +41,18 @@ export function exportPath(draft: Pick<CvDraft, "id">, format: ExportFormat, dir
  * words print. Career Tracker's renderer reads the same text the same way.
  */
 export function renderInput(draft: CvDraft): string {
-  return `---\nid: ${draft.id}\nrevision: ${draft.revision}\n---\n\n${draftToMarkdown(draft)}\n`;
+  return `---\nid: ${draft.id}\nrevision: ${draft.revision}\n---\n\n${withHeadline(draft, draftToMarkdown(draft))}\n`;
+}
+
+/**
+ * The headline and descriptor go under the name, as Career Tracker printed
+ * them: `**headline**`, then the descriptor line, then the contact lines.
+ */
+export function withHeadline(draft: Pick<CvDraft, "headline" | "descriptor">, markdown: string): string {
+  const extra = [draft.headline && `**${draft.headline}**`, draft.descriptor].filter(Boolean);
+  if (!extra.length) return markdown;
+  const [name = "", ...rest] = markdown.split("\n");
+  return [name, ...extra, ...rest].join("\n");
 }
 
 /**
@@ -49,7 +60,7 @@ export function renderInput(draft: CvDraft): string {
  * `Ada_Example_<Company>_<Title>_CV.pdf`: name, company and job title with
  * every run of other characters turned into one underscore.
  */
-export function exportFileName(draft: CvDraft, job: { title: string; company?: string }, format: ExportFormat): string {
+export function exportFileName(draft: Pick<CvDraft, "header">, job: { title: string; company?: string }, format: ExportFormat): string {
   const words = (s: string) =>
     s
       .normalize("NFKD")

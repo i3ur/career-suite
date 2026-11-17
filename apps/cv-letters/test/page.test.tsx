@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { CvApp, draftJobFromPath, FitTable, jobIdFromPath } from "../src/client/CvApp.tsx";
-import { DraftEditor, ExportStatus, ReviewStatus, toEdit } from "../src/client/DraftPage.tsx";
+import { CvApp, draftJobFromPath, FitTable, jobIdFromPath, SetupTable } from "../src/client/CvApp.tsx";
+import { applicationSlug, ApprovalStatus, canApprove, DraftEditor, ExportStatus, ReviewStatus, toEdit, Versions } from "../src/client/DraftPage.tsx";
 import type { DraftView, FitView } from "../src/view.ts";
 
 describe("CV page", () => {
@@ -32,7 +32,7 @@ describe("CV page", () => {
   test("the draft editor shows each line with its Claims, warnings and the unused Claims to add", () => {
     const view: DraftView = {
       draft: {
-        id: "CV-ACME", job: "JOB-ACME", fit: "2026-11-17", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
+        id: "CV-ACME", job: "JOB-ACME", setup: "", fit: "2026-11-17", headline: "", descriptor: "", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
         header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }],
         summary: [], skills: [], education: [], languages: [],
         roles: [{ role: "ROLE-ACME", heading: "Acme — Lead", dates: "2020–Present", claims: ["CLM-ACME-TITLE-01"], bullets: [{ text: "Wrote Go", claims: ["CLM-GO-01"] }] }],
@@ -46,6 +46,8 @@ describe("CV page", () => {
       },
       unused: ["CLM-K8S-01"],
       fitChecked: "2026-11-17",
+      title: "Lead · Acme",
+      versions: [],
     };
     const html = renderToStaticMarkup(<DraftEditor view={view} edit={toEdit(view)} dirty={false} onChange={() => {}} />);
     for (const text of ["Acme — Lead", "Wrote Go", "CLM-GO-01", "not approved", "Wording not approved: CLM-GO-01.", "Use an approved wording", "Add a line from an unused Claim", "CLM-K8S-01: Ran Kubernetes"])
@@ -55,7 +57,7 @@ describe("CV page", () => {
   test("the review shows its findings on their lines and in a summary, and says when it is out of date", () => {
     const view: DraftView = {
       draft: {
-        id: "CV-ACME", job: "JOB-ACME", fit: "2026-11-17", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
+        id: "CV-ACME", job: "JOB-ACME", setup: "", fit: "2026-11-17", headline: "", descriptor: "", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
         header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }],
         summary: [{ text: "Led Go work for 5 years", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [],
         roles: [{ role: "ROLE-ACME", heading: "Acme — Lead", dates: "2020–Present", claims: [], bullets: [] }],
@@ -64,6 +66,8 @@ describe("CV page", () => {
       claims: {},
       unused: [],
       fitChecked: "2026-11-17",
+      title: "Lead · Acme",
+      versions: [],
       review: {
         id: "REVIEW-ACME", cv: "CV-ACME", revision: 2, checked: "2026-11-18", result: "blocked", judged: 1,
         code: [{ code: "number", at: "summary.0", message: 'No cited Claim states "5".' }, { code: "role-dates", at: "role.ROLE-ACME", message: "The dates must read X." }],
@@ -84,22 +88,53 @@ describe("CV page", () => {
   test("the export status links both files and says when the export is out of date", () => {
     const view: DraftView = {
       draft: {
-        id: "CV-ACME", job: "JOB-ACME", fit: "2026-11-17", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
+        id: "CV-ACME", job: "JOB-ACME", setup: "", fit: "2026-11-17", headline: "", descriptor: "", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
         header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }], summary: [], skills: [], education: [], languages: [], roles: [],
       },
       issues: [],
       claims: {},
       unused: [],
       fitChecked: "2026-11-17",
+      title: "Lead · Acme",
+      versions: [],
       export: { id: "EXPORT-ACME", cv: "CV-ACME", revision: 2, template: "ats", exported: "2026-11-18" },
     };
     const templates = [{ id: "ats", name: "ATS, one column", description: "" }];
     const html = renderToStaticMarkup(<ExportStatus view={view} exporting={false} templates={templates} />);
-    for (const text of ["Exported revision 2", "ATS, one column", 'href="/api/cv/jobs/JOB-ACME/export/docx"', 'href="/api/cv/jobs/JOB-ACME/export/pdf"', "not reviewed clean yet"])
+    for (const text of ["Exported revision 2", "ATS, one column", 'href="/api/cv/jobs/JOB-ACME/export/docx"', 'href="/api/cv/jobs/JOB-ACME/export/pdf"', "not approved"])
       expect(html).toContain(text);
     expect(renderToStaticMarkup(<ExportStatus view={{ ...view, export: { ...view.export!, revision: 1 } }} exporting={false} templates={templates} />)).toContain(
       "The export is of revision 1; export again for revision 2",
     );
     expect(renderToStaticMarkup(<ExportStatus view={{ ...view, export: undefined }} exporting={false} templates={templates} />)).toContain("Not exported yet");
+  });
+
+  test("approval: judge flags you can approve over, the approved and sent state, and the versions", () => {
+    const draft: DraftView["draft"] = {
+      id: "CV-GENERIC-UNITY", job: "", setup: "SETUP-UNITY", fit: "", headline: "Staff Unity Engineer", descriptor: "", relocation: false, revision: 3, created: "2026-11-17", edited: "2026-11-18",
+      header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }], summary: [{ text: "Led Go work", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [], roles: [],
+    };
+    const review = {
+      id: "REVIEW-GENERIC-UNITY", cv: "CV-GENERIC-UNITY", revision: 3, checked: "2026-11-18", result: "blocked" as const, judged: 1, code: [],
+      judge: [{ at: "summary.0", text: "Led Go work", reason: "Adds 'led'." }],
+    };
+    const view: DraftView = { draft, issues: [], claims: {}, unused: [], fitChecked: "", title: "Unity", review, versions: [] };
+    expect(canApprove(view, [])).toBe(false);
+    expect(canApprove(view, ["summary.0"])).toBe(true);
+    expect(canApprove({ ...view, review: { ...review, code: [{ code: "number", at: "summary.0", message: "x" }] } }, ["summary.0"])).toBe(false);
+    expect(renderToStaticMarkup(<ReviewStatus view={view} reviewing={false} accepted={[]} onAccept={() => {}} />)).toContain("I disagree: approve over this flag");
+    expect(renderToStaticMarkup(<ApprovalStatus view={view} />)).toContain("isn&#x27;t approved yet");
+
+    const version = { id: "CV-GENERIC-UNITY-r3", cv: "CV-GENERIC-UNITY", revision: 3, approved: "2026-11-18", reviewed: "2026-11-18", accepted: review.judge };
+    const approved: DraftView = { ...view, versions: [{ ...version, sent: "2026-11-19", template: "ats", application: "acme" }, { ...version, id: "CV-GENERIC-UNITY-r1", revision: 1, accepted: [] }] };
+    expect(canApprove(approved, ["summary.0"])).toBe(false);
+    const status = renderToStaticMarkup(<ApprovalStatus view={approved} />);
+    for (const text of ["Approved revision 3 on 2026-11-18, over 1 judge flag you disagreed with", "Marked sent on 2026-11-19 (PDF copied to applications/acme)"]) expect(status).toContain(text);
+    const versions = renderToStaticMarkup(<Versions view={approved} />);
+    for (const text of ["Revision 3", 'href="/api/cv/setups/SETUP-UNITY/versions/3/pdf"', "Revision 1", "not sent"]) expect(versions).toContain(text);
+    expect(renderToStaticMarkup(<DraftEditor view={view} edit={toEdit(view)} dirty={false} onChange={() => {}} />)).toContain('value="Staff Unity Engineer"');
+    expect(applicationSlug("Harbor Lane Interactive")).toBe("harbor-lane-interactive");
+    expect(draftJobFromPath("/cv/SETUP-UNITY/draft")).toBe("SETUP-UNITY");
+    expect(renderToStaticMarkup(<SetupTable setups={[{ id: "SETUP-UNITY", title: "Unity", headline: "Staff Unity Engineer", descriptor: "", default: true, claims: 12 }]} />)).toContain('href="/cv/SETUP-UNITY/draft"');
   });
 });

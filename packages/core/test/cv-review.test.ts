@@ -25,6 +25,9 @@ const bank = new v2.BankV2("/bank", undefined, [
 const draft = (): CvDraft => ({
   id: "CV-ACME",
   job: "JOB-ACME",
+  setup: "",
+  headline: "",
+  descriptor: "",
   fit: "2026-11-17",
   relocation: false,
   revision: 3,

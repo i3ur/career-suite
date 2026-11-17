@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Fields, type Value } from "./bank-v2/file.ts";
 import type { BankV2, Claim, Role } from "./bank-v2/read.ts";
-import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, type CvDraft, type DraftLine } from "./cv-draft.ts";
+import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, targetSlug, type CvDraft, type DraftLine } from "./cv-draft.ts";
 
 /**
  * Review of a CV draft (roadmap 1.5), part one: the code check. It checks only
@@ -158,8 +158,8 @@ export type CvReview = {
   model?: string;
 };
 
-export function cvReviewId(jobId: string): string {
-  return `REVIEW-${jobId.replace(/^JOB-/, "")}`;
+export function cvReviewId(target: string): string {
+  return `REVIEW-${targetSlug(target)}`;
 }
 
 const REVIEW_ORDER = ["cv", "revision", "checked", "result", "judged", "model", "code", "judge"] as const;
