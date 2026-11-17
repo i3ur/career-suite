@@ -19,7 +19,7 @@ import { fitClaims, type Fit, type JobRequirement } from "./jobs.ts";
  *
  * Which Claim goes where follows Career Tracker's `create-cv-for-jd` with a
  * confirmed fit matrix and default placements, so both cite the same entities
- * for the same Claim list (`npm run cv:compare`).
+ * for the same Claim list (checked in 1.4, before Career Tracker's CV commands retired).
  */
 
 export type DraftLine = {
