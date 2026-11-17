@@ -1,4 +1,4 @@
-import { gapsDir, jobsDir, readGaps, readJob, readJobs, saveJob, writeJobGaps, type Gap, type GapWrite, type Job } from "@career/core";
+import { gapsDir, jobsDir, readGaps, readJob, readJobs, saveJob, writeJob, writeJobGaps, type Gap, type GapWrite, type Job } from "@career/core";
 import { isModelId } from "./models.ts";
 import { checkGaps, defaultDeps, GapError, resolvePosting, type GapDeps, type GapResponse } from "./service.ts";
 
@@ -66,10 +66,24 @@ export async function checkSavedJob(
   if (!job) throw new GapError(`No saved job ${request.job}.`, 404);
 
   // The saved text, never the URL again: the check runs on what was saved.
-  const result = await checkGaps({ posting: job.posting, model: request.model }, { ...deps, fetchUrl: rejectFetch, readFile: rejectFetch });
+  // After the first check, the model rates the job's saved requirement list
+  // instead of reading requirements again, so R3 stays R3 and its gap keeps its id.
+  const fixed = job.requirements?.map((r) => ({ id: r.id, requirement: r.requirement, kind: r.need }));
+  const result = await checkGaps(
+    { posting: job.posting, model: request.model, requirements: fixed },
+    { ...deps, fetchUrl: rejectFetch, readFile: rejectFetch },
+  );
+  if (!job.requirements?.length) {
+    job.requirements = result.report.requirements.map((r, i) => ({ id: `R${i + 1}`, requirement: r.requirement, need: r.kind }));
+    writeJob(job, deps.jobsDir());
+  }
+  // Lines come back in list order, one per requirement: line i is R(i+1).
+  const refs = job.requirements.map((r) => r.id);
   const found = result.report.requirements
+    .map((r, i) => ({ ...r, ref: refs[i]! }))
     .filter((r) => r.verdict !== "strong")
     .map((r) => ({
+      ref: r.ref,
       requirement: r.requirement,
       need: r.kind,
       verdict: r.verdict as "gap" | "partial",

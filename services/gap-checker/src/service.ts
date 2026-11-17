@@ -2,7 +2,7 @@ import { evidenceText, loadGapBank, type GapBank } from "./bank.ts";
 import type { CheckedReport } from "./citations.ts";
 import { isModelId, type ModelId } from "./models.ts";
 import { asLocalPath, asUrl, fetchPosting, PostingError, readPostingFile, type FetchedPosting } from "./posting.ts";
-import { defaultModel, generateReport } from "./report.ts";
+import { defaultModel, generateReport, type FixedRequirement } from "./report.ts";
 
 /**
  * One gap check, from the raw input a person pastes to the answer a page shows.
@@ -12,7 +12,8 @@ import { defaultModel, generateReport } from "./report.ts";
 
 export const MAX_POSTING_CHARS = 30_000;
 
-export type GapRequest = { posting?: unknown; model?: unknown };
+/** `requirements`: a saved job's fixed list (not taken from HTTP input; jobs.ts passes it). */
+export type GapRequest = { posting?: unknown; model?: unknown; requirements?: FixedRequirement[] };
 
 /** The answer: the checked report, the text of each cited Claim, and what was read when the input was a URL or a file. */
 export type GapResponse = CheckedReport & { evidence: Record<string, string>; fetched?: FetchedPosting };
@@ -29,7 +30,7 @@ export class GapError extends Error {
 
 export type GapDeps = {
   loadBank: () => GapBank | Promise<GapBank>;
-  generate: (bank: GapBank, posting: string, model: ModelId) => Promise<CheckedReport>;
+  generate: (bank: GapBank, posting: string, model: ModelId, fixed?: FixedRequirement[]) => Promise<CheckedReport>;
   fetchUrl: (url: URL) => Promise<FetchedPosting>;
   readFile: (path: string) => Promise<FetchedPosting>;
 };
@@ -78,7 +79,7 @@ export async function checkGaps(request: GapRequest, deps: GapDeps = defaultDeps
   let checked: CheckedReport;
   try {
     bank = await deps.loadBank();
-    checked = await deps.generate(bank, posting, model ?? defaultModel());
+    checked = await deps.generate(bank, posting, model ?? defaultModel(), request.requirements);
   } catch (e) {
     console.error(e);
     throw new GapError(e instanceof Error ? e.message : "Report failed.", 500);

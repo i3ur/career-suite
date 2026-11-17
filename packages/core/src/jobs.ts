@@ -7,13 +7,15 @@ import { resolveDataRoot } from "./data-root.ts";
  * Saved jobs and the gap list in the data folder (roadmap 1.2). Same file
  * shape as Bank v2: YAML frontmatter, then a Markdown body.
  *
- *   jobs/JOB-<slug>.md            a saved posting; the body is the posting text
- *   gaps/GAP-<job>-<req>.md       one requirement of a saved job the bank does not
+ *   jobs/JOB-<slug>.md            a saved posting; the body is the posting text.
+ *                                 Its first check fixes its requirement list (R1, R2 ...)
+ *   gaps/GAP-<job>-R<n>.md        one requirement of a saved job the bank does not
  *                                 (or only partly) show; the body is Gap Checker's reasoning
  *
- * gaps/ also holds older `kind: backlog` items carried over from the old bank;
- * readGaps skips them.
+ * readGaps reads only `kind: gap` files.
  */
+
+export type JobRequirement = { id: string; requirement: string; need: "must" | "nice" };
 
 export type Job = {
   id: string;
@@ -22,6 +24,8 @@ export type Job = {
   url?: string;
   /** Date saved, YYYY-MM-DD. */
   saved: string;
+  /** Fixed by the job's first check, so every later check rates the same lines. */
+  requirements?: JobRequirement[];
   posting: string;
 };
 
@@ -31,6 +35,8 @@ export type Gap = {
   id: string;
   /** The saved job it came from. */
   job: string;
+  /** The job's requirement id, R1, R2 ... */
+  ref: string;
   requirement: string;
   /** How the posting ranks it. */
   need: "must" | "nice";
@@ -45,8 +51,8 @@ export type Gap = {
   reasoning: string;
 };
 
-const JOB_ORDER = ["title", "company", "url", "saved"] as const;
-const GAP_ORDER = ["job", "requirement", "need", "verdict", "status", "found", "checked", "claims"] as const;
+const JOB_ORDER = ["title", "company", "url", "saved", "requirements", "nice"] as const;
+const GAP_ORDER = ["job", "ref", "requirement", "need", "verdict", "status", "found", "checked", "claims"] as const;
 
 export function jobsDir(dataRoot: string = resolveDataRoot()): string {
   return join(dataRoot, "jobs");
@@ -103,7 +109,15 @@ export function jobToEntity(job: Job): EntityFile {
   return {
     id: job.id,
     kind: "job",
-    fields: { title: job.title, company: job.company ?? "", url: job.url ?? "", saved: job.saved },
+    fields: {
+      title: job.title,
+      company: job.company ?? "",
+      url: job.url ?? "",
+      saved: job.saved,
+      // R1: text, R2: text ...; `nice` lists the ids that are nice-to-have, the rest are musts.
+      requirements: Object.fromEntries((job.requirements ?? []).map((r) => [r.id, r.requirement])),
+      nice: (job.requirements ?? []).filter((r) => r.need === "nice").map((r) => r.id),
+    },
     body: job.posting,
   };
 }
@@ -116,8 +130,16 @@ export function entityToJob(entity: EntityFile): Job {
     company: text(fields, "company"),
     url: text(fields, "url"),
     saved: text(fields, "saved") ?? "",
+    requirements: requirementsOf(fields),
     posting: entity.body,
   };
+}
+
+function requirementsOf(fields: Fields): JobRequirement[] | undefined {
+  const map = fields.requirements;
+  if (!map || typeof map !== "object" || Array.isArray(map)) return undefined;
+  const nice = new Set(list(fields, "nice") ?? []);
+  return Object.entries(map).map(([id, requirement]) => ({ id, requirement, need: nice.has(id) ? "nice" : "must" }));
 }
 
 export function readJobs(dir: string = jobsDir()): Job[] {
@@ -169,6 +191,7 @@ export function gapToEntity(gap: Gap): EntityFile {
     kind: "gap",
     fields: {
       job: gap.job,
+      ref: gap.ref,
       requirement: gap.requirement,
       need: gap.need,
       verdict: gap.verdict,
@@ -186,6 +209,7 @@ export function entityToGap(entity: EntityFile): Gap {
   return {
     id: entity.id,
     job: text(fields, "job") ?? "",
+    ref: text(fields, "ref") ?? "",
     requirement: text(fields, "requirement") ?? "",
     need: text(fields, "need") === "nice" ? "nice" : "must",
     verdict: text(fields, "verdict") === "partial" ? "partial" : "gap",
@@ -197,25 +221,25 @@ export function entityToGap(entity: EntityFile): Gap {
   };
 }
 
-/** Every `kind: gap` file; older backlog items in the folder are skipped. */
+/** Every `kind: gap` file. */
 export function readGaps(dir: string = gapsDir()): Gap[] {
   return entityFiles(dir)
     .filter(({ entity }) => entity.kind === "gap")
     .map(({ entity }) => entityToGap(entity));
 }
 
-export function gapId(jobId: string, requirement: string): string {
-  return `GAP-${jobId.replace(/^JOB-/, "")}-${slug(requirement, 40)}`;
+export function gapId(jobId: string, ref: string): string {
+  return `GAP-${jobId.replace(/^JOB-/, "")}-${ref}`;
 }
 
-export type FoundGap = Pick<Gap, "requirement" | "need" | "verdict" | "reasoning" | "claims">;
+export type FoundGap = Pick<Gap, "ref" | "requirement" | "need" | "verdict" | "reasoning" | "claims">;
 
 export type GapWrite = { written: Gap[]; removed: string[]; kept: string[] };
 
 /**
  * Records one check of a saved job. Each requirement it found missing or
- * partial becomes (or updates) a gap file; a requirement seen before keeps its
- * id and first-found date. Open gaps of this job that the check no longer
+ * partial becomes (or updates) the gap file named by the job and the
+ * requirement's ref; a gap seen before keeps its first-found date. Open gaps of this job that the check no longer
  * finds are removed: the bank now shows them. Closed gaps are never touched.
  */
 export function writeJobGaps(jobId: string, found: FoundGap[], today: string, dir: string = gapsDir()): GapWrite {
@@ -225,8 +249,8 @@ export function writeJobGaps(jobId: string, found: FoundGap[], today: string, di
   const seen = new Set<string>();
 
   for (const item of found) {
-    let id = gapId(jobId, item.requirement);
-    for (let n = 2; seen.has(id); n++) id = `${gapId(jobId, item.requirement)}-${n}`;
+    const id = gapId(jobId, item.ref);
+    if (seen.has(id)) throw new Error(`${jobId}: requirement ${item.ref} found twice`);
     seen.add(id);
     const before = previous.get(id);
     if (before?.status === "closed") {
@@ -236,6 +260,7 @@ export function writeJobGaps(jobId: string, found: FoundGap[], today: string, di
     const gap: Gap = {
       id,
       job: jobId,
+      ref: item.ref,
       requirement: item.requirement,
       need: item.need,
       verdict: item.verdict,
