@@ -21,7 +21,7 @@ export type GapResponse = CheckedReport & { evidence: Record<string, string>; fe
 export class GapError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 404 | 422 | 500,
+    readonly status: 400 | 404 | 409 | 422 | 500,
     readonly fetched?: FetchedPosting,
   ) {
     super(message);

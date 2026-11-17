@@ -3,12 +3,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeFit, writeJob, writeJobGaps, type Fit, type Job } from "@career/core";
+import { v2, writeFit, writeJob, writeJobGaps, type Fit, type Job } from "@career/core";
 import { checkCitations, type GapBank } from "@career/gap-checker";
 import { describe, expect, test } from "vitest";
 import { handleCvApi, type CvDeps } from "../src/api.ts";
 import { fitView, jobSummary } from "../src/fit.ts";
-import type { JobView, JobsResponse } from "../src/view.ts";
+import type { DraftView, JobView, JobsResponse } from "../src/view.ts";
 
 const bank: GapBank = {
   claims: [
@@ -17,6 +17,19 @@ const bank: GapBank = {
   ],
   roles: [],
 };
+
+/** The same Claims as Bank v2, for drafting: a name, one Role with its title, and the Go Claim on it. */
+function entity(id: string, kind: string, fields: Record<string, string | string[]>): v2.Entity {
+  return { id, kind, fields, body: "", file: `${kind}s/${id}.md`, text: "" };
+}
+const approved = (statement: string, wording: string[]) => ({ statement, wording, approved: v2.approvalHash(statement, wording) });
+const bankV2 = new v2.BankV2("/bank", undefined, [
+  entity("ROLE-ACME-2020", "role", { employer: "Acme", title: "Lead", start: "2020-01", end: "present" }),
+  entity("CLM-PROFILE-NAME-01", "claim", { ...approved("Name.", ["Ada Example"]), visibility: "public_cv", role_tags: ["identity"] }),
+  entity("CLM-ACME-TITLE-01", "claim", { ...approved("Title.", ["Lead, Acme"]), visibility: "public_cv", role_tags: ["x"], links: ["ROLE-ACME-2020"] }),
+  entity("CLM-GO-01", "claim", { ...approved("Used Go at Acme.", ["Wrote Go services"]), visibility: "public_cv", role_tags: ["x"], links: ["ROLE-ACME-2020"] }),
+  entity("CLM-AWS-01", "claim", { statement: "Took an AWS course.", visibility: "public_cv", role_tags: ["x"], links: ["ROLE-ACME-2020"] }),
+], []);
 
 const job: Job = {
   id: "JOB-ACME-LEAD",
@@ -104,6 +117,8 @@ function deps(): CvDeps {
     jobsDir: () => join(root, "jobs"),
     gapsDir: () => join(root, "gaps"),
     fitsDir: () => join(root, "fits"),
+    cvsDir: () => join(root, "cvs"),
+    readBank: () => bankV2,
     today: () => "2026-11-18",
   };
 }
@@ -176,5 +191,62 @@ test("an existing fit and gaps on disk show up unchanged", async () => {
     const view = (await (await fetch(`${url}/api/cv/jobs/${job.id}`)).json()) as JobView;
     expect(view.fit?.summary).toBe("Some fit.");
     expect(view.fit?.rows.find((r) => r.ref === "R3")?.gap).toEqual({ id: "GAP-ACME-LEAD-R3", status: "open" });
+  });
+});
+
+test("draft: built from the fit, edited, and checked on save", async () => {
+  const d = deps();
+  writeJob(job, d.jobsDir());
+  await withServer(d, async (url) => {
+    const call = (method: string, body?: unknown) =>
+      fetch(`${url}/api/cv/jobs/${job.id}/draft`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    expect((await call("GET")).status).toBe(404);
+    // No fit yet: nothing to draft from.
+    expect((await call("POST", {})).status).toBe(409);
+
+    writeFit(fit, d.fitsDir());
+    const created = await call("POST", {});
+    expect(created.status).toBe(201);
+    const view = (await created.json()) as DraftView;
+    // R1's CLM-GO-01 and R2's CLM-AWS-01 (partial); CLM-GONE-01 is not in the bank.
+    expect(view.draft.header).toEqual([{ text: "Ada Example", claims: ["CLM-PROFILE-NAME-01"] }]);
+    expect(view.draft.roles.map((r) => [r.heading, r.claims, r.bullets])).toEqual([
+      ["Acme — Lead", ["CLM-ACME-TITLE-01"], [
+        { text: "Wrote Go services", claims: ["CLM-GO-01"] },
+        { text: "Took an AWS course.", claims: ["CLM-AWS-01"] },
+      ]],
+    ]);
+    // No Summary Claim in the fit: the Summary leads with the first two bullets.
+    expect(view.draft.summary.map((l) => l.claims)).toEqual([["CLM-GO-01"], ["CLM-AWS-01"]]);
+    expect(view.issues.map((i) => [i.code, i.at])).toEqual([
+      ["wording-not-approved", "summary.1"],
+      ["wording-not-approved", "role.ROLE-ACME-2020.1"],
+    ]);
+    expect(view.unused).toEqual([]);
+    expect(view.claims["CLM-GO-01"]).toMatchObject({ approved: true, allowed: true, wordings: ["Wrote Go services"] });
+    expect(((await (await fetch(`${url}/api/cv/jobs/${job.id}`)).json()) as JobView).draft).toEqual({ revision: 1, edited: "2026-11-18", fit: "2026-11-17" });
+    expect((await call("POST", {})).status).toBe(409);
+
+    const { draft } = view;
+    const edit = (bullets: { text: string; claims: string[] }[]) => ({
+      header: draft.header, summary: [{ text: "Go engineer", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [],
+      roles: { "ROLE-ACME-2020": bullets },
+    });
+    const saved = await call("PUT", { revision: 1, draft: edit([{ text: "Built Go services", claims: ["CLM-GO-01"] }]) });
+    expect(saved.status).toBe(200);
+    const after = (await saved.json()) as DraftView;
+    expect(after.draft.revision).toBe(2);
+    expect(after.draft.roles[0]!.bullets).toEqual([{ text: "Built Go services", claims: ["CLM-GO-01"] }]);
+    expect(after.issues.map((i) => i.code)).toEqual(["edited", "edited"]);
+    expect(after.unused).toEqual(["CLM-AWS-01"]);
+
+    expect((await call("PUT", { revision: 1, draft: edit([]) })).status).toBe(409);
+    const refused = await call("PUT", { revision: 2, draft: edit([{ text: "Ran Kubernetes", claims: ["CLM-K8S-01"] }]) });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toContain("CLM-K8S-01");
+    expect((await call("PUT", { revision: 2, draft: edit([{ text: "x <!-- y -->", claims: [] }]) })).status).toBe(400);
+
+    const replaced = (await (await call("POST", { replace: true })).json()) as DraftView;
+    expect([replaced.draft.revision, replaced.draft.summary.length]).toEqual([3, 2]);
   });
 });

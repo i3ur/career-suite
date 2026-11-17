@@ -4,7 +4,7 @@ Code for the career products that replace Career Tracker one app at a time (see 
 
 ```
 home/                 home screen: `npm start` opens it, it links every product
-apps/cv-letters/      CV and Letters app: job intake and fit view at /cv (@career/cv-letters)
+apps/cv-letters/      CV and Letters app: job intake, fit view and CV drafts at /cv (@career/cv-letters)
 apps/evidence-bank/   Evidence Bank app (empty until phase 3)
 packages/core/        shared data format and file access (@career/core)
 packages/ui/          shared UI kit: layout, buttons, tables, cards, badges (@career/ui)
@@ -55,13 +55,16 @@ API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (
 
 ## CV and Letters
 
-`npm start`, then CV and Letters on the home screen (`/cv`). Roadmap 1.3: job intake and the fit view; drafting comes in 1.4.
+`npm start`, then CV and Letters on the home screen (`/cv`). Roadmap 1.3: job intake and the fit view; 1.4: draft and edit a job's CV.
 
 - **Job intake** (`/cv`): paste a posting's text, URL or a file path on this Mac; it is saved into `jobs/` like `npm run jobs -- save`. The same posting again opens the job already saved.
 - **Fit view** (`/cv/JOB-…`): Check fit runs Gap Checker on the saved job in the home screen's process (the service on 4310 need not run) and shows every requirement: its verdict, the reasoning, the Claims it cites with their text, and the gap file a gap or partial line wrote. Below it: the Claims a CV for this job may use, every Claim a strong or partial line cites (`fitClaims`).
 - Each check writes `fits/FIT-<job>.md` in the data folder (`@career/core`: `readFit`, `writeFit`), next to `gaps/`. `npm run jobs -- check` and `POST /report {job}` write it too.
+- **CV draft** (`/cv/JOB-…/draft`, roadmap 1.4): Draft CV builds the CV from the job's fit and saves it as `cvs/CV-<job>.md`. It cites only the fit's Claims (`fitClaims`) plus the parts every CV has: identity, contact, education and language Claims, and each Role's title, dates and location Claims ("Open to relocation" only when you tick it). Claims go where Career Tracker's `create-cv-for-jd` puts them with default placements: Summary, Skills, or a bullet under their Role, must-have lines first; each prints its first wording. On the page you edit a line's text, reorder, delete, cite another allowed Claim, or add a line from an unused one; Role headings and dates stay as drafted. Saving refuses a Claim the fit doesn't allow and shows the rest as advice: a line citing nothing, a Claim whose wordings aren't approved (as the commit hook), a line in your own wording (review is 1.5). Draft again replaces the draft and your edits.
+- The format lives in `@career/core` (`cv-draft.ts`): `buildDraft`, `checkDraft`, `readDraft`, `writeDraft`. Each line of the body ends with the ids it cites, `text <!-- CLM-A CLM-B -->`; a role heading lists its Role id first.
+- `npm run cv:compare -- <JOB-id> [--relocation]` checks 1.4's done-when: it builds this draft and Career Tracker's draft from the same fit (`apps/cv-letters/scripts/tracker_draft.py` writes Career Tracker's requirements and fit matrix, with Career Tracker's own default placements) and compares what each section cites. Writes nothing in the data folder; not part of `npm run check`.
 
-API under `/api/cv` (`apps/cv-letters/src/api.ts`): `GET /jobs`, `POST /jobs {posting, title?, company?}`, `GET /jobs/<id>`, `POST /jobs/<id>/check {model?}`. Writes are accepted only from the page itself.
+API under `/api/cv` (`apps/cv-letters/src/api.ts`): `GET /jobs`, `POST /jobs {posting, title?, company?}`, `GET /jobs/<id>`, `POST /jobs/<id>/check {model?}`, `GET /jobs/<id>/draft`, `POST /jobs/<id>/draft {relocation?, replace?}`, `PUT /jobs/<id>/draft {revision, draft}`. Writes are accepted only from the page itself.
 
 ## Gap Checker service
 

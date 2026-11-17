@@ -1,29 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
-import type { ApiError, CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, Verdict } from "../view.ts";
+import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, Verdict } from "../view.ts";
+import { api, CV_BASE } from "./api.ts";
+import { DraftPage } from "./DraftPage.tsx";
 
 /**
  * CV and Letters at /cv: job intake (save a posting) and the fit view of a
- * saved job at /cv/<JOB-id>. Drafting comes in roadmap 1.4.
+ * saved job at /cv/<JOB-id>, and its CV draft at /cv/<JOB-id>/draft (roadmap 1.4).
  */
 
-export const CV_BASE = "/cv";
+export { CV_BASE };
 
 export function cvNav(current: "home" | "cv"): NavItem[] {
   return [
     { label: "Home", href: "/", current: current === "home" },
     { label: "CV and Letters", href: CV_BASE, current: current === "cv" },
   ];
-}
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/cv${path}`, {
-    ...init,
-    headers: init?.body ? { "content-type": "application/json" } : undefined,
-  });
-  const body = (await res.json().catch(() => ({ error: `The server answered ${res.status}.` }))) as T | ApiError;
-  if (!res.ok) throw new Error((body as ApiError).error ?? `The server answered ${res.status}.`);
-  return body as T;
 }
 
 const VERDICT_TONE: Record<Verdict, Tone> = { strong: "good", partial: "warn", gap: "bad" };
@@ -101,7 +93,7 @@ function JobList() {
   }, []);
 
   return (
-    <Page title="CV and Letters" description="Save a job, then check which of your Claims match it. Drafting a CV comes next.">
+    <Page title="CV and Letters" description="Save a job, check which of your Claims match it, then draft and edit its CV.">
       <Section title="New job">
         <Intake
           onSaved={(id, created) => {
@@ -309,9 +301,24 @@ function JobPage({ id }: { id: string }) {
             </p>
             <FitTable fit={fit} />
           </Section>
+          <Section title="CV draft">
+            <Card>
+              {view.draft ? (
+                <p>
+                  Revision {view.draft.revision}, edited {view.draft.edited}, drafted from the fit of {view.draft.fit}
+                  {view.draft.fit !== fit.checked && <Badge tone="warn">fit checked again since</Badge>}
+                </p>
+              ) : (
+                <p className="cv-muted">No draft yet. A draft uses only the Claims below, plus your name, contact, education, languages and role headings.</p>
+              )}
+              <Button variant="primary" href={`${CV_BASE}/${job.id}/draft`}>
+                {view.draft ? "Open the draft" : "Draft a CV"}
+              </Button>
+            </Card>
+          </Section>
           <Section title="Claims a CV for this job may use">
             <Card>
-              <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these (roadmap 1.4).</p>
+              <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these.</p>
               <Claims claims={fit.cvClaims} />
             </Card>
           </Section>
@@ -332,7 +339,13 @@ export function jobIdFromPath(pathname: string): string | undefined {
   return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/?$/)?.[1];
 }
 
+/** The job id in a /cv/<id>/draft path, if any. */
+export function draftJobFromPath(pathname: string): string | undefined {
+  return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/draft\/?$/)?.[1];
+}
+
 export function CvApp({ pathname }: { pathname: string }) {
   const id = jobIdFromPath(pathname);
-  return <AppShell nav={cvNav("cv")}>{id ? <JobPage id={id} /> : <JobList />}</AppShell>;
+  const draft = draftJobFromPath(pathname);
+  return <AppShell nav={cvNav("cv")}>{draft ? <DraftPage id={draft} /> : id ? <JobPage id={id} /> : <JobList />}</AppShell>;
 }
