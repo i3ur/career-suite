@@ -11,6 +11,9 @@ import { resolveDataRoot } from "./data-root.ts";
  *                                 Its first check fixes its requirement list (R1, R2 ...)
  *   gaps/GAP-<job>-R<n>.md        one requirement of a saved job the bank does not
  *                                 (or only partly) show; the body is Gap Checker's reasoning
+ *   fits/FIT-<job>.md             the job's fit matrix from its latest check (roadmap 1.3):
+ *                                 every requirement's verdict and the Claims that back it;
+ *                                 the body holds each line's reasoning under `## R<n>`
  *
  * readGaps reads only `kind: gap` files.
  */
@@ -60,6 +63,10 @@ export function jobsDir(dataRoot: string = resolveDataRoot()): string {
 
 export function gapsDir(dataRoot: string = resolveDataRoot()): string {
   return join(dataRoot, "gaps");
+}
+
+export function fitsDir(dataRoot: string = resolveDataRoot()): string {
+  return join(dataRoot, "fits");
 }
 
 /** Upper-case words joined by hyphens, at most `max` characters, cut at a word end. */
@@ -283,4 +290,118 @@ export function writeJobGaps(jobId: string, found: FoundGap[], today: string, di
     }
   }
   return result;
+}
+
+// ---------------------------------------------------------------- fits
+
+export type FitVerdict = "strong" | "partial" | "gap";
+
+/** One requirement of a saved job, as its latest check rated it. */
+export type FitLine = {
+  /** The job's requirement id, R1, R2 ... */
+  ref: string;
+  verdict: FitVerdict;
+  /** Claims that back a strong or partial line; empty for a gap. */
+  claims: string[];
+  reasoning: string;
+};
+
+/**
+ * A saved job's fit matrix: the latest check of every requirement, strong
+ * lines included (gaps/ keeps only the gap and partial ones). A job CV uses
+ * only the Claims it matched (`fitClaims`).
+ */
+export type Fit = {
+  id: string;
+  job: string;
+  /** Date of the check, YYYY-MM-DD. */
+  checked: string;
+  model?: string;
+  summary: string;
+  /** In the job's requirement order. */
+  lines: FitLine[];
+};
+
+const FIT_ORDER = ["job", "checked", "model", "summary", "verdicts", "claims"] as const;
+const VERDICTS: readonly FitVerdict[] = ["strong", "partial", "gap"];
+
+export function fitId(jobId: string): string {
+  return `FIT-${jobId.replace(/^JOB-/, "")}`;
+}
+
+export function fitToEntity(fit: Fit): EntityFile {
+  return {
+    id: fit.id,
+    kind: "fit",
+    fields: {
+      job: fit.job,
+      checked: fit.checked,
+      model: fit.model ?? "",
+      summary: fit.summary,
+      // R1: strong, R2: gap ...; claims lists the backing Claim ids of each line that has any, space-separated.
+      verdicts: Object.fromEntries(fit.lines.map((l) => [l.ref, l.verdict])),
+      claims: Object.fromEntries(fit.lines.filter((l) => l.claims.length).map((l) => [l.ref, l.claims.join(" ")])),
+    },
+    body: fit.lines.map((l) => `## ${l.ref}\n\n${l.reasoning.trim()}`).join("\n\n"),
+  };
+}
+
+function map(fields: Fields, key: string): Record<string, string> {
+  const value = fields[key];
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+/** The reasoning under each `## R<n>` heading of a fit's body. */
+function reasoningByRef(body: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const parts = body.split(/^## (R\d+)[ \t]*$/m);
+  for (let i = 1; i < parts.length; i += 2) out.set(parts[i]!, parts[i + 1]!.trim());
+  return out;
+}
+
+export function entityToFit(entity: EntityFile): Fit {
+  const { fields } = entity;
+  const verdicts = map(fields, "verdicts");
+  const claims = map(fields, "claims");
+  const reasoning = reasoningByRef(entity.body);
+  return {
+    id: entity.id,
+    job: text(fields, "job") ?? "",
+    checked: text(fields, "checked") ?? "",
+    model: text(fields, "model"),
+    summary: text(fields, "summary") ?? "",
+    lines: Object.entries(verdicts).map(([ref, verdict]) => ({
+      ref,
+      verdict: VERDICTS.includes(verdict as FitVerdict) ? (verdict as FitVerdict) : "gap",
+      claims: (claims[ref] ?? "").split(/\s+/).filter(Boolean),
+      reasoning: reasoning.get(ref) ?? "",
+    })),
+  };
+}
+
+export function readFit(jobId: string, dir: string = fitsDir()): Fit | undefined {
+  const path = join(dir, `${fitId(jobId)}.md`);
+  if (!existsSync(path)) return undefined;
+  const entity = parseEntityFile(readFileSync(path, "utf8"));
+  return entity.kind === "fit" ? entityToFit(entity) : undefined;
+}
+
+/** Every `kind: fit` file. */
+export function readFits(dir: string = fitsDir()): Fit[] {
+  return entityFiles(dir)
+    .filter(({ entity }) => entity.kind === "fit")
+    .map(({ entity }) => entityToFit(entity));
+}
+
+/** Replaces the job's fit with this check's. */
+export function writeFit(fit: Fit, dir: string = fitsDir()): string {
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${fit.id}.md`);
+  writeFileSync(path, serializeEntity(fitToEntity(fit), { fieldOrder: FIT_ORDER }));
+  return path;
+}
+
+/** The Claims a job CV may use: every Claim a strong or partial line cites, first-cited first. */
+export function fitClaims(fit: Fit): string[] {
+  return [...new Set(fit.lines.filter((l) => l.verdict !== "gap").flatMap((l) => l.claims))];
 }

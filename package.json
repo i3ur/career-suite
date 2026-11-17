@@ -14,7 +14,7 @@
     "home"
   ],
   "scripts": {
-    "start": "tsx watch --clear-screen=false --exclude \"home/src/client/**\" home/src/server/main.ts",
+    "start": "tsx watch --clear-screen=false --exclude \"home/src/client/**\" --exclude \"apps/*/src/client/**\" home/src/server/main.ts",
     "status": "tsx home/src/server/cli.ts status",
     "stop": "tsx home/src/server/cli.ts stop",
     "gap": "tsx services/gap-checker/src/main.ts",

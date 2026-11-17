@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { gapId, readGaps, readJob, readJobs, saveJob, slug, writeJob, writeJobGaps } from "../src/jobs.ts";
+import { fitClaims, fitId, gapId, readFit, readFits, readGaps, readJob, readJobs, saveJob, slug, writeFit, writeJob, writeJobGaps, type Fit } from "../src/jobs.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "jobs-"));
 const POSTING = "Backend Engineer\n\nYou know Go and Kubernetes.";
@@ -75,5 +75,38 @@ describe("writeJobGaps", () => {
   test("ids come from the job id and the ref; a ref twice is an error", () => {
     expect(() => writeJobGaps("JOB-X", [k8s, k8s], "2026-11-17", tmp())).toThrow("R1 found twice");
     expect(gapId("JOB-ACME-LEAD", "R3")).toBe("GAP-ACME-LEAD-R3");
+  });
+});
+
+describe("fits", () => {
+  const fit: Fit = {
+    id: "FIT-ACME",
+    job: "JOB-ACME",
+    checked: "2026-11-17",
+    model: "claude-sonnet-5-5",
+    summary: "Good fit: Go is shown, Kubernetes is not.",
+    lines: [
+      { ref: "R1", verdict: "strong", claims: ["CLM-GO-01", "CLM-GO-02"], reasoning: "You wrote services in Go." },
+      { ref: "R2", verdict: "gap", claims: [], reasoning: "No claim shows Kubernetes.\n\nNot even a prototype." },
+      { ref: "R3", verdict: "partial", claims: ["CLM-AWS-01", "CLM-GO-01"], reasoning: "Educational only." },
+    ],
+  };
+
+  test("round-trips: verdicts and claims as maps, reasoning under ## R<n>", () => {
+    const dir = tmp();
+    writeFit(fit, dir);
+    expect(readFileSync(join(dir, "FIT-ACME.md"), "utf8")).toBe(
+      "---\nid: FIT-ACME\nkind: fit\njob: JOB-ACME\nchecked: 2026-11-17\nmodel: claude-sonnet-5-5\nsummary: \"Good fit: Go is shown, Kubernetes is not.\"\n" +
+        "verdicts:\n  R1: strong\n  R2: gap\n  R3: partial\nclaims:\n  R1: CLM-GO-01 CLM-GO-02\n  R3: CLM-AWS-01 CLM-GO-01\n---\n\n" +
+        "## R1\n\nYou wrote services in Go.\n\n## R2\n\nNo claim shows Kubernetes.\n\nNot even a prototype.\n\n## R3\n\nEducational only.\n",
+    );
+    expect(readFit("JOB-ACME", dir)).toEqual(fit);
+    expect(readFits(dir)).toEqual([fit]);
+    expect(readFit("JOB-NONE", dir)).toBeUndefined();
+    expect(fitId("JOB-ACME-LEAD")).toBe("FIT-ACME-LEAD");
+  });
+
+  test("fitClaims: Claims of strong and partial lines, once each", () => {
+    expect(fitClaims(fit)).toEqual(["CLM-GO-01", "CLM-GO-02", "CLM-AWS-01"]);
   });
 });

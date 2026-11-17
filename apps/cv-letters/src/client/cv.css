@@ -1,0 +1,64 @@
+/* CV app styles. Anything a second app needs moves into @career/ui. */
+.cv-muted {
+  color: var(--ck-muted);
+}
+.cv-intake {
+  display: grid;
+  gap: 12px;
+}
+.cv-intake label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ck-muted);
+}
+.cv-intake textarea,
+.cv-intake input,
+.cv-select {
+  font: inherit;
+  color: var(--ck-text);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  padding: 8px 10px;
+}
+.cv-intake textarea {
+  resize: vertical;
+  font-family: var(--ck-mono);
+  font-size: 13px;
+}
+.cv-intake-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.cv-reason {
+  margin: 0 0 6px;
+  max-width: 70ch;
+}
+.cv-claims {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.cv-claims li {
+  margin: 2px 0;
+}
+.cv-gap {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ck-muted);
+  margin-top: 4px;
+}
+.cv-posting {
+  white-space: pre-wrap;
+  font-family: var(--ck-mono);
+  font-size: 12px;
+  background: var(--ck-surface-2);
+  border-radius: var(--ck-radius);
+  padding: 12px;
+  max-height: 480px;
+  overflow: auto;
+}

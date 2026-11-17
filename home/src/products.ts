@@ -73,6 +73,8 @@ export interface Product {
   today?: ToolId;
   /** How you do this job today when no running tool page does it. */
   todayNote?: string;
+  /** The new app's page on the home screen, once it has one. */
+  href?: string;
 }
 
 export const PRODUCTS: readonly Product[] = [
@@ -86,9 +88,10 @@ export const PRODUCTS: readonly Product[] = [
   {
     id: "cv-letters",
     name: "CV and Letters",
-    description: "A CV and cover letter for a job, built only from Claims that match it.",
+    description: "A CV and cover letter for a job, built only from Claims that match it. Now: save a job and see its fit.",
     phase: "Phase 1",
-    todayNote: "Today: Career Tracker's CV and letter skills in Claude Code",
+    todayNote: "Drafting today: Career Tracker's CV and letter skills in Claude Code",
+    href: "/cv",
   },
   {
     id: "gap-checker",

@@ -7,7 +7,7 @@ import type { GapBank } from "../src/bank.ts";
 import { checkCitations } from "../src/citations.ts";
 import { checkSavedJob, guessTitle, saveJobPosting, type JobDeps } from "../src/jobs.ts";
 import type { FixedRequirement } from "../src/report.ts";
-import { readJob } from "@career/core";
+import { readFit, readJob } from "@career/core";
 import { createGapServer } from "../src/server.ts";
 
 const bank: GapBank = { claims: [{ id: "CLM-GO-01", statement: "Used Go.", wording: ["Wrote services in Go"] }], roles: [] };
@@ -40,6 +40,7 @@ function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | un
     readFile: async (path) => ({ url: path, text: POSTING, source: "file" }),
     jobsDir: () => join(root, "jobs"),
     gapsDir: () => join(root, "gaps"),
+    fitsDir: () => join(root, "fits"),
     today: () => "2026-11-17",
   };
 }
@@ -74,6 +75,15 @@ describe("saved jobs", () => {
     expect(again.gaps.written.map((g) => g.id)).toEqual(["GAP-ACME-BACKEND-ENGINEER-R2", "GAP-ACME-BACKEND-ENGINEER-R3"]);
     expect(again.gaps.removed).toEqual([]);
     expect(readdirSync(d.gapsDir())).toHaveLength(2);
+
+    // The fit keeps every line, strong ones too; the invented cite is gone.
+    expect(readFit(saved.job.id, d.fitsDir())).toEqual(again.fit);
+    expect(again.fit.lines.map((l) => [l.ref, l.verdict, l.claims])).toEqual([
+      ["R1", "strong", ["CLM-GO-01"]],
+      ["R2", "gap", []],
+      ["R3", "gap", []],
+    ]);
+    expect(again.fit).toMatchObject({ id: "FIT-ACME-BACKEND-ENGINEER", checked: "2026-11-17", summary: "Some fit." });
   });
 
   test("a file path is saved without a URL", async () => {

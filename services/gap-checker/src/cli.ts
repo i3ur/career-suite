@@ -33,6 +33,7 @@ async function main(argv: string[]): Promise<void> {
     console.log(`${result.report.requirements.length} requirements; ${written.length} gaps written, ${removed.length} closed by the bank, ${kept.length} closed by you kept.`);
     for (const gap of written) console.log(`  ${gap.verdict === "gap" ? "gap    " : "partial"}  ${gap.need}  ${gap.requirement}`);
     for (const id of removed) console.log(`  removed  ${id}`);
+    console.log(`Fit matrix: fits/${result.fit.id}.md`);
     return;
   }
 
