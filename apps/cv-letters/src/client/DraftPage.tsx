@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Message, Page, Section } from "@career/ui";
 import type { CvReview, DraftIssue, DraftLine } from "@career/core";
-import type { DraftClaim, DraftEdit, DraftView, JobView } from "../view.ts";
+import type { CvTemplate, DraftClaim, DraftEdit, DraftView, JobView, TemplatesResponse } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 
 /**
@@ -10,6 +10,7 @@ import { api, CV_BASE } from "./api.ts";
  * allowed Claim, or add a line from a Claim no line uses yet. Saving checks
  * the Claims against the job's fit; then the review (roadmap 1.5) runs: the
  * code check and the faithfulness judge, whose findings show on their lines.
+ * Export (roadmap 1.6) renders the saved draft to DOCX and PDF with a template.
  */
 
 type LineKey = "header" | "summary" | "skills" | "education" | "languages";
@@ -326,6 +327,24 @@ export function ReviewStatus({ view, reviewing }: { view: DraftView; reviewing: 
   );
 }
 
+/** The latest export and its downloads; out of date once the draft is saved again. */
+export function ExportStatus({ view, exporting, templates }: { view: DraftView; exporting: boolean; templates: CvTemplate[] }) {
+  const e = view.export;
+  if (exporting) return <Message>Exporting revision {view.draft.revision} to DOCX and PDF (the PDF takes a few seconds)…</Message>;
+  if (!e) return <p className="cv-muted">Not exported yet. Export renders the saved draft to DOCX and PDF in cvs/.</p>;
+  const files = `/api/cv/jobs/${view.draft.job}/export`;
+  const template = templates.find((t) => t.id === e.template)?.name ?? e.template;
+  const current = e.revision === view.draft.revision;
+  const reviewed = view.review?.revision === view.draft.revision && view.review.result === "clean";
+  return (
+    <Message tone={current ? "good" : "warn"}>
+      {current ? `Exported revision ${e.revision}` : `The export is of revision ${e.revision}; export again for revision ${view.draft.revision}`} ({e.exported}, {template}
+      ): <a href={`${files}/docx`}>DOCX</a> · <a href={`${files}/pdf`}>PDF</a>
+      {current && !reviewed && <> · not reviewed clean yet</>}
+    </Message>
+  );
+}
+
 export function DraftPage({ id }: { id: string }) {
   const [job, setJob] = useState<JobView>();
   const [view, setView] = useState<DraftView | null>();
@@ -336,6 +355,9 @@ export function DraftPage({ id }: { id: string }) {
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState<string>();
   const [reviewing, setReviewing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [templates, setTemplates] = useState<TemplatesResponse>();
+  const [template, setTemplate] = useState<string>();
 
   const show = useCallback((v: DraftView) => {
     setView(v);
@@ -346,7 +368,21 @@ export function DraftPage({ id }: { id: string }) {
   useEffect(() => {
     api<JobView>(`/jobs/${id}`).then(setJob, (e: Error) => setError(e.message));
     api<DraftView>(`/jobs/${id}/draft`).then(show, () => setView(null));
+    api<TemplatesResponse>("/templates").then(setTemplates, (e: Error) => setError(`CV templates: ${e.message}`));
   }, [id, show]);
+
+  const exportCv = () => {
+    if (!view) return;
+    setExporting(true);
+    setError(undefined);
+    const body = JSON.stringify({ revision: view.draft.revision, template: template ?? view.export?.template ?? templates?.default });
+    api<DraftView>(`/jobs/${id}/export`, { method: "POST", body })
+      .then(
+        (v) => setView((old) => (old && old.draft.revision === v.draft.revision ? { ...old, export: v.export } : old)),
+        (e: Error) => setError(e.message),
+      )
+      .finally(() => setExporting(false));
+  };
 
   const review = () => {
     setReviewing(true);
@@ -435,6 +471,25 @@ export function DraftPage({ id }: { id: string }) {
           <Button onClick={review} disabled={busy || reviewing || dirty}>
             {reviewing ? "Reviewing…" : "Review"}
           </Button>
+          {templates && (
+            <select
+              className="cv-select cv-select--sm"
+              aria-label="Template"
+              title={templates.templates.find((t) => t.id === (template ?? view.export?.template ?? templates.default))?.description}
+              value={template ?? view.export?.template ?? templates.default}
+              onChange={(e) => setTemplate(e.target.value)}
+              disabled={exporting}
+            >
+              {templates.templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button onClick={exportCv} disabled={busy || exporting || dirty || !templates}>
+            {exporting ? "Exporting…" : "Export"}
+          </Button>
           <Button onClick={() => show(view)} disabled={busy || !dirty}>
             Discard changes
           </Button>
@@ -453,6 +508,7 @@ export function DraftPage({ id }: { id: string }) {
         </Message>
       )}
       <ReviewStatus view={view} reviewing={reviewing} />
+      <ExportStatus view={view} exporting={exporting} templates={templates?.templates ?? []} />
       {dirty ? <p className="cv-muted">Unsaved changes. Saving checks and reviews them again.</p> : <IssueSummary issues={view.issues} />}
       {edit && (
         <DraftEditor
