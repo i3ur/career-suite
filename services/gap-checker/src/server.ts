@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { loadGapBank, renderBank, type GapBank } from "./bank.ts";
 import { MODELS } from "./models.ts";
 import { mode } from "./report.ts";
+import { checkSavedJob, defaultJobDeps, listGaps, listJobs, saveJobPosting, type JobDeps } from "./jobs.ts";
 import { checkGaps, defaultDeps, GapError, type GapDeps } from "./service.ts";
 
 /**
@@ -9,6 +10,10 @@ import { checkGaps, defaultDeps, GapError, type GapDeps } from "./service.ts";
  * listens on 127.0.0.1 and reads your bank.
  *
  *   POST /report  {posting, model?}  → GapResponse, or {error, fetched?} with 400/422/500
+ *   POST /report  {job, model?}      → GapResponse & {job, gaps}: checks a saved job and writes its gaps (404: no such job)
+ *   POST /jobs    {posting, title?, company?} → {job, created}: saves a posting (text, URL or file) into jobs/
+ *   GET  /jobs                       → saved jobs, without their text
+ *   GET  /gaps                       → the gap list
  *   GET  /bank                       → {claims, roles, rendered}: the bank as the model reads it (the eval's judge needs it)
  *   GET  /health                     → {ok, mode, models}
  */
@@ -36,7 +41,9 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-export function createGapServer(deps: GapDeps = defaultDeps): Server {
+export function createGapServer(deps: GapDeps | JobDeps = defaultDeps): Server {
+  // Fake GapDeps in tests keep their fakes; the data folder comes from the defaults.
+  const jobDeps: JobDeps = { ...defaultJobDeps, ...deps };
   return createServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
     try {
@@ -49,8 +56,16 @@ export function createGapServer(deps: GapDeps = defaultDeps): Server {
       }
       if (req.method === "POST" && path === "/report") {
         const body = (await readJson(req)) as Record<string, unknown> | null;
+        if (body?.job !== undefined) return send(res, 200, await checkSavedJob({ job: body.job, model: body.model }, jobDeps));
         return send(res, 200, await checkGaps({ posting: body?.posting, model: body?.model }, deps));
       }
+      if (req.method === "POST" && path === "/jobs") {
+        const body = (await readJson(req)) as Record<string, unknown> | null;
+        const saved = await saveJobPosting({ posting: body?.posting, title: body?.title, company: body?.company }, jobDeps);
+        return send(res, saved.created ? 201 : 200, saved);
+      }
+      if (req.method === "GET" && path === "/jobs") return send(res, 200, { jobs: listJobs(jobDeps) });
+      if (req.method === "GET" && path === "/gaps") return send(res, 200, { gaps: listGaps(jobDeps) });
       return send(res, 404, { error: `No route ${req.method} ${path}` });
     } catch (e) {
       if (e instanceof GapError) return send(res, e.status, { error: e.message, fetched: e.fetched });
