@@ -1,0 +1,18 @@
+{
+  "name": "@career/cv-letters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CV and Letters app: job intake and fit view (roadmap 1.3); drafting comes in 1.4",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client/CvApp.tsx",
+    "./cv.css": "./src/client/cv.css"
+  },
+  "dependencies": {
+    "@career/core": "*",
+    "@career/gap-checker": "*",
+    "@career/ui": "*",
+    "react": "^19.3.0"
+  }
+}

@@ -1,0 +1,338 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
+import type { ApiError, CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, Verdict } from "../view.ts";
+
+/**
+ * CV and Letters at /cv: job intake (save a posting) and the fit view of a
+ * saved job at /cv/<JOB-id>. Drafting comes in roadmap 1.4.
+ */
+
+export const CV_BASE = "/cv";
+
+export function cvNav(current: "home" | "cv"): NavItem[] {
+  return [
+    { label: "Home", href: "/", current: current === "home" },
+    { label: "CV and Letters", href: CV_BASE, current: current === "cv" },
+  ];
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api/cv${path}`, {
+    ...init,
+    headers: init?.body ? { "content-type": "application/json" } : undefined,
+  });
+  const body = (await res.json().catch(() => ({ error: `The server answered ${res.status}.` }))) as T | ApiError;
+  if (!res.ok) throw new Error((body as ApiError).error ?? `The server answered ${res.status}.`);
+  return body as T;
+}
+
+const VERDICT_TONE: Record<Verdict, Tone> = { strong: "good", partial: "warn", gap: "bad" };
+
+export function VerdictBadge({ verdict }: { verdict?: Verdict }) {
+  return verdict ? <Badge tone={VERDICT_TONE[verdict]}>{verdict}</Badge> : <Badge>not rated</Badge>;
+}
+
+function countsLine(counts: FitCounts): string {
+  return `${counts.strong} strong, ${counts.partial} partial, ${counts.gap} gap`;
+}
+
+// ---------------------------------------------------------------- job list and intake
+
+function Intake({ onSaved }: { onSaved: (id: string, created: boolean) => void }) {
+  const [posting, setPosting] = useState("");
+  const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    api<{ job: { id: string }; created: boolean }>("/jobs", {
+      method: "POST",
+      body: JSON.stringify({ posting, title: title || undefined, company: company || undefined }),
+    })
+      .then(({ job, created }) => onSaved(job.id, created))
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <form className="cv-intake" onSubmit={submit}>
+      <label>
+        <span>Job posting</span>
+        <textarea
+          value={posting}
+          onChange={(e) => setPosting(e.target.value)}
+          rows={6}
+          placeholder="Paste the posting text, its URL, or a file path on this Mac"
+          required
+        />
+      </label>
+      <div className="cv-intake-row">
+        <label>
+          <span>Title (optional)</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="From the posting when empty" />
+        </label>
+        <label>
+          <span>Company (optional)</span>
+          <input value={company} onChange={(e) => setCompany(e.target.value)} />
+        </label>
+      </div>
+      {error && <Message tone="bad">{error}</Message>}
+      <div className="ck-row">
+        <Button type="submit" variant="primary" disabled={busy || !posting.trim()}>
+          {busy ? "Saving…" : "Save job"}
+        </Button>
+        <span className="cv-muted">Saves it into jobs/ in your data folder. Checking the fit is the next step.</span>
+      </div>
+    </form>
+  );
+}
+
+function JobList() {
+  const [data, setData] = useState<JobsResponse>();
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+
+  useEffect(() => {
+    api<JobsResponse>("/jobs").then(setData, (e: Error) => setError(e.message));
+  }, []);
+
+  return (
+    <Page title="CV and Letters" description="Save a job, then check which of your Claims match it. Drafting a CV comes next.">
+      <Section title="New job">
+        <Intake
+          onSaved={(id, created) => {
+            if (created) window.location.href = `${CV_BASE}/${id}`;
+            else setNotice(`This posting is already saved as ${id}.`);
+          }}
+        />
+        {notice && <Message>{notice}</Message>}
+      </Section>
+      <Section title="Saved jobs">
+        {error && <Message tone="bad">Couldn't load the jobs: {error}</Message>}
+        {data && (
+          <Table<JobSummary>
+            caption="Saved jobs"
+            rows={data.jobs}
+            rowKey={(job) => job.id}
+            empty="No saved jobs yet."
+            columns={[
+              {
+                key: "title",
+                header: "Job",
+                cell: (job) => (
+                  <a href={`${CV_BASE}/${job.id}`}>
+                    {job.title}
+                    {job.company ? ` · ${job.company}` : ""}
+                  </a>
+                ),
+              },
+              { key: "saved", header: "Saved" },
+              {
+                key: "fit",
+                header: "Fit",
+                cell: (job) =>
+                  job.fit ? (
+                    <span>
+                      {countsLine(job.fit.counts)} <span className="cv-muted">({job.fit.checked})</span>
+                    </span>
+                  ) : (
+                    <span className="cv-muted">Not checked</span>
+                  ),
+              },
+              {
+                key: "musts",
+                header: "Musts strong",
+                numeric: true,
+                cell: (job) => (job.fit ? `${job.fit.counts.mustStrong} / ${job.fit.counts.musts}` : ""),
+              },
+            ]}
+          />
+        )}
+      </Section>
+    </Page>
+  );
+}
+
+// ---------------------------------------------------------------- fit view
+
+function Claims({ claims }: { claims: CitedClaim[] }) {
+  if (!claims.length) return <span className="cv-muted">None</span>;
+  return (
+    <ul className="cv-claims">
+      {claims.map((c) => (
+        <li key={c.id}>
+          <code>{c.id}</code>
+          {c.missing ? <Badge tone="warn">not in the bank now</Badge> : <span> {c.text}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GapCell({ row }: { row: FitRow }) {
+  if (!row.gap) return null;
+  return (
+    <span className="cv-gap">
+      <code>{row.gap.id}</code>
+      {row.gap.status === "closed" && <Badge>closed by you</Badge>}
+    </span>
+  );
+}
+
+export function FitTable({ fit }: { fit: FitView }) {
+  return (
+    <Table<FitRow>
+      caption="Fit matrix"
+      rows={fit.rows}
+      rowKey={(row) => row.ref}
+      columns={[
+        { key: "ref", header: "", cell: (row) => <code>{row.ref}</code> },
+        {
+          key: "requirement",
+          header: "Requirement",
+          cell: (row) => (
+            <>
+              <div>{row.requirement}</div>
+              <div className="cv-muted">{row.need === "must" ? "Must have" : "Nice to have"}</div>
+            </>
+          ),
+        },
+        { key: "verdict", header: "Fit", cell: (row) => <VerdictBadge verdict={row.verdict} /> },
+        {
+          key: "why",
+          header: "Why, and the Claims behind it",
+          cell: (row) => (
+            <>
+              <p className="cv-reason">{row.reasoning || <span className="cv-muted">The latest check has no line for this requirement.</span>}</p>
+              {row.verdict !== "gap" && row.verdict && <Claims claims={row.claims} />}
+              <GapCell row={row} />
+            </>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+function JobPage({ id }: { id: string }) {
+  const [view, setView] = useState<JobView>();
+  const [models, setModels] = useState<JobsResponse["models"]>([]);
+  const [model, setModel] = useState<string>("");
+  const [error, setError] = useState<string>();
+  const [checking, setChecking] = useState(false);
+  const [showPosting, setShowPosting] = useState(false);
+
+  const load = useCallback(() => {
+    api<JobView>(`/jobs/${id}`).then(setView, (e: Error) => setError(e.message));
+  }, [id]);
+  useEffect(() => {
+    load();
+    api<JobsResponse>("/jobs").then((r) => {
+      setModels(r.models);
+      setModel(r.defaultModel);
+    }, () => {});
+  }, [load]);
+
+  const check = () => {
+    setChecking(true);
+    setError(undefined);
+    api<JobView>(`/jobs/${id}/check`, { method: "POST", body: JSON.stringify({ model }) })
+      .then(setView, (e: Error) => setError(e.message))
+      .finally(() => setChecking(false));
+  };
+
+  if (!view)
+    return (
+      <Page title="Job">
+        {error ? <Message tone="bad">{error}</Message> : <p className="cv-muted">Loading…</p>}
+      </Page>
+    );
+
+  const { job, fit } = view;
+  return (
+    <Page
+      title={job.title}
+      description={
+        <>
+          {job.company && <>{job.company} · </>}
+          <code>{job.id}</code> · saved {job.saved}
+          {job.url && (
+            <>
+              {" "}
+              · <a href={job.url} target="_blank" rel="noreferrer">posting</a>
+            </>
+          )}
+        </>
+      }
+      actions={
+        <>
+          {models.length > 0 && (
+            <select className="cv-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model" disabled={checking}>
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button variant="primary" onClick={check} disabled={checking}>
+            {checking ? "Checking… (a minute or two)" : fit ? "Check again" : "Check fit"}
+          </Button>
+        </>
+      }
+    >
+      <p>
+        <a href={CV_BASE}>← All jobs</a>
+      </p>
+      {error && <Message tone="bad">{error}</Message>}
+      {!fit ? (
+        <EmptyState title="Not checked yet">
+          <p>Check fit rates each requirement against your public_cv Claims and saves the result in fits/ and gaps/.</p>
+        </EmptyState>
+      ) : (
+        <>
+          <Section title="Fit">
+            <p>{fit.summary}</p>
+            <Stats>
+              <Stat label="Strong" value={fit.counts.strong} />
+              <Stat label="Partial" value={fit.counts.partial} />
+              <Stat label="Gap" value={fit.counts.gap} />
+              <Stat label="Musts strong" value={`${fit.counts.mustStrong} / ${fit.counts.musts}`} />
+            </Stats>
+            <p className="cv-muted">
+              Checked {fit.checked}
+              {fit.model ? ` with ${fit.model}` : ""}. Gap and partial lines are in the gap list as GAP-… files.
+            </p>
+            <FitTable fit={fit} />
+          </Section>
+          <Section title="Claims a CV for this job may use">
+            <Card>
+              <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these (roadmap 1.4).</p>
+              <Claims claims={fit.cvClaims} />
+            </Card>
+          </Section>
+        </>
+      )}
+      <Section title="Posting">
+        <Button size="sm" variant="ghost" onClick={() => setShowPosting((v) => !v)}>
+          {showPosting ? "Hide the saved text" : "Show the saved text"}
+        </Button>
+        {showPosting && <pre className="cv-posting">{job.posting}</pre>}
+      </Section>
+    </Page>
+  );
+}
+
+/** The job id in a /cv/<id> path, if any. */
+export function jobIdFromPath(pathname: string): string | undefined {
+  return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/?$/)?.[1];
+}
+
+export function CvApp({ pathname }: { pathname: string }) {
+  const id = jobIdFromPath(pathname);
+  return <AppShell nav={cvNav("cv")}>{id ? <JobPage id={id} /> : <JobList />}</AppShell>;
+}
