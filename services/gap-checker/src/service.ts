@@ -1,0 +1,88 @@
+import { evidenceText, loadGapBank, type GapBank } from "./bank.ts";
+import type { CheckedReport } from "./citations.ts";
+import { isModelId, type ModelId } from "./models.ts";
+import { asLocalPath, asUrl, fetchPosting, PostingError, readPostingFile, type FetchedPosting } from "./posting.ts";
+import { defaultModel, generateReport } from "./report.ts";
+
+/**
+ * One gap check, from the raw input a person pastes to the answer a page shows.
+ * The HTTP server and tests call this; nothing here knows about HTTP beyond the
+ * status a failure maps to.
+ */
+
+export const MAX_POSTING_CHARS = 30_000;
+
+export type GapRequest = { posting?: unknown; model?: unknown };
+
+/** The answer: the checked report, the text of each cited Claim, and what was read when the input was a URL or a file. */
+export type GapResponse = CheckedReport & { evidence: Record<string, string>; fetched?: FetchedPosting };
+
+export class GapError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 422 | 500,
+    readonly fetched?: FetchedPosting,
+  ) {
+    super(message);
+  }
+}
+
+export type GapDeps = {
+  loadBank: () => GapBank | Promise<GapBank>;
+  generate: (bank: GapBank, posting: string, model: ModelId) => Promise<CheckedReport>;
+  fetchUrl: (url: URL) => Promise<FetchedPosting>;
+  readFile: (path: string) => Promise<FetchedPosting>;
+};
+
+export const defaultDeps: GapDeps = {
+  loadBank: () => loadGapBank(),
+  generate: generateReport,
+  fetchUrl: fetchPosting,
+  readFile: readPostingFile,
+};
+
+export async function checkGaps(request: GapRequest, deps: GapDeps = defaultDeps): Promise<GapResponse> {
+  const { posting: input, model } = request;
+  if (model !== undefined && !isModelId(model)) throw new GapError(`Unknown model "${String(model)}".`, 400);
+  if (typeof input !== "string") throw new GapError("Paste a job posting, its URL or a file path.", 400);
+
+  // A bare URL is fetched and a local file path is read; anything else is the posting text itself.
+  let posting = input;
+  let fetched: FetchedPosting | undefined;
+  const url = asUrl(input);
+  const path = url ? null : asLocalPath(input);
+  if (url || path) {
+    try {
+      fetched = url ? await deps.fetchUrl(url) : await deps.readFile(path!);
+      posting = fetched.text;
+    } catch (e) {
+      if (e instanceof PostingError) throw new GapError(e.message, 422);
+      throw e;
+    }
+  }
+
+  if (posting.trim().length < 50) throw new GapError("Paste the full job posting (at least 50 characters) or its URL.", 400);
+  if (posting.length > MAX_POSTING_CHARS) throw new GapError(`Posting is too long (max ${MAX_POSTING_CHARS} characters).`, 400);
+
+  let bank: GapBank;
+  let checked: CheckedReport;
+  try {
+    bank = await deps.loadBank();
+    checked = await deps.generate(bank, posting, model ?? defaultModel());
+  } catch (e) {
+    console.error(e);
+    throw new GapError(e instanceof Error ? e.message : "Report failed.", 500);
+  }
+
+  if (!checked.report.postingFound) {
+    const where = fetched ? ` at ${fetched.url}` : "";
+    throw new GapError(`No job posting found${where}. ${checked.report.summary} Paste the posting text instead.`, 422, fetched);
+  }
+
+  // The text of each cited Claim, so the page can show the evidence.
+  const cited = new Set(checked.report.requirements.flatMap((r) => r.claimIds));
+  const evidence: Record<string, string> = {};
+  for (const claim of bank.claims) if (cited.has(claim.id)) evidence[claim.id] = evidenceText(claim);
+
+  return { ...checked, evidence, fetched };
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@career/gap-checker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gap Checker service: compares a job posting with the Evidence Bank and returns a cited gap report",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.85",
+    "@career/core": "*",
+    "ai": "^7.0.148",
+    "zod": "^4.6.7"
+  }
+}
