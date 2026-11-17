@@ -1,16 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { v2, writeFit, writeJob, writeJobGaps, type Fit, type Job } from "@career/core";
+import { readSetups, readVersion, v2, writeFit, writeJob, writeJobGaps, writeSetup, type Fit, type Job } from "@career/core";
 import { checkCitations, type GapBank } from "@career/gap-checker";
 import { describe, expect, test } from "vitest";
 import { handleCvApi, type CvDeps } from "../src/api.ts";
 import { RenderError, type Renderer, type RenderRequest } from "../src/export.ts";
 import { fitView, jobSummary } from "../src/fit.ts";
 import { linesToJudge } from "../src/judge.ts";
-import type { DraftView, JobView, JobsResponse } from "../src/view.ts";
+import type { DraftView, JobView, JobsResponse, SetupsResponse } from "../src/view.ts";
 
 const bank: GapBank = {
   claims: [
@@ -120,9 +120,16 @@ function deps(): CvDeps {
     gapsDir: () => join(root, "gaps"),
     fitsDir: () => join(root, "fits"),
     cvsDir: () => join(root, "cvs"),
+    applicationsDir: () => join(root, "applications"),
     readBank: () => bankV2,
     today: () => "2026-11-18",
     renderer: fakeRenderer([]),
+    // Flags every line in your own words that says "led".
+    judge: async (draft, b) => {
+      const lines = linesToJudge(draft, b);
+      const own = lines.filter((l) => l.text.includes("led"));
+      return { findings: own.map((l) => ({ at: l.at, text: l.text, reason: "Adds 'led'." })), judged: lines.length, model: "fake" };
+    },
   };
 }
 
@@ -332,6 +339,11 @@ test("export: the saved draft through the renderer to cvs/, then downloaded unde
     const created = (await (await call("draft", "POST", {})).json()) as DraftView;
     expect(created.export).toBeUndefined();
     expect((await call("export/pdf", "GET")).status).toBe(404);
+    // Export renders only an approved revision.
+    const unapproved = await call("export", "POST", {});
+    expect([unapproved.status, ((await unapproved.json()) as { error: string }).error]).toEqual([409, "Approve revision 1 first: export renders only an approved revision."]);
+    await call("review", "POST", {});
+    expect((await call("approve", "POST", { revision: 1 })).status).toBe(200);
     expect((await call("export", "POST", { template: "fancy" })).status).toBe(400);
     expect((await call("export", "POST", { revision: 7 })).status).toBe(409);
 
@@ -356,11 +368,114 @@ test("export: the saved draft through the renderer to cvs/, then downloaded unde
       revision: 1,
       draft: { header: draft.header, summary: [{ text: "FAIL Go", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [], roles: {} },
     });
+    await call("review", "POST", {});
+    await call("approve", "POST", { revision: 2 });
     const failed = await call("export", "POST", {});
     expect(failed.status).toBe(422);
     expect(((await failed.json()) as { error: string }).error).toBe("Export failed: render QA failed: too wide");
     const after = (await (await call("draft", "GET")).json()) as DraftView;
     expect([after.draft.revision, after.export?.revision]).toEqual([2, 1]);
     expect(await (await call("export/pdf", "GET")).text()).toBe(body);
+  });
+});
+
+test("approve, mark sent and versions: a judge flag you accept, the files that went out, and the application folder", async () => {
+  const d = deps();
+  writeJob(job, d.jobsDir());
+  writeFit(fit, d.fitsDir());
+  mkdirSync(join(d.applicationsDir!(), "acme"), { recursive: true });
+  await withServer(d, async (url) => {
+    const call = (path: string, method: string, body?: unknown) =>
+      fetch(`${url}/api/cv/jobs/${job.id}/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    const error = async (r: Response) => [r.status, ((await r.json()) as { error: string }).error];
+    const { draft } = (await (await call("draft", "POST", {})).json()) as DraftView;
+    const save = (revision: number, summary: string) =>
+      call("draft", "PUT", { revision, draft: { header: draft.header, summary: [{ text: summary, claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [], roles: {}, headline: "Go Lead" } });
+
+    expect(await error(await call("approve", "POST", { revision: 1 }))).toEqual([409, "Review revision 1 first: approving needs its review."]);
+    expect((await call("approve", "POST", {})).status).toBe(400);
+
+    // A number no Claim states: the code check blocks, and can't be approved over.
+    expect(((await (await save(1, "Go for 5 years")).json()) as DraftView).draft.headline).toBe("Go Lead");
+    await call("review", "POST", {});
+    expect((await error(await call("approve", "POST", { revision: 2, accept: ["summary.0"] })))[0]).toBe(409);
+
+    // The judge's flag blocks until you accept it.
+    await save(2, "Go services, led");
+    await call("review", "POST", {});
+    expect(await error(await call("approve", "POST", { revision: 3 }))).toEqual([
+      409,
+      "The judge flagged 1 line: fix it, or accept each flag you disagree with (summary.0).",
+    ]);
+    expect((await call("sent", "POST", { revision: 3 })).status).toBe(409);
+    const approved = (await (await call("approve", "POST", { revision: 3, accept: ["summary.0"] })).json()) as DraftView;
+    expect(approved.versions).toEqual([
+      { id: "CV-ACME-LEAD-r3", cv: "CV-ACME-LEAD", revision: 3, approved: "2026-11-18", reviewed: "2026-11-18", model: "fake", accepted: [{ at: "summary.0", text: "Go services, led", reason: "Adds 'led'." }] },
+    ]);
+    const kept = readVersion("CV-ACME-LEAD", 3, d.cvsDir())!;
+    expect([kept.draft.summary, kept.draft.headline]).toEqual([[{ text: "Go services, led", claims: ["CLM-GO-01"] }], "Go Lead"]);
+
+    // Sent needs the export of that revision.
+    expect(await error(await call("sent", "POST", { revision: 3 }))).toEqual([409, "Export revision 3 first: marking it sent keeps the files you sent."]);
+    await call("export", "POST", {});
+    expect((await call("sent", "POST", { revision: 3, application: "nope" })).status).toBe(400);
+    const sent = (await (await call("sent", "POST", { revision: 3, application: "acme" })).json()) as DraftView;
+    expect(sent.versions[0]).toMatchObject({ sent: "2026-11-18", template: "ats", application: "acme" });
+    expect((await call("sent", "POST", { revision: 3 })).status).toBe(409);
+    const pdf = await call("versions/3/pdf", "GET");
+    expect(pdf.headers.get("content-disposition")).toBe('attachment; filename="Ada_Example_Acme_Lead_CV_r3.pdf"');
+    const sentPdf = await pdf.text();
+    // The renderer printed the headline under the name.
+    expect(sentPdf).toContain("# Ada Example <!-- CLM-PROFILE-NAME-01 -->\n**Go Lead**\n");
+    // Career Tracker's dashboard finds it through the accepted pointer.
+    const folder = join(d.applicationsDir!(), "acme");
+    expect(readFileSync(join(folder, "accepted"), "utf8")).toBe(
+      "kind: cv-accepted\nrevision: 3\ndraft: ../../cvs/versions/CV-ACME-LEAD-r3.md\ncv: Ada_Example_Acme_Lead_CV.pdf\n",
+    );
+    expect(readFileSync(join(folder, "Ada_Example_Acme_Lead_CV.pdf"), "utf8")).toBe(sentPdf);
+
+    // A later revision and export leave the sent files as they were.
+    await save(3, "Wrote Go services");
+    await call("review", "POST", {});
+    await call("approve", "POST", { revision: 4 });
+    await call("export", "POST", {});
+    expect(await (await call("versions/3/pdf", "GET")).text()).toBe(sentPdf);
+    expect((await call("versions/4/pdf", "GET")).status).toBe(404);
+    const apps = (await (await fetch(`${url}/api/cv/applications`)).json()) as { applications: string[] };
+    expect(apps.applications).toEqual(["acme"]);
+  });
+});
+
+test("generic CV: drafted from a saved setup's Claims and headline, then reviewed, approved and exported", async () => {
+  const d = deps();
+  writeSetup({ id: "SETUP-GO", title: "Go engineer", headline: "Senior Go Engineer", descriptor: "Go · Services", default: true, claims: ["CLM-GO-01", "CLM-NOT-THERE-01"], notes: "" }, d.cvsDir());
+  writeJob(job, d.jobsDir());
+  writeFit(fit, d.fitsDir());
+  await withServer(d, async (url) => {
+    const call = (path: string, method: string, body?: unknown) =>
+      fetch(`${url}/api/cv/setups/SETUP-GO/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    const listed = (await (await fetch(`${url}/api/cv/setups`)).json()) as SetupsResponse;
+    expect(listed.setups).toEqual([{ id: "SETUP-GO", title: "Go engineer", headline: "Senior Go Engineer", descriptor: "Go · Services", default: true, claims: 2 }]);
+    expect((await fetch(`${url}/api/cv/setups/SETUP-NONE/draft`, { method: "POST", body: "{}" })).status).toBe(404);
+
+    const created = (await (await call("draft", "POST", {})).json()) as DraftView;
+    expect(created.draft).toMatchObject({ id: "CV-GENERIC-GO", job: "", setup: "SETUP-GO", fit: "", headline: "Senior Go Engineer", descriptor: "Go · Services" });
+    expect(created.title).toBe("Go engineer");
+    expect(created.draft.roles.map((r) => r.bullets.map((b) => b.claims))).toEqual([[["CLM-GO-01"]]]);
+    // A Claim outside the setup is refused.
+    const { draft } = created;
+    const refused = await call("draft", "PUT", { revision: 1, draft: { header: draft.header, summary: [{ text: "AWS", claims: ["CLM-AWS-01"] }], skills: [], education: [], languages: [], roles: {} } });
+    expect(((await refused.json()) as { error: string }).error).toContain("this setup");
+
+    await call("review", "POST", {});
+    await call("approve", "POST", { revision: 1 });
+    const exported = (await (await call("export", "POST", {})).json()) as DraftView;
+    expect(exported.export).toMatchObject({ id: "EXPORT-GENERIC-GO", cv: "CV-GENERIC-GO", revision: 1 });
+    expect((await call("export/pdf", "GET")).headers.get("content-disposition")).toBe('attachment; filename="Ada_Example_Senior_Go_Engineer_CV.pdf"');
+    expect(readSetups(d.cvsDir()).map((s) => s.id)).toEqual(["SETUP-GO"]);
+
+    // A new job CV starts with the default setup's headline.
+    const jobCv = (await (await fetch(`${url}/api/cv/jobs/${job.id}/draft`, { method: "POST", body: "{}" })).json()) as DraftView;
+    expect([jobCv.draft.headline, jobCv.draft.descriptor]).toEqual(["Senior Go Engineer", "Go · Services"]);
   });
 });

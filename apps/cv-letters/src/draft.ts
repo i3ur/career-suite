@@ -1,6 +1,13 @@
 import {
   allowedClaims,
+  allowedFrom,
   buildDraft,
+  defaultSetup,
+  isSetupId,
+  readSetup,
+  readVersions,
+  type CvSetup,
+  type CvVersion,
   checkDraft,
   claimText,
   cvEligible,
@@ -11,6 +18,7 @@ import {
   readFit,
   readReview,
   readJob,
+  type Job,
   wordingApproved,
   writeDraft,
   type CvDraft,
@@ -24,9 +32,10 @@ import { GapError } from "@career/gap-checker";
 import type { DraftClaim, DraftEdit, DraftView } from "./view.ts";
 
 /**
- * A job's CV draft (roadmap 1.4): built from the Claims its fit allows, then
- * edited on the page. Saving checks every line's Claims against the fit;
- * a Claim the fit doesn't allow is refused, the rest is shown as advice.
+ * A CV draft (roadmap 1.4): built from the Claims its job's fit allows, or for
+ * a generic CV (roadmap 1.7) from its setup's Claims, then edited on the page.
+ * Saving checks every line's Claims against that list; a Claim outside it is
+ * refused, the rest is shown as advice.
  */
 
 export type DraftDeps = {
@@ -37,16 +46,46 @@ export type DraftDeps = {
   today: () => string;
 };
 
-function inputs(jobId: string, deps: DraftDeps) {
-  const job = readJob(jobId, deps.jobsDir());
-  if (!job) throw new GapError(`No saved job ${jobId}.`, 404);
-  const fit = readFit(jobId, deps.fitsDir());
-  if (!fit) throw new GapError("Check the fit first: a draft uses only the Claims the check matched.", 409);
-  return { job, fit, bank: deps.readBank() };
+/** What a draft is checked against: its job's fit, or its generic setup. */
+export type DraftSource = { job: Job; fit: Fit; setup?: undefined } | { setup: CvSetup; job?: undefined; fit?: undefined };
+
+export function sourceClaims(source: DraftSource, bank: v2.BankV2, relocation: boolean): Set<string> {
+  return source.setup ? allowedFrom(bank, source.setup.claims, relocation) : allowedClaims(bank, source.fit, relocation);
 }
 
-export function draftView(draft: CvDraft, fit: Fit, bank: v2.BankV2, review?: CvReview, exported?: CvExport): DraftView {
-  const allowed = allowedClaims(bank, fit, draft.relocation);
+/** The job's fit or the setup a draft for `target` (JOB-… or SETUP-…) is checked against. */
+export function draftSource(target: string, deps: DraftDeps): DraftSource {
+  if (isSetupId(target)) {
+    const setup = readSetup(target, deps.cvsDir());
+    if (!setup) throw new GapError(`No saved setup ${target}.`, 404);
+    return { setup };
+  }
+  const job = readJob(target, deps.jobsDir());
+  if (!job) throw new GapError(`No saved job ${target}.`, 404);
+  const fit = readFit(target, deps.fitsDir());
+  if (!fit) throw new GapError("Check the fit first: a draft uses only the Claims the check matched.", 409);
+  return { job, fit };
+}
+
+function inputs(target: string, deps: DraftDeps) {
+  return { source: draftSource(target, deps), bank: deps.readBank() };
+}
+
+/** What the page shows beside the draft: its review, export and versions. */
+function extras(target: string, draft: CvDraft, deps: DraftDeps) {
+  const dir = deps.cvsDir();
+  return { review: readReview(target, dir), exported: readExport(target, dir), versions: readVersions(draft.id, dir) };
+}
+
+export function draftView(
+  draft: CvDraft,
+  source: DraftSource,
+  bank: v2.BankV2,
+  review?: CvReview,
+  exported?: CvExport,
+  versions: CvVersion[] = [],
+): DraftView {
+  const allowed = sourceClaims(source, bank, draft.relocation);
   const eligible = cvEligible(bank);
   const cited = draftClaims(draft);
   const claims: Record<string, DraftClaim> = {};
@@ -62,30 +101,42 @@ export function draftView(draft: CvDraft, fit: Fit, bank: v2.BankV2, review?: Cv
     issues: checkDraft(draft, bank, allowed),
     claims,
     unused: [...allowed].filter((id) => !citedSet.has(id)),
-    fitChecked: fit.checked,
+    fitChecked: source.fit?.checked ?? "",
+    title: source.setup ? source.setup.title : `${source.job.title}${source.job.company ? ` · ${source.job.company}` : ""}`,
     ...(review ? { review } : {}),
     ...(exported ? { export: exported } : {}),
+    versions: versions.map(({ draft: _draft, ...v }) => v),
   };
 }
 
-export function loadDraft(jobId: string, deps: DraftDeps): DraftView | undefined {
-  const draft = readDraft(jobId, deps.cvsDir());
+export function loadDraft(target: string, deps: DraftDeps): DraftView | undefined {
+  const draft = readDraft(target, deps.cvsDir());
   if (!draft) return undefined;
-  const { fit, bank } = inputs(jobId, deps);
-  return draftView(draft, fit, bank, readReview(jobId, deps.cvsDir()), readExport(jobId, deps.cvsDir()));
+  const { source, bank } = inputs(target, deps);
+  const x = extras(target, draft, deps);
+  return draftView(draft, source, bank, x.review, x.exported, x.versions);
 }
 
-export function createDraft(jobId: string, body: { relocation?: unknown; replace?: unknown }, deps: DraftDeps): DraftView {
-  const { job, fit, bank } = inputs(jobId, deps);
-  const old = readDraft(jobId, deps.cvsDir());
-  if (old && body.replace !== true) throw new GapError("This job already has a draft. Draft again only to replace it and lose your edits.", 409);
-  const draft = buildDraft({ bank, fit, requirements: job.requirements, relocation: body.relocation === true, today: deps.today() });
+export function createDraft(target: string, body: { relocation?: unknown; replace?: unknown }, deps: DraftDeps): DraftView {
+  const { source, bank } = inputs(target, deps);
+  const old = readDraft(target, deps.cvsDir());
+  if (old && body.replace !== true) throw new GapError("This CV already has a draft. Draft again only to replace it and lose your edits.", 409);
+  const relocation = body.relocation === true;
+  const today = deps.today();
+  // A generic CV takes its setup's headline; a job CV starts from the default setup's (or keeps the one you typed).
+  const lead = source.setup ?? defaultSetup(deps.cvsDir());
+  const headline = old?.headline || lead?.headline || "";
+  const descriptor = old?.descriptor || lead?.descriptor || "";
+  const draft = source.setup
+    ? buildDraft({ bank, setup: source.setup, relocation, today, headline, descriptor })
+    : buildDraft({ bank, fit: source.fit, requirements: source.job.requirements, relocation, today, headline, descriptor });
   if (old) {
     draft.revision = old.revision + 1;
     draft.created = old.created;
   }
   writeDraft(draft, deps.cvsDir());
-  return draftView(draft, fit, bank, readReview(jobId, deps.cvsDir()), readExport(jobId, deps.cvsDir()));
+  const x = extras(target, draft, deps);
+  return draftView(draft, source, bank, x.review, x.exported, x.versions);
 }
 
 const MAX_LINE = 600;
@@ -114,21 +165,33 @@ function cleanLines(value: unknown, where: string): DraftLine[] {
  * draft changed since the page loaded it or a line cites a Claim the fit
  * doesn't allow.
  */
-export function saveDraft(jobId: string, body: { revision?: unknown; draft?: unknown }, deps: DraftDeps): DraftView {
-  const { fit, bank } = inputs(jobId, deps);
-  const old = readDraft(jobId, deps.cvsDir());
+const MAX_HEADLINE = 160;
+
+function cleanHeadline(value: unknown, where: string): string {
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  if (text.length > MAX_HEADLINE) throw new GapError(`${where} is longer than ${MAX_HEADLINE} characters.`, 400);
+  if (/<!--|-->|\*\*/.test(text) || text.startsWith("#") || text.startsWith("- ")) throw new GapError(`${where}: plain words only, no Markdown.`, 400);
+  return text;
+}
+
+export function saveDraft(target: string, body: { revision?: unknown; draft?: unknown }, deps: DraftDeps): DraftView {
+  const { source, bank } = inputs(target, deps);
+  const old = readDraft(target, deps.cvsDir());
   if (!old) throw new GapError("This job has no draft yet.", 404);
   if (body.revision !== old.revision) throw new GapError("The draft changed since this page loaded it. Reload to see it.", 409);
   const edit = (body.draft && typeof body.draft === "object" ? body.draft : {}) as DraftEdit;
 
   const next: CvDraft = { ...old, revision: old.revision + 1, edited: deps.today() };
+  if (edit.headline !== undefined) next.headline = cleanHeadline(edit.headline, "The headline");
+  if (edit.descriptor !== undefined) next.descriptor = cleanHeadline(edit.descriptor, "The descriptor");
   for (const s of LINE_SECTIONS) next[s] = cleanLines(edit[s], s);
   const bullets = edit.roles && typeof edit.roles === "object" ? edit.roles : {};
   next.roles = old.roles.map((r) => ({ ...r, bullets: cleanLines(bullets[r.role] ?? [], r.heading) }));
   if (!next.header.length) throw new GapError("The header needs at least your name.", 400);
 
-  const errors = checkDraft(next, bank, allowedClaims(bank, fit, next.relocation)).filter((i) => i.level === "error");
-  if (errors.length) throw new GapError(errors.map((e) => e.message).join(" "), 400);
+  const errors = checkDraft(next, bank, sourceClaims(source, bank, next.relocation)).filter((i) => i.level === "error");
+  if (errors.length) throw new GapError(errors.map((e) => e.message.replace("this job's fit", source.setup ? "this setup" : "this job's fit")).join(" "), 400);
   writeDraft(next, deps.cvsDir());
-  return draftView(next, fit, bank, readReview(jobId, deps.cvsDir()), readExport(jobId, deps.cvsDir()));
+  const x = extras(target, next, deps);
+  return draftView(next, source, bank, x.review, x.exported, x.versions);
 }

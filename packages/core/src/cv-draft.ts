@@ -41,9 +41,19 @@ export type DraftRole = {
 
 export type CvDraft = {
   id: string;
+  /** The saved job of a job CV; "" for a generic CV. */
   job: string;
-  /** Date of the fit check it was drafted from. */
+  /** The saved setup of a generic CV (roadmap 1.7); "" for a job CV. */
+  setup: string;
+  /** Date of the fit check it was drafted from; "" for a generic CV. */
   fit: string;
+  /**
+   * The line under your name ("Staff Unity Engineer") and the one under it
+   * ("Unity/C# · Performance · …"): how you position yourself, not a fact, so
+   * they cite no Claim. Kept in the front matter; only the export prints them.
+   */
+  headline: string;
+  descriptor: string;
   /** Prints the relocation line (the job needs a move). */
   relocation: boolean;
   revision: number;
@@ -75,8 +85,28 @@ export function cvsDir(dataRoot: string = resolveDataRoot()): string {
   return join(dataRoot, "cvs");
 }
 
-export function cvDraftId(jobId: string): string {
-  return `CV-${jobId.replace(/^JOB-/, "")}`;
+/**
+ * What a CV is for: a saved job (`JOB-…`) or a generic CV's saved setup
+ * (`SETUP-…`, roadmap 1.7). Its files share one slug: `JOB-X` → `X`,
+ * `SETUP-X` → `GENERIC-X`, so `cvs/CV-X.md` or `cvs/CV-GENERIC-X.md`.
+ */
+export const TARGET_ID = /^(?:JOB|SETUP)-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+
+export function isSetupId(target: string): boolean {
+  return target.startsWith("SETUP-");
+}
+
+export function targetSlug(target: string): string {
+  return isSetupId(target) ? `GENERIC-${target.slice("SETUP-".length)}` : target.replace(/^JOB-/, "");
+}
+
+export function cvDraftId(target: string): string {
+  return `CV-${targetSlug(target)}`;
+}
+
+/** The job or setup a draft is for. */
+export function draftTarget(draft: Pick<CvDraft, "job" | "setup">): string {
+  return draft.setup || draft.job;
 }
 
 // ---------------------------------------------------------------- what a job CV may cite
@@ -131,11 +161,16 @@ function headingClaims(eligible: Map<string, Claim>, roleId: string): Claim[] {
  * Claims. Ids the bank no longer has as eligible are left out.
  */
 export function allowedClaims(bank: BankV2, fit: Fit, relocation: boolean): Set<string> {
+  return allowedFrom(bank, fitClaims(fit), relocation);
+}
+
+/** The same for any Claim list: a job's fit Claims or a generic CV's setup Claims. */
+export function allowedFrom(bank: BankV2, claims: Iterable<string>, relocation: boolean): Set<string> {
   const eligible = cvEligible(bank);
   const out = new Set<string>();
   for (const c of eligible.values()) if (isProfile(c) && (relocation || c.id !== RELOCATION)) out.add(c.id);
   for (const r of bank.roles()) for (const c of headingClaims(eligible, r.id)) out.add(c.id);
-  for (const id of fitClaims(fit)) if (eligible.has(id)) out.add(id);
+  for (const id of claims) if (eligible.has(id)) out.add(id);
   return out;
 }
 
@@ -172,24 +207,28 @@ const line = (c: Claim): DraftLine => ({ text: claimText(c), claims: [c.id] });
 
 export function buildDraft(options: {
   bank: BankV2;
-  fit: Fit;
-  requirements?: JobRequirement[];
-  relocation?: boolean;
   today: string;
-}): CvDraft {
-  const { bank, fit, today } = options;
+  relocation?: boolean;
+  headline?: string;
+  descriptor?: string;
+} & (
+  | { fit: Fit; requirements?: JobRequirement[] }
+  /** A generic CV (roadmap 1.7): its setup's Claims, in the setup's order. */
+  | { setup: { id: string; claims: string[] } }
+)): CvDraft {
+  const { bank, today } = options;
   const relocation = options.relocation ?? false;
   const eligible = cvEligible(bank);
   const roles = rolesByStart(bank);
 
+  const ordered =
+    "fit" in options ? orderedLines(options.fit, options.requirements).flatMap((l) => l.claims) : options.setup.claims;
   const placed: Record<Placement, string[]> = { header: [], summary: [], skills: [], role: [] };
-  for (const l of orderedLines(fit, options.requirements)) {
-    for (const id of l.claims) {
-      const c = eligible.get(id);
-      if (!c) continue;
-      const where = placement(c, roles);
-      if (!placed[where].includes(id)) placed[where].push(id);
-    }
+  for (const id of ordered) {
+    const c = eligible.get(id);
+    if (!c) continue;
+    const where = placement(c, roles);
+    if (!placed[where].includes(id)) placed[where].push(id);
   }
   const get = (id: string) => eligible.get(id)!;
 
@@ -230,10 +269,14 @@ export function buildDraft(options: {
     });
   }
 
+  const target = "fit" in options ? options.fit.job : options.setup.id;
   return {
-    id: cvDraftId(fit.job),
-    job: fit.job,
-    fit: fit.checked,
+    id: cvDraftId(target),
+    job: "fit" in options ? options.fit.job : "",
+    setup: "fit" in options ? "" : options.setup.id,
+    fit: "fit" in options ? options.fit.checked : "",
+    headline: options.headline ?? "",
+    descriptor: options.descriptor ?? "",
     relocation,
     revision: 1,
     created: today,
@@ -385,22 +428,19 @@ export function markdownToDraft(meta: Omit<CvDraft, LineSection | "roles">, body
   return draft;
 }
 
-const CV_ORDER = ["job", "fit", "relocation", "revision", "created", "edited"] as const;
+const CV_ORDER = ["job", "setup", "fit", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
 
 export function draftToEntity(draft: CvDraft): EntityFile {
-  return {
-    id: draft.id,
-    kind: "cv",
-    fields: {
-      job: draft.job,
-      fit: draft.fit,
-      relocation: String(draft.relocation),
-      revision: String(draft.revision),
-      created: draft.created,
-      edited: draft.edited,
-    },
-    body: draftToMarkdown(draft),
-  };
+  const fields: Fields = {};
+  // A job CV has no setup and a generic CV no job or fit; empty fields are left out.
+  if (draft.job) fields.job = draft.job;
+  if (draft.setup) fields.setup = draft.setup;
+  if (draft.fit) fields.fit = draft.fit;
+  fields.relocation = String(draft.relocation);
+  if (draft.headline) fields.headline = draft.headline;
+  if (draft.descriptor) fields.descriptor = draft.descriptor;
+  Object.assign(fields, { revision: String(draft.revision), created: draft.created, edited: draft.edited });
+  return { id: draft.id, kind: "cv", fields, body: draftToMarkdown(draft) };
 }
 
 const str = (fields: Fields, key: string): string => {
@@ -414,7 +454,10 @@ export function entityToDraft(entity: EntityFile): CvDraft {
     {
       id: entity.id,
       job: str(f, "job"),
+      setup: str(f, "setup"),
       fit: str(f, "fit"),
+      headline: str(f, "headline"),
+      descriptor: str(f, "descriptor"),
       relocation: str(f, "relocation") === "true",
       revision: Number(str(f, "revision")) || 1,
       created: str(f, "created"),
@@ -424,8 +467,8 @@ export function entityToDraft(entity: EntityFile): CvDraft {
   );
 }
 
-export function readDraft(jobId: string, dir: string = cvsDir()): CvDraft | undefined {
-  const path = join(dir, `${cvDraftId(jobId)}.md`);
+export function readDraft(target: string, dir: string = cvsDir()): CvDraft | undefined {
+  const path = join(dir, `${cvDraftId(target)}.md`);
   if (!existsSync(path)) return undefined;
   const entity = parseEntityFile(readFileSync(path, "utf8"));
   return entity.kind === "cv" ? entityToDraft(entity) : undefined;
