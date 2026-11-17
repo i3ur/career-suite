@@ -58,7 +58,21 @@ API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (
 
 - `POST /report` `{ posting, model? }`: posting text, URL or file path; returns the checked report with the text of each cited Claim. 400 for bad input, 422 when the text is not a posting or the URL can't be read.
 - `GET /bank`: the eligible Claims and Roles, and the bank exactly as the model reads it (the eval's judge uses it).
+- `POST /report` `{ job, model? }`: checks a saved job (`JOB-…`) from its saved text and writes what it found into the data folder's `gaps/`; returns the report plus `job` and `gaps` (`written`, `removed`, `kept`). 404 for an unknown job.
+- `POST /jobs` `{ posting, title?, company? }`: saves a posting (text, URL or file) into `jobs/`; 201 when new, 200 with the job already saved for the same URL or text.
+- `GET /jobs`, `GET /gaps`: saved jobs (without their text) and the gap list.
 - `GET /health`.
+
+Saved jobs and the gap list (roadmap 1.2) also work without the service:
+
+```
+npm run jobs -- save <URL | file | text> [--title T] [--company C]
+npm run jobs -- check JOB-…            # writes gaps/GAP-….md
+npm run jobs -- list
+npm run jobs -- gaps [JOB-…]
+```
+
+A check writes one gap file per requirement rated `gap` or `partial`; a requirement seen before keeps its id and first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
 
 It listens on 127.0.0.1 only. Settings: `GAP_MODE` (`local`, the default: `claude -p` on your Claude login; `remote`: Anthropic API, needs `ANTHROPIC_API_KEY`), `GAP_MODEL` (default model), `GAP_SERVICE_PORT` (4310), `BANK_PATH` (else `bank/` in the data folder).
 

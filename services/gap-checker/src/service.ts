@@ -20,7 +20,7 @@ export type GapResponse = CheckedReport & { evidence: Record<string, string>; fe
 export class GapError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 422 | 500,
+    readonly status: 400 | 404 | 422 | 500,
     readonly fetched?: FetchedPosting,
   ) {
     super(message);
@@ -41,12 +41,15 @@ export const defaultDeps: GapDeps = {
   readFile: readPostingFile,
 };
 
-export async function checkGaps(request: GapRequest, deps: GapDeps = defaultDeps): Promise<GapResponse> {
-  const { posting: input, model } = request;
-  if (model !== undefined && !isModelId(model)) throw new GapError(`Unknown model "${String(model)}".`, 400);
+/**
+ * The posting text from what a person pasted: a bare URL is fetched, a local
+ * file path is read, anything else is the posting text itself.
+ */
+export async function resolvePosting(
+  input: unknown,
+  deps: Pick<GapDeps, "fetchUrl" | "readFile">,
+): Promise<{ posting: string; fetched?: FetchedPosting }> {
   if (typeof input !== "string") throw new GapError("Paste a job posting, its URL or a file path.", 400);
-
-  // A bare URL is fetched and a local file path is read; anything else is the posting text itself.
   let posting = input;
   let fetched: FetchedPosting | undefined;
   const url = asUrl(input);
@@ -63,6 +66,13 @@ export async function checkGaps(request: GapRequest, deps: GapDeps = defaultDeps
 
   if (posting.trim().length < 50) throw new GapError("Paste the full job posting (at least 50 characters) or its URL.", 400);
   if (posting.length > MAX_POSTING_CHARS) throw new GapError(`Posting is too long (max ${MAX_POSTING_CHARS} characters).`, 400);
+  return { posting, fetched };
+}
+
+export async function checkGaps(request: GapRequest, deps: GapDeps = defaultDeps): Promise<GapResponse> {
+  const { model } = request;
+  if (model !== undefined && !isModelId(model)) throw new GapError(`Unknown model "${String(model)}".`, 400);
+  const { posting, fetched } = await resolvePosting(request.posting, deps);
 
   let bank: GapBank;
   let checked: CheckedReport;
