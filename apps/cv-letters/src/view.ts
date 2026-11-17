@@ -1,3 +1,5 @@
+import type { CvDraft, DraftIssue, DraftLine } from "@career/core";
+
 /**
  * What the CV app's page shows, built on the server from the data folder.
  * Shared by the server and the page, so no server-only imports here.
@@ -54,6 +56,38 @@ export type JobSummary = {
 export type JobView = {
   job: JobSummary & { posting: string };
   fit?: FitView;
+  /** The job's CV draft, if there is one. */
+  draft?: { revision: number; edited: string; fit: string };
+};
+
+/** A Claim as the draft editor shows it. */
+export type DraftClaim = {
+  id: string;
+  /** Its first wording, else its statement: what a new line from it says. */
+  text: string;
+  wordings: string[];
+  /** Its wordings carry a current approval stamp. */
+  approved: boolean;
+  /** The job's fit (or the fixed CV parts) allows it. */
+  allowed: boolean;
+  /** Cited by the draft but no longer an eligible Claim in the bank. */
+  missing?: boolean;
+};
+
+export type DraftView = {
+  draft: CvDraft;
+  issues: DraftIssue[];
+  /** Every Claim the draft cites or may cite, by id. */
+  claims: Record<string, DraftClaim>;
+  /** Allowed Claims no line cites yet. */
+  unused: string[];
+  /** Date of the job's latest fit check; newer than draft.fit means the fit changed. */
+  fitChecked: string;
+};
+
+/** What the page sends to save: the lines, and each Role's bullets by Role id. */
+export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "education" | "languages"> & {
+  roles: Record<string, DraftLine[]>;
 };
 
 export type JobsResponse = { jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };

@@ -62,3 +62,94 @@
   max-height: 480px;
   overflow: auto;
 }
+.cv-lines {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.cv-line {
+  display: grid;
+  gap: 4px;
+}
+.cv-line-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.cv-line-text {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--ck-text);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  padding: 6px 8px;
+  resize: vertical;
+}
+.cv-line-tools {
+  display: flex;
+  gap: 2px;
+}
+.cv-line-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.cv-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  background: var(--ck-surface-2);
+  border-radius: var(--ck-radius);
+  padding: 1px 6px;
+}
+.cv-chip-x {
+  border: 0;
+  background: none;
+  color: var(--ck-muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 0 2px;
+}
+.cv-select--sm {
+  font-size: 12px;
+  padding: 2px 6px;
+  width: 16rem;
+  max-width: 100%;
+}
+.cv-issue {
+  font-size: 12px;
+  border-radius: var(--ck-radius);
+  padding: 2px 8px;
+}
+.cv-issue--bad {
+  color: var(--ck-bad);
+  background: var(--ck-bad-bg);
+}
+.cv-issue--warn {
+  color: var(--ck-warn);
+  background: var(--ck-warn-bg);
+}
+.cv-issue--info {
+  color: var(--ck-info);
+  background: var(--ck-info-bg);
+}
+.cv-role {
+  margin-bottom: 18px;
+}
+.cv-role h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+.cv-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
