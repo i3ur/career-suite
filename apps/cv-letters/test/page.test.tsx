@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { CvApp, draftJobFromPath, FitTable, jobIdFromPath } from "../src/client/CvApp.tsx";
-import { DraftEditor, toEdit } from "../src/client/DraftPage.tsx";
+import { DraftEditor, ReviewStatus, toEdit } from "../src/client/DraftPage.tsx";
 import type { DraftView, FitView } from "../src/view.ts";
 
 describe("CV page", () => {
@@ -50,5 +50,34 @@ describe("CV page", () => {
     const html = renderToStaticMarkup(<DraftEditor view={view} edit={toEdit(view)} dirty={false} onChange={() => {}} />);
     for (const text of ["Acme — Lead", "Wrote Go", "CLM-GO-01", "not approved", "Wording not approved: CLM-GO-01.", "Use an approved wording", "Add a line from an unused Claim", "CLM-K8S-01: Ran Kubernetes"])
       expect(html).toContain(text);
+  });
+
+  test("the review shows its findings on their lines and in a summary, and says when it is out of date", () => {
+    const view: DraftView = {
+      draft: {
+        id: "CV-ACME", job: "JOB-ACME", fit: "2026-11-17", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
+        header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }],
+        summary: [{ text: "Led Go work for 5 years", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [],
+        roles: [{ role: "ROLE-ACME", heading: "Acme — Lead", dates: "2020–Present", claims: [], bullets: [] }],
+      },
+      issues: [],
+      claims: {},
+      unused: [],
+      fitChecked: "2026-11-17",
+      review: {
+        id: "REVIEW-ACME", cv: "CV-ACME", revision: 2, checked: "2026-11-18", result: "blocked", judged: 1,
+        code: [{ code: "number", at: "summary.0", message: 'No cited Claim states "5".' }, { code: "role-dates", at: "role.ROLE-ACME", message: "The dates must read X." }],
+        judge: [{ at: "summary.0", text: "Led Go work for 5 years", reason: "Adds 'led'." }],
+      },
+    };
+    const editor = renderToStaticMarkup(<DraftEditor view={view} edit={toEdit(view)} dirty={false} onChange={() => {}} />);
+    for (const text of ['Review: No cited Claim states &quot;5&quot;.', "Review: says more than its Claims. Adds &#x27;led&#x27;.", "Review: The dates must read X."]) expect(editor).toContain(text);
+    const status = renderToStaticMarkup(<ReviewStatus view={view} reviewing={false} />);
+    for (const text of ["Review found 3 problems", "<strong>Acme — Lead</strong>", "<strong>Professional Summary, line 1</strong>"]) expect(status).toContain(text);
+    const old = renderToStaticMarkup(<ReviewStatus view={{ ...view, review: { ...view.review!, revision: 1 } }} reviewing={false} />);
+    expect(old).toContain("out of date");
+    expect(renderToStaticMarkup(<DraftEditor view={{ ...view, review: { ...view.review!, revision: 1 } }} edit={toEdit(view)} dirty={false} onChange={() => {}} />)).not.toContain("Review:");
+    const clean = renderToStaticMarkup(<ReviewStatus view={{ ...view, review: { ...view.review!, result: "clean", code: [], judge: [] } }} reviewing={false} />);
+    expect(clean).toContain("Review clean");
   });
 });

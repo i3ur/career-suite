@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, v2 } from "@career/core";
 import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
-import { createDraft, loadDraft, saveDraft, type DraftDeps } from "./draft.ts";
+import { createDraft, loadDraft, saveDraft } from "./draft.ts";
+import { reviewSavedDraft, type ReviewDeps } from "./review.ts";
 import { jobSummary, jobView } from "./fit.ts";
 import type { JobsResponse, JobView } from "./view.ts";
 
@@ -16,9 +17,10 @@ import type { JobsResponse, JobView } from "./view.ts";
  *   GET  /api/cv/jobs/<id>/draft      → DraftView: the job's CV draft with its checks
  *   POST /api/cv/jobs/<id>/draft {relocation?, replace?} → DraftView: a new draft from the fit (writes cvs/)
  *   PUT  /api/cv/jobs/<id>/draft {revision, draft: DraftEdit} → DraftView after saving the edits
+ *   POST /api/cv/jobs/<id>/review {model?} → DraftView after reviewing the saved draft (writes cvs/REVIEW-<job>.md)
  */
 
-export type CvDeps = JobDeps & DraftDeps;
+export type CvDeps = JobDeps & ReviewDeps;
 
 export const defaultCvDeps: CvDeps = {
   ...defaultJobDeps,
@@ -93,6 +95,13 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       } else if (req.method === "POST") send(res, 201, createDraft(id, await readJson(req), deps));
       else if (req.method === "PUT") send(res, 200, saveDraft(id, await readJson(req), deps));
       else send(res, 405, { error: `${req.method} is not allowed here.` });
+      return true;
+    }
+    const reviewPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/review$/);
+    if (reviewPath && req.method === "POST") {
+      const id = reviewPath[1]!;
+      await reviewSavedDraft(id, await readJson(req), deps);
+      send(res, 200, loadDraft(id, deps));
       return true;
     }
     const match = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)(\/check)?$/);

@@ -8,6 +8,7 @@ import { checkCitations, type GapBank } from "@career/gap-checker";
 import { describe, expect, test } from "vitest";
 import { handleCvApi, type CvDeps } from "../src/api.ts";
 import { fitView, jobSummary } from "../src/fit.ts";
+import { linesToJudge } from "../src/judge.ts";
 import type { DraftView, JobView, JobsResponse } from "../src/view.ts";
 
 const bank: GapBank = {
@@ -248,5 +249,56 @@ test("draft: built from the fit, edited, and checked on save", async () => {
 
     const replaced = (await (await call("POST", { replace: true })).json()) as DraftView;
     expect([replaced.draft.revision, replaced.draft.summary.length]).toEqual([3, 2]);
+  });
+});
+
+test("review: the code check and the judge, saved beside the draft and shown with it", async () => {
+  const seen: string[][] = [];
+  const d: CvDeps = {
+    ...deps(),
+    judge: async (draft, b) => {
+      const lines = linesToJudge(draft, b);
+      seen.push(lines.map((l) => l.at));
+      const own = lines.filter((l) => l.text.includes("led"));
+      return { findings: own.map((l) => ({ at: l.at, text: l.text, reason: "Adds 'led'." })), judged: lines.length, model: "fake" };
+    },
+  };
+  writeJob(job, d.jobsDir());
+  writeFit(fit, d.fitsDir());
+  await withServer(d, async (url) => {
+    const call = (path: string, method: string, body?: unknown) =>
+      fetch(`${url}/api/cv/jobs/${job.id}/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    expect((await call("review", "POST", {})).status).toBe(404);
+    const created = (await (await call("draft", "POST", {})).json()) as DraftView;
+    expect(created.review).toBeUndefined();
+
+    const clean = (await (await call("review", "POST", {})).json()) as DraftView;
+    expect(clean.review).toMatchObject({ id: "REVIEW-ACME-LEAD", revision: 1, result: "clean", code: [], judge: [], judged: 0, model: "fake" });
+    // Every line copies a wording or statement: nothing to judge.
+    expect(seen).toEqual([[]]);
+
+    const { draft } = created;
+    const saved = (await (
+      await call("draft", "PUT", {
+        revision: 1,
+        draft: {
+          header: draft.header, summary: [{ text: "Go engineer for 5 years", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [],
+          roles: { "ROLE-ACME-2020": [{ text: "Wrote Go services", claims: ["CLM-GO-01"] }, { text: "Go services, led", claims: ["CLM-GO-01"] }] },
+        },
+      })
+    ).json()) as DraftView;
+    // The saved review is now out of date, and still shown.
+    expect([saved.draft.revision, saved.review?.revision]).toEqual([2, 1]);
+
+    const blocked = (await (await call("review", "POST", {})).json()) as DraftView;
+    expect(seen[1]).toEqual(["summary.0", "role.ROLE-ACME-2020.1"]);
+    expect(blocked.review).toMatchObject({
+      revision: 2,
+      result: "blocked",
+      code: [{ code: "number", at: "summary.0" }],
+      judge: [{ at: "role.ROLE-ACME-2020.1", reason: "Adds 'led'." }],
+    });
+    expect(((await (await call("draft", "GET")).json()) as DraftView).review).toEqual(blocked.review);
+    expect((await call("review", "POST", { model: "gpt" })).status).toBe(400);
   });
 });
