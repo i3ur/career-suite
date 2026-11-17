@@ -13,7 +13,7 @@ export function EmptyState(props: { title: string; children?: ReactNode; action?
 }
 
 /** An inline notice: a warning, an error or a hint. */
-export function Message(props: { tone?: "info" | "warn" | "bad"; children: ReactNode }) {
+export function Message(props: { tone?: "info" | "good" | "warn" | "bad"; children: ReactNode }) {
   const tone = props.tone ?? "info";
   return (
     <div className={cx("ck-message", `ck-message--${tone}`)} role={tone === "bad" ? "alert" : "status"}>

@@ -4,4 +4,6 @@
  */
 export * from "./api.ts";
 export * from "./fit.ts";
+export * from "./judge.ts";
+export * from "./review.ts";
 export type * from "./view.ts";

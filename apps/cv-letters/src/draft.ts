@@ -8,10 +8,12 @@ import {
   LINE_SECTIONS,
   readDraft,
   readFit,
+  readReview,
   readJob,
   wordingApproved,
   writeDraft,
   type CvDraft,
+  type CvReview,
   type DraftLine,
   type Fit,
   type v2,
@@ -41,7 +43,7 @@ function inputs(jobId: string, deps: DraftDeps) {
   return { job, fit, bank: deps.readBank() };
 }
 
-export function draftView(draft: CvDraft, fit: Fit, bank: v2.BankV2): DraftView {
+export function draftView(draft: CvDraft, fit: Fit, bank: v2.BankV2, review?: CvReview): DraftView {
   const allowed = allowedClaims(bank, fit, draft.relocation);
   const eligible = cvEligible(bank);
   const cited = draftClaims(draft);
@@ -59,6 +61,7 @@ export function draftView(draft: CvDraft, fit: Fit, bank: v2.BankV2): DraftView 
     claims,
     unused: [...allowed].filter((id) => !citedSet.has(id)),
     fitChecked: fit.checked,
+    ...(review ? { review } : {}),
   };
 }
 
@@ -66,7 +69,7 @@ export function loadDraft(jobId: string, deps: DraftDeps): DraftView | undefined
   const draft = readDraft(jobId, deps.cvsDir());
   if (!draft) return undefined;
   const { fit, bank } = inputs(jobId, deps);
-  return draftView(draft, fit, bank);
+  return draftView(draft, fit, bank, readReview(jobId, deps.cvsDir()));
 }
 
 export function createDraft(jobId: string, body: { relocation?: unknown; replace?: unknown }, deps: DraftDeps): DraftView {
@@ -79,7 +82,7 @@ export function createDraft(jobId: string, body: { relocation?: unknown; replace
     draft.created = old.created;
   }
   writeDraft(draft, deps.cvsDir());
-  return draftView(draft, fit, bank);
+  return draftView(draft, fit, bank, readReview(jobId, deps.cvsDir()));
 }
 
 const MAX_LINE = 600;
@@ -124,5 +127,5 @@ export function saveDraft(jobId: string, body: { revision?: unknown; draft?: unk
   const errors = checkDraft(next, bank, allowedClaims(bank, fit, next.relocation)).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(errors.map((e) => e.message).join(" "), 400);
   writeDraft(next, deps.cvsDir());
-  return draftView(next, fit, bank);
+  return draftView(next, fit, bank, readReview(jobId, deps.cvsDir()));
 }

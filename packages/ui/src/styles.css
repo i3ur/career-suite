@@ -401,6 +401,10 @@ a {
   background: var(--ck-info-bg);
   color: var(--ck-info);
 }
+.ck-message--good {
+  background: var(--ck-good-bg);
+  color: var(--ck-good);
+}
 
 @media (max-width: 640px) {
   .ck-topbar {

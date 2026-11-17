@@ -1,4 +1,4 @@
-import type { CvDraft, DraftIssue, DraftLine } from "@career/core";
+import type { CvDraft, CvReview, DraftIssue, DraftLine } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -83,6 +83,8 @@ export type DraftView = {
   unused: string[];
   /** Date of the job's latest fit check; newer than draft.fit means the fit changed. */
   fitChecked: string;
+  /** The latest review (roadmap 1.5); out of date when its revision isn't the draft's. */
+  review?: CvReview;
 };
 
 /** What the page sends to save: the lines, and each Role's bullets by Role id. */
