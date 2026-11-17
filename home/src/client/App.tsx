@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppShell, Badge, Button, Card, Grid, Message, Page, Section, Stat, Stats, StatusDot, Table } from "@career/ui";
+import { cvNav } from "@career/cv-letters/client";
 import { BANK_COUNTS, PRODUCTS, TOOLS, type BankSummary, type Product, type Summary, type Tool, type ToolStatus } from "../products.ts";
 
 type Load = { state: "loading" } | { state: "ready"; data: Summary } | { state: "failed"; error: string };
@@ -101,6 +102,13 @@ function ProductCard({ product, data, controls }: { product: Product; data: Summ
             </span>
             <OpenOrStart tool={tool} controls={controls} />
           </div>
+        ) : product.href ? (
+          <div className="home-today">
+            <span>{product.todayNote}</span>
+            <Button href={product.href} size="sm" variant="primary">
+              Open
+            </Button>
+          </div>
         ) : (
           product.todayNote
         )
@@ -168,7 +176,7 @@ export function App() {
   };
 
   return (
-    <AppShell nav={[{ label: "Home", href: "/", current: true }]}>
+    <AppShell nav={cvNav("home")}>
       <Page
         title="Home"
         description="Every career product in one place. New apps replace the old tools one at a time."

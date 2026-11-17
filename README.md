@@ -4,13 +4,14 @@ Code for the career products that replace Career Tracker one app at a time (see 
 
 ```
 home/                 home screen: `npm start` opens it, it links every product
+apps/cv-letters/      CV and Letters app: job intake and fit view at /cv (@career/cv-letters)
 apps/evidence-bank/   Evidence Bank app (empty until phase 3)
 packages/core/        shared data format and file access (@career/core)
 packages/ui/          shared UI kit: layout, buttons, tables, cards, badges (@career/ui)
 services/gap-checker/ Gap Checker service: posting in, cited gap report out (@career/gap-checker)
 ```
 
-Later steps add `apps/cv-letters`, `apps/applications`, `apps/self-education` and `tools/cv-render`.
+Later steps add `apps/applications`, `apps/self-education` and `tools/cv-render`.
 
 ## Setup
 
@@ -52,6 +53,16 @@ It also runs the tools you use today until their new apps exist: Career Tracker 
 
 API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (only from the page itself: other origins get 403), `GET /api/tools/<id>/log`.
 
+## CV and Letters
+
+`npm start`, then CV and Letters on the home screen (`/cv`). Roadmap 1.3: job intake and the fit view; drafting comes in 1.4.
+
+- **Job intake** (`/cv`): paste a posting's text, URL or a file path on this Mac; it is saved into `jobs/` like `npm run jobs -- save`. The same posting again opens the job already saved.
+- **Fit view** (`/cv/JOB-…`): Check fit runs Gap Checker on the saved job in the home screen's process (the service on 4310 need not run) and shows every requirement: its verdict, the reasoning, the Claims it cites with their text, and the gap file a gap or partial line wrote. Below it: the Claims a CV for this job may use, every Claim a strong or partial line cites (`fitClaims`).
+- Each check writes `fits/FIT-<job>.md` in the data folder (`@career/core`: `readFit`, `writeFit`), next to `gaps/`. `npm run jobs -- check` and `POST /report {job}` write it too.
+
+API under `/api/cv` (`apps/cv-letters/src/api.ts`): `GET /jobs`, `POST /jobs {posting, title?, company?}`, `GET /jobs/<id>`, `POST /jobs/<id>/check {model?}`. Writes are accepted only from the page itself.
+
 ## Gap Checker service
 
 `services/gap-checker` holds Gap Checker's logic (roadmap 1.1): it reads the bank through `@career/core`'s Bank v2 reader (`eligibleClaims()`: public_cv Claims, each with its Role so the report knows what work is current), fetches a posting from a URL or a local file, asks Claude for the report and removes invented citations. The Gap Checker page (`~/work/gap-checker`) and its eval call it over HTTP; start it with `npm run gap` before them.
@@ -61,6 +72,7 @@ API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (
 - `POST /report` `{ job, model? }`: checks a saved job (`JOB-…`) from its saved text and writes what it found into the data folder's `gaps/`; returns the report plus `job` and `gaps` (`written`, `removed`, `kept`). 404 for an unknown job.
 - `POST /jobs` `{ posting, title?, company? }`: saves a posting (text, URL or file) into `jobs/`; 201 when new, 200 with the job already saved for the same URL or text.
 - `GET /jobs`, `GET /gaps`: saved jobs (without their text) and the gap list.
+- `POST /report {job}` also answers `fit`, the check's whole fit matrix, which it writes to `fits/`.
 - `GET /health`.
 
 Saved jobs and the gap list (roadmap 1.2) also work without the service:
@@ -72,7 +84,7 @@ npm run jobs -- list
 npm run jobs -- gaps [JOB-…]
 ```
 
-A job's first check saves its requirement list into the job file (`requirements: {R1: …}`, `nice: [R…]`); later checks rate that same list instead of reading the posting again, so a requirement keeps its R number. A check writes one gap file per requirement rated `gap` or `partial`, named `GAP-<job>-R<n>`; a gap seen before keeps its first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
+Each check also writes the job's fit matrix, `fits/FIT-<job>.md`: every requirement's verdict, the Claims behind it and the reasoning, strong lines included. A job's first check saves its requirement list into the job file (`requirements: {R1: …}`, `nice: [R…]`); later checks rate that same list instead of reading the posting again, so a requirement keeps its R number. A check writes one gap file per requirement rated `gap` or `partial`, named `GAP-<job>-R<n>`; a gap seen before keeps its first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
 
 It listens on 127.0.0.1 only. Settings: `GAP_MODE` (`local`, the default: `claude -p` on your Claude login; `remote`: Anthropic API, needs `ANTHROPIC_API_KEY`), `GAP_MODEL` (default model), `GAP_SERVICE_PORT` (4310), `BANK_PATH` (else `bank/` in the data folder).
 

@@ -1,17 +1,18 @@
-import { gapsDir, jobsDir, readGaps, readJob, readJobs, saveJob, writeJob, writeJobGaps, type Gap, type GapWrite, type Job } from "@career/core";
+import { fitId, fitsDir, gapsDir, jobsDir, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type Gap, type GapWrite, type Job } from "@career/core";
 import { isModelId } from "./models.ts";
 import { checkGaps, defaultDeps, GapError, resolvePosting, type GapDeps, type GapResponse } from "./service.ts";
 
 /**
  * Saved jobs and the gap list (roadmap 1.2). A job is saved once into the data
  * folder's jobs/; each check of a saved job writes the requirements it found
- * missing or partial into gaps/, where later apps (Self Education's gap list,
- * the CV app's fit view) read them.
+ * missing or partial into gaps/, where Self Education's gap list reads them,
+ * and its whole fit matrix into fits/, where the CV app reads it (roadmap 1.3).
  */
 
 export type JobDeps = GapDeps & {
   jobsDir: () => string;
   gapsDir: () => string;
+  fitsDir: () => string;
   /** Today as YYYY-MM-DD. */
   today: () => string;
 };
@@ -20,6 +21,7 @@ export const defaultJobDeps: JobDeps = {
   ...defaultDeps,
   jobsDir: () => jobsDir(),
   gapsDir: () => gapsDir(),
+  fitsDir: () => fitsDir(),
   today: () => new Date().toLocaleDateString("en-CA"),
 };
 
@@ -51,7 +53,7 @@ export async function saveJobPosting(
   );
 }
 
-export type JobCheckResponse = GapResponse & { job: Job; gaps: GapWrite };
+export type JobCheckResponse = GapResponse & { job: Job; gaps: GapWrite; fit: Fit };
 
 /** Runs Gap Checker on a saved job and writes what it found into gaps/. */
 export async function checkSavedJob(
@@ -79,8 +81,8 @@ export async function checkSavedJob(
   }
   // Lines come back in list order, one per requirement: line i is R(i+1).
   const refs = job.requirements.map((r) => r.id);
-  const found = result.report.requirements
-    .map((r, i) => ({ ...r, ref: refs[i]! }))
+  const lines = result.report.requirements.map((r, i) => ({ ...r, ref: refs[i]! }));
+  const found = lines
     .filter((r) => r.verdict !== "strong")
     .map((r) => ({
       ref: r.ref,
@@ -91,7 +93,16 @@ export async function checkSavedJob(
       claims: r.claimIds,
     }));
   const gaps = writeJobGaps(job.id, found, deps.today(), deps.gapsDir());
-  return { ...result, job, gaps };
+  const fit: Fit = {
+    id: fitId(job.id),
+    job: job.id,
+    checked: deps.today(),
+    model: result.model,
+    summary: result.report.summary,
+    lines: lines.map((r) => ({ ref: r.ref, verdict: r.verdict, claims: r.claimIds, reasoning: r.reasoning })),
+  };
+  writeFit(fit, deps.fitsDir());
+  return { ...result, job, gaps, fit };
 }
 
 async function rejectFetch(): Promise<never> {
