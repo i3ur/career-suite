@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { CvApp, draftJobFromPath, FitTable, jobIdFromPath } from "../src/client/CvApp.tsx";
-import { DraftEditor, ReviewStatus, toEdit } from "../src/client/DraftPage.tsx";
+import { DraftEditor, ExportStatus, ReviewStatus, toEdit } from "../src/client/DraftPage.tsx";
 import type { DraftView, FitView } from "../src/view.ts";
 
 describe("CV page", () => {
@@ -79,5 +79,27 @@ describe("CV page", () => {
     expect(renderToStaticMarkup(<DraftEditor view={{ ...view, review: { ...view.review!, revision: 1 } }} edit={toEdit(view)} dirty={false} onChange={() => {}} />)).not.toContain("Review:");
     const clean = renderToStaticMarkup(<ReviewStatus view={{ ...view, review: { ...view.review!, result: "clean", code: [], judge: [] } }} reviewing={false} />);
     expect(clean).toContain("Review clean");
+  });
+
+  test("the export status links both files and says when the export is out of date", () => {
+    const view: DraftView = {
+      draft: {
+        id: "CV-ACME", job: "JOB-ACME", fit: "2026-11-17", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
+        header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }], summary: [], skills: [], education: [], languages: [], roles: [],
+      },
+      issues: [],
+      claims: {},
+      unused: [],
+      fitChecked: "2026-11-17",
+      export: { id: "EXPORT-ACME", cv: "CV-ACME", revision: 2, template: "ats", exported: "2026-11-18" },
+    };
+    const templates = [{ id: "ats", name: "ATS, one column", description: "" }];
+    const html = renderToStaticMarkup(<ExportStatus view={view} exporting={false} templates={templates} />);
+    for (const text of ["Exported revision 2", "ATS, one column", 'href="/api/cv/jobs/JOB-ACME/export/docx"', 'href="/api/cv/jobs/JOB-ACME/export/pdf"', "not reviewed clean yet"])
+      expect(html).toContain(text);
+    expect(renderToStaticMarkup(<ExportStatus view={{ ...view, export: { ...view.export!, revision: 1 } }} exporting={false} templates={templates} />)).toContain(
+      "The export is of revision 1; export again for revision 2",
+    );
+    expect(renderToStaticMarkup(<ExportStatus view={{ ...view, export: undefined }} exporting={false} templates={templates} />)).toContain("Not exported yet");
   });
 });

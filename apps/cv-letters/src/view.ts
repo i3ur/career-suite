@@ -1,4 +1,4 @@
-import type { CvDraft, CvReview, DraftIssue, DraftLine } from "@career/core";
+import type { CvDraft, CvExport, CvReview, DraftIssue, DraftLine } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -85,7 +85,14 @@ export type DraftView = {
   fitChecked: string;
   /** The latest review (roadmap 1.5); out of date when its revision isn't the draft's. */
   review?: CvReview;
+  /** The latest export (roadmap 1.6); out of date when its revision isn't the draft's. */
+  export?: CvExport;
 };
+
+/** A CV template the renderer offers (tools/cv-render). */
+export type CvTemplate = { id: string; name: string; description: string };
+
+export type TemplatesResponse = { default: string; templates: CvTemplate[] };
 
 /** What the page sends to save: the lines, and each Role's bullets by Role id. */
 export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "education" | "languages"> & {

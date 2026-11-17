@@ -9,16 +9,18 @@ apps/evidence-bank/   Evidence Bank app (empty until phase 3)
 packages/core/        shared data format and file access (@career/core)
 packages/ui/          shared UI kit: layout, buttons, tables, cards, badges (@career/ui)
 services/gap-checker/ Gap Checker service: posting in, cited gap report out (@career/gap-checker)
+tools/cv-render/      Python CV renderer: a draft to DOCX and PDF, Career Tracker's layout (roadmap 1.6)
 ```
 
-Later steps add `apps/applications`, `apps/self-education` and `tools/cv-render`.
+Later steps add `apps/applications` and `apps/self-education`.
 
 ## Setup
 
-Node 22.18 or newer.
+Node 22.18 or newer. For CV export: [uv](https://docs.astral.sh/uv/), LibreOffice (`soffice`), poppler (`pdftotext`) and the IBM Plex Serif font, as Career Tracker needs.
 
 ```bash
 npm install
+(cd tools/cv-render && uv sync)         # the renderer's Python and python-docx
 export CAREER_DATA=~/work/career-data   # or: echo ~/work/career-data > .career-data
 ```
 
@@ -29,7 +31,7 @@ npm start                     # home screen at http://127.0.0.1:5170, opens the 
 npm run status                # what runs: the home screen and each tool, with pid
 npm run stop                  # stop the home screen and every tool it started (-- gap-checker: just that tool)
 npm run gap                   # Gap Checker service at http://127.0.0.1:4310 (see below)
-npm run check                 # typecheck + tests; run before every commit
+npm run check                 # typecheck + tests + the renderer's Python tests; run before every commit
 npm run bank -- stats         # record counts of the bank in the data folder
 npm run bank -- show CLM-...  # one record or note as JSON
 npm run bank:compare          # TypeScript reader vs Career Tracker's Python validator, record by record
@@ -63,7 +65,9 @@ API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (
 - **CV draft** (`/cv/JOB-…/draft`, roadmap 1.4): Draft CV builds the CV from the job's fit and saves it as `cvs/CV-<job>.md`. It cites only the fit's Claims (`fitClaims`) plus the parts every CV has: identity, contact, education and language Claims, and each Role's title, dates and location Claims ("Open to relocation" only when you tick it). Claims go where Career Tracker's `create-cv-for-jd` puts them with default placements: Summary, Skills, or a bullet under their Role, must-have lines first; each prints its first wording. On the page you edit a line's text, reorder, delete, cite another allowed Claim, or add a line from an unused one; Role headings and dates stay as drafted. Saving refuses a Claim the fit doesn't allow and shows the rest as advice: a line citing nothing, a Claim whose wordings aren't approved (as the commit hook), a line in your own wording. Draft again replaces the draft and your edits.
 - **Review** (roadmap 1.5, rules: "CV review rules" doc from 0.9): runs after every save and on the Review button, and saves `cvs/REVIEW-<job>.md` (which revision it checked, every finding). Two parts, and every finding blocks: the **code check** (`@career/core` `codeCheck`) checks only exact facts: every line cites a Claim, ids exist and are Claims, cited Claims may print on a CV (public_cv; identity and contact may be application_only), no Claim outside the fit, role headings and dates match the Role, every number in a line is in a cited Claim ("five" = "5"). The **faithfulness judge** (`apps/cv-letters/src/judge.ts`, one `claude -p` call as Gap Checker (GAP_MODE); Opus unless REVIEW_MODEL says otherwise, since Sonnet missed a dropped hedge on the eval) reads each line in your own words next to its cited Claims and flags one that says more: a new name or tool, a skill or level word, a stronger verb, added scope, a dropped hedge, a tenure figure stretched over another role. Lines that copy a wording or statement aren't sent. Findings show on their lines and in a list; a review of an older revision shows as out of date. Approving on a clean review comes in 1.7.
 - The format lives in `@career/core` (`cv-draft.ts`): `buildDraft`, `checkDraft`, `readDraft`, `writeDraft`. Each line of the body ends with the ids it cites, `text <!-- CLM-A CLM-B -->`; a role heading lists its Role id first.
+- **Export** (roadmap 1.6): pick a template and Export on the draft page. The saved draft goes through `tools/cv-render` (`python -m cvrender render`), Career Tracker's renderer moved here: its layout, its layout QA, and its PDF checks (LibreOffice converts the DOCX; the PDF's words and fonts must match the DOCX). Both files land in `cvs/CV-<job>.docx` and `.pdf` together or not at all, and `cvs/EXPORT-<job>.md` records the revision and template; an export of an older revision shows as out of date. The links download them as `<Name>_<Company>_<Title>_CV.pdf`. The only template is Career Tracker's one-column ATS layout (`cvrender/templates.py`). Export refuses a draft its own checks refuse, but doesn't wait for a clean review yet: approving comes in 1.7. CV_RENDER_PYTHON overrides the renderer's Python (default `tools/cv-render/.venv`).
 - `npm run cv:compare -- <JOB-id> [--relocation]` checks 1.4's done-when: it builds this draft and Career Tracker's draft from the same fit (`apps/cv-letters/scripts/tracker_draft.py` writes Career Tracker's requirements and fit matrix, with Career Tracker's own default placements) and compares what each section cites. Writes nothing in the data folder; not part of `npm run check`.
+- `npm run cv:export-compare -- <JOB-id> [--keep]` checks 1.6's done-when: it renders the job's saved draft with Career Tracker's renderer (`apps/cv-letters/scripts/tracker_render.py`) and with `tools/cv-render`, then compares every DOCX part byte for byte and the PDFs' pages, text, fonts and page images. Writes nothing in the data folder; not part of `npm run check`.
 - `npm run cv:review-eval -- [--checker code|judge] [--case TEXT] [--model ID]` checks 1.5's done-when against Career Tracker's verdicts eval (`evals/verdicts.toml`): each case's edit goes into Career Tracker's frozen Acme draft, which is turned into this app's draft (each line cites its Evidence Map anchor's Claims), then reviewed. Code cases run no model; judge cases call the judge once each. The two `fit_case = "example-co"` cases are skipped while that fixture's fit matrix names Claims the real bank no longer has (Career Tracker's own eval fails them the same way).
 
 API under `/api/cv` (`apps/cv-letters/src/api.ts`): `GET /jobs`, `POST /jobs {posting, title?, company?}`, `GET /jobs/<id>`, `POST /jobs/<id>/check {model?}`, `GET /jobs/<id>/draft`, `POST /jobs/<id>/draft {relocation?, replace?}`, `PUT /jobs/<id>/draft {revision, draft}`. Writes are accepted only from the page itself.

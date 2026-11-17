@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,6 +7,7 @@ import { v2, writeFit, writeJob, writeJobGaps, type Fit, type Job } from "@caree
 import { checkCitations, type GapBank } from "@career/gap-checker";
 import { describe, expect, test } from "vitest";
 import { handleCvApi, type CvDeps } from "../src/api.ts";
+import { RenderError, type Renderer, type RenderRequest } from "../src/export.ts";
 import { fitView, jobSummary } from "../src/fit.ts";
 import { linesToJudge } from "../src/judge.ts";
 import type { DraftView, JobView, JobsResponse } from "../src/view.ts";
@@ -121,6 +122,21 @@ function deps(): CvDeps {
     cvsDir: () => join(root, "cvs"),
     readBank: () => bankV2,
     today: () => "2026-11-18",
+    renderer: fakeRenderer([]),
+  };
+}
+
+/** Writes the input text as both files, or fails when the input contains "FAIL". */
+function fakeRenderer(seen: RenderRequest[]): Renderer {
+  return {
+    templates: async () => ({ default: "ats", templates: [{ id: "ats", name: "ATS", description: "One column." }] }),
+    render: async (r) => {
+      seen.push(r);
+      const text = readFileSync(r.input, "utf8");
+      if (text.includes("FAIL")) throw new RenderError("render QA failed: too wide");
+      writeFileSync(r.docx, `docx ${text}`);
+      writeFileSync(r.pdf, `pdf ${text}`);
+    },
   };
 }
 
@@ -300,5 +316,51 @@ test("review: the code check and the judge, saved beside the draft and shown wit
     });
     expect(((await (await call("draft", "GET")).json()) as DraftView).review).toEqual(blocked.review);
     expect((await call("review", "POST", { model: "gpt" })).status).toBe(400);
+  });
+});
+
+test("export: the saved draft through the renderer to cvs/, then downloaded under a CV file name", async () => {
+  const seen: RenderRequest[] = [];
+  const d: CvDeps = { ...deps(), renderer: fakeRenderer(seen) };
+  writeJob(job, d.jobsDir());
+  writeFit(fit, d.fitsDir());
+  await withServer(d, async (url) => {
+    const call = (path: string, method: string, body?: unknown) =>
+      fetch(`${url}/api/cv/jobs/${job.id}/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    expect((await fetch(`${url}/api/cv/templates`).then((r) => r.json())) as unknown).toMatchObject({ default: "ats" });
+    expect((await call("export", "POST", {})).status).toBe(404);
+    const created = (await (await call("draft", "POST", {})).json()) as DraftView;
+    expect(created.export).toBeUndefined();
+    expect((await call("export/pdf", "GET")).status).toBe(404);
+    expect((await call("export", "POST", { template: "fancy" })).status).toBe(400);
+    expect((await call("export", "POST", { revision: 7 })).status).toBe(409);
+
+    const exported = (await (await call("export", "POST", {})).json()) as DraftView;
+    expect(exported.export).toEqual({ id: "EXPORT-ACME-LEAD", cv: "CV-ACME-LEAD", revision: 1, template: "ats", exported: "2026-11-18" });
+    // The renderer read the draft's Markdown, citations and all, under a small front matter.
+    const input = seen[0]!;
+    expect(input.template).toBe("ats");
+    expect(existsSync(input.input)).toBe(false);
+    const pdf = await call("export/pdf", "GET");
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    expect(pdf.headers.get("content-disposition")).toBe('attachment; filename="Ada_Example_Acme_Lead_CV.pdf"');
+    const body = await pdf.text();
+    expect(body).toContain("pdf ---\nid: CV-ACME-LEAD\nrevision: 1\n---");
+    expect(body).toContain("# Ada Example <!-- CLM-PROFILE-NAME-01 -->");
+    expect(readFileSync(join(d.cvsDir(), "CV-ACME-LEAD.docx"), "utf8")).toMatch(/^docx /);
+
+    // A failed render keeps the last export whole and says why.
+    const { draft } = created;
+    await call("draft", "PUT", {
+      revision: 1,
+      draft: { header: draft.header, summary: [{ text: "FAIL Go", claims: ["CLM-GO-01"] }], skills: [], education: [], languages: [], roles: {} },
+    });
+    const failed = await call("export", "POST", {});
+    expect(failed.status).toBe(422);
+    expect(((await failed.json()) as { error: string }).error).toBe("Export failed: render QA failed: too wide");
+    const after = (await (await call("draft", "GET")).json()) as DraftView;
+    expect([after.draft.revision, after.export?.revision]).toEqual([2, 1]);
+    expect(await (await call("export/pdf", "GET")).text()).toBe(body);
   });
 });

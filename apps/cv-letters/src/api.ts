@@ -1,7 +1,9 @@
+import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, v2 } from "@career/core";
 import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
 import { createDraft, loadDraft, saveDraft } from "./draft.ts";
+import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
 import { reviewSavedDraft, type ReviewDeps } from "./review.ts";
 import { jobSummary, jobView } from "./fit.ts";
 import type { JobsResponse, JobView } from "./view.ts";
@@ -18,15 +20,24 @@ import type { JobsResponse, JobView } from "./view.ts";
  *   POST /api/cv/jobs/<id>/draft {relocation?, replace?} → DraftView: a new draft from the fit (writes cvs/)
  *   PUT  /api/cv/jobs/<id>/draft {revision, draft: DraftEdit} → DraftView after saving the edits
  *   POST /api/cv/jobs/<id>/review {model?} → DraftView after reviewing the saved draft (writes cvs/REVIEW-<job>.md)
+ *   GET  /api/cv/templates            → TemplatesResponse: the renderer's CV templates
+ *   POST /api/cv/jobs/<id>/export {template?, revision?} → DraftView after exporting (writes cvs/CV-<job>.docx, .pdf, EXPORT-<job>.md)
+ *   GET  /api/cv/jobs/<id>/export/docx|pdf → the exported file, as a download
  */
 
-export type CvDeps = JobDeps & ReviewDeps;
+export type CvDeps = JobDeps & ReviewDeps & ExportDeps;
 
 export const defaultCvDeps: CvDeps = {
   ...defaultJobDeps,
   cvsDir: () => cvsDir(),
   readBank: () => v2.readBankV2(bankDir()),
+  renderer: pythonRenderer(),
 };
+
+const MIME = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pdf: "application/pdf",
+} as const;
 
 const MAX_BODY_BYTES = 200_000;
 
@@ -102,6 +113,29 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       const id = reviewPath[1]!;
       await reviewSavedDraft(id, await readJson(req), deps);
       send(res, 200, loadDraft(id, deps));
+      return true;
+    }
+    if (path === "/api/cv/templates" && req.method === "GET") {
+      send(res, 200, await deps.renderer.templates().catch((e: Error) => Promise.reject(new GapError(e.message, 500))));
+      return true;
+    }
+    const exportPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/export(?:\/(docx|pdf))?$/);
+    if (exportPath) {
+      const id = exportPath[1]!;
+      const format = exportPath[2] as "docx" | "pdf" | undefined;
+      if (!format && req.method === "POST") {
+        await exportSavedDraft(id, await readJson(req), deps);
+        send(res, 200, loadDraft(id, deps));
+      } else if (format && req.method === "GET") {
+        const file = exportedFile(id, format, deps);
+        res.writeHead(200, {
+          "content-type": MIME[format],
+          "content-length": statSync(file.path).size,
+          "content-disposition": `attachment; filename="${file.name}"`,
+          "cache-control": "no-store",
+        });
+        createReadStream(file.path).pipe(res);
+      } else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }
     const match = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)(\/check)?$/);
