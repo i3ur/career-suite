@@ -25,10 +25,8 @@
     "bank": "tsx packages/core/src/cli.ts",
     "bank:compare": "tsx packages/core/scripts/compare-with-python.ts",
     "schemas": "tsx packages/core/scripts/write-schemas.ts",
-    "cv:compare": "tsx apps/cv-letters/scripts/compare-with-tracker.ts",
     "cv:review-eval": "tsx apps/cv-letters/scripts/review-eval.ts",
-    "cv-render:test": "cd tools/cv-render && uv run --quiet python -m unittest discover -s tests",
-    "cv:export-compare": "tsx apps/cv-letters/scripts/compare-export-with-tracker.ts"
+    "cv-render:test": "cd tools/cv-render && uv run --quiet python -m unittest discover -s tests"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
