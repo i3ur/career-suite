@@ -1,0 +1,165 @@
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import {
+  checkDraft,
+  cvVersionId,
+  EXPORT_FORMATS,
+  exportFileName,
+  exportPath,
+  readDraft,
+  readExport,
+  readReview,
+  readVersion,
+  resolveDataRoot,
+  versionFile,
+  writeVersion,
+  type CvVersion,
+  type ExportFormat,
+} from "@career/core";
+import { GapError } from "@career/gap-checker";
+import { draftSource, sourceClaims, type DraftDeps } from "./draft.ts";
+import { fileTitle } from "./export.ts";
+
+/**
+ * Approve and mark sent (roadmap 1.7), which replace Career Tracker's
+ * `approve` and `accept`.
+ *
+ * Approve: the current revision needs a review of that revision with no code
+ * finding. A judge flag blocks too, unless you accept it: you read it,
+ * disagree, and approve anyway; the version records which flags you accepted.
+ * Approving keeps a copy of the revision in cvs/versions/.
+ *
+ * Export then renders only an approved revision. Mark sent: the approved,
+ * exported revision went out. Its DOCX and PDF are copied beside the version,
+ * so later exports don't replace them. With an application folder, the PDF is
+ * also copied into applications/<folder>/ and its `accepted` pointer names it,
+ * so Career Tracker's dashboard and interview packs keep finding the CV that
+ * was sent until the Applications app (roadmap phase 2) takes over.
+ */
+
+export type SentDeps = DraftDeps & {
+  /** applications/ in the data folder. */
+  applicationsDir?: () => string;
+};
+
+const revisionOf = (body: { revision?: unknown }, current: number): number => {
+  if (typeof body.revision !== "number") throw new GapError("Say which revision: the page sends the one it shows.", 400);
+  if (body.revision !== current) throw new GapError("The draft changed since this page loaded it. Reload to see it.", 409);
+  return body.revision;
+};
+
+export function approveDraft(target: string, body: { revision?: unknown; accept?: unknown }, deps: DraftDeps): CvVersion {
+  const dir = deps.cvsDir();
+  const draft = readDraft(target, dir);
+  if (!draft) throw new GapError("This CV has no draft yet.", 404);
+  const revision = revisionOf(body, draft.revision);
+  const existing = readVersion(draft.id, revision, dir);
+  if (existing) return existing;
+
+  const review = readReview(target, dir);
+  if (!review || review.revision !== revision) throw new GapError(`Review revision ${revision} first: approving needs its review.`, 409);
+  if (review.code.length)
+    throw new GapError(
+      `The code check found ${review.code.length} ${review.code.length === 1 ? "problem" : "problems"}: fix ${review.code.length === 1 ? "it" : "them"} first. Exact facts (Claims, ids, headings, dates, numbers) can't be approved over.`,
+      409,
+    );
+  const accept = Array.isArray(body.accept) ? body.accept.filter((x): x is string => typeof x === "string") : [];
+  const open = review.judge.filter((f) => !accept.includes(f.at));
+  if (open.length)
+    throw new GapError(
+      `The judge flagged ${open.length} ${open.length === 1 ? "line" : "lines"}: fix ${open.length === 1 ? "it" : "them"}, or accept each flag you disagree with (${open.map((f) => f.at).join(", ")}).`,
+      409,
+    );
+  const source = draftSource(target, deps);
+  const bank = deps.readBank();
+  const errors = checkDraft(draft, bank, sourceClaims(source, bank, draft.relocation)).filter((i) => i.level === "error");
+  if (errors.length) throw new GapError(`Fix the draft first: ${errors.map((e) => e.message).join(" ")}`, 409);
+
+  const version: CvVersion = {
+    id: cvVersionId(draft.id, revision),
+    cv: draft.id,
+    revision,
+    approved: deps.today(),
+    reviewed: review.checked,
+    ...(review.model ? { model: review.model } : {}),
+    accepted: review.judge,
+    draft,
+  };
+  writeVersion(version, dir);
+  return version;
+}
+
+const APPLICATION = /^[a-z0-9][a-z0-9._-]*$/;
+
+function applicationsDir(deps: SentDeps): string {
+  return deps.applicationsDir?.() ?? join(resolveDataRoot(), "applications");
+}
+
+/** Company folders under applications/, for the page's "copy to" list. */
+export function listApplications(deps: SentDeps): string[] {
+  const root = applicationsDir(deps);
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && APPLICATION.test(e.name))
+    .map((e) => e.name)
+    .sort();
+}
+
+export function markSent(target: string, body: { revision?: unknown; application?: unknown }, deps: SentDeps): CvVersion {
+  const dir = deps.cvsDir();
+  const draft = readDraft(target, dir);
+  if (!draft) throw new GapError("This CV has no draft yet.", 404);
+  const revision = revisionOf(body, draft.revision);
+  const version = readVersion(draft.id, revision, dir);
+  if (!version) throw new GapError(`Approve revision ${revision} first.`, 409);
+  if (version.sent) throw new GapError(`Revision ${revision} was already marked sent on ${version.sent}.`, 409);
+  const exported = readExport(target, dir);
+  if (!exported || exported.revision !== revision || !EXPORT_FORMATS.every((f) => existsSync(exportPath(draft, f, dir))))
+    throw new GapError(`Export revision ${revision} first: marking it sent keeps the files you sent.`, 409);
+
+  let application: string | undefined;
+  let folder: string | undefined;
+  if (body.application !== undefined && body.application !== "") {
+    if (typeof body.application !== "string" || !APPLICATION.test(body.application)) throw new GapError("An application folder is a name like acme-games.", 400);
+    folder = join(applicationsDir(deps), body.application);
+    if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new GapError(`No folder applications/${body.application}.`, 400);
+    application = body.application;
+  }
+
+  for (const f of EXPORT_FORMATS) copyFileSync(exportPath(draft, f, dir), versionFile(draft.id, revision, f, dir));
+  const sent: CvVersion = { ...version, sent: deps.today(), template: exported.template, ...(application ? { application } : {}) };
+  writeVersion(sent, dir);
+
+  if (folder) {
+    const pdf = versionFile(draft.id, revision, "pdf", dir);
+    const name = sendableName(folder, exportFileName(draft, fileTitle(draftSource(target, deps)), "pdf"), pdf, revision);
+    copyFileSync(pdf, join(folder, name));
+    const pointer = [
+      "kind: cv-accepted",
+      `revision: ${revision}`,
+      `draft: ${relative(folder, join(dir, "versions", `${sent.id}.md`))}`,
+      `cv: ${name}`,
+      "",
+    ].join("\n");
+    writeFileSync(join(folder, "accepted"), pointer);
+  }
+  return sent;
+}
+
+/** The file name in the application folder; never replaces a different file already there. */
+function sendableName(folder: string, name: string, pdf: string, revision: number): string {
+  const path = join(folder, name);
+  if (!existsSync(path) || readFileSync(path).equals(readFileSync(pdf))) return name;
+  return name.replace(/\.pdf$/, `_r${revision}.pdf`);
+}
+
+/** A sent version's file, with the name it should get. */
+export function versionDownload(target: string, revision: number, format: ExportFormat, deps: DraftDeps): { path: string; name: string } {
+  const dir = deps.cvsDir();
+  const draft = readDraft(target, dir);
+  const version = draft && readVersion(draft.id, revision, dir);
+  const path = draft ? versionFile(draft.id, revision, format, dir) : "";
+  if (!draft || !version?.sent || !existsSync(path)) throw new GapError(`Revision ${revision} has no sent ${format.toUpperCase()}.`, 404);
+  const name = exportFileName(version.draft, fileTitle(draftSource(target, deps)), format).replace(new RegExp(`\\.${format}$`), `_r${revision}.${format}`);
+  return { path, name };
+}
