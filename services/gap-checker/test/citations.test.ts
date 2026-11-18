@@ -8,7 +8,7 @@ const bank: GapBank = {
   roles: [],
 };
 const line = { requirement: "Node.js", kind: "must" as const, verdict: "strong" as const, reasoning: "", claimIds: ["CLM-NODE-01"] };
-const report = (requirements: Report["requirements"]): Report => ({ postingFound: true, summary: "", requirements });
+const report = (requirements: Report["requirements"]): Report => ({ postingFound: true, summary: "", fewRequirements: false, context: [], requirements });
 
 test("keeps known claims", () => {
   const checked = checkCitations(report([line]), bank);

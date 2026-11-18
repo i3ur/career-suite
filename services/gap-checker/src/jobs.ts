@@ -77,7 +77,15 @@ export async function checkSavedJob(
   );
   if (!job.requirements?.length) {
     job.requirements = result.report.requirements.map((r, i) => ({ id: `R${i + 1}`, requirement: r.requirement, need: r.kind }));
+    job.duties = result.report.context.filter((c) => c.kind === "duty").map((c) => c.item);
+    job.stack = result.report.context.filter((c) => c.kind === "stack").map((c) => c.item);
     writeJob(job, deps.jobsDir());
+  } else {
+    // A fixed check rates the saved list only; its context is the one saved with that list.
+    result.report.context = [
+      ...(job.duties ?? []).map((item) => ({ item, kind: "duty" as const })),
+      ...(job.stack ?? []).map((item) => ({ item, kind: "stack" as const })),
+    ];
   }
   // Lines come back in list order, one per requirement: line i is R(i+1).
   const refs = job.requirements.map((r) => r.id);

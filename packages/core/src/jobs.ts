@@ -29,6 +29,9 @@ export type Job = {
   saved: string;
   /** Fixed by the job's first check, so every later check rates the same lines. */
   requirements?: JobRequirement[];
+  /** Read with the requirements: the role's duties and the technologies it names without asking for them. Not rated. */
+  duties?: string[];
+  stack?: string[];
   posting: string;
 };
 
@@ -54,7 +57,7 @@ export type Gap = {
   reasoning: string;
 };
 
-const JOB_ORDER = ["title", "company", "url", "saved", "requirements", "nice"] as const;
+const JOB_ORDER = ["title", "company", "url", "saved", "requirements", "nice", "duties", "stack"] as const;
 const GAP_ORDER = ["job", "ref", "requirement", "need", "verdict", "status", "found", "checked", "claims"] as const;
 
 export function jobsDir(dataRoot: string = resolveDataRoot()): string {
@@ -124,6 +127,8 @@ export function jobToEntity(job: Job): EntityFile {
       // R1: text, R2: text ...; `nice` lists the ids that are nice-to-have, the rest are musts.
       requirements: Object.fromEntries((job.requirements ?? []).map((r) => [r.id, r.requirement])),
       nice: (job.requirements ?? []).filter((r) => r.need === "nice").map((r) => r.id),
+      duties: job.duties ?? [],
+      stack: job.stack ?? [],
     },
     body: job.posting,
   };
@@ -138,6 +143,8 @@ export function entityToJob(entity: EntityFile): Job {
     url: text(fields, "url"),
     saved: text(fields, "saved") ?? "",
     requirements: requirementsOf(fields),
+    duties: list(fields, "duties"),
+    stack: list(fields, "stack"),
     posting: entity.body,
   };
 }
