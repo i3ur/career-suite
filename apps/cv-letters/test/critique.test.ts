@@ -122,3 +122,18 @@ describe("critique score", () => {
     expect(report).toContain("| T2 Summary leads | 1 |");
   });
 });
+
+describe("advice rules", () => {
+  it("reports R3 (measured) but leaves it out of the score", () => {
+    const out: CritiqueOutput = {
+      level: "senior",
+      rules: RULES.map((r) => ({ id: r.id, score: r.id === "R3" ? 0 : 2, quote: "", note: "ok" })),
+      parts: [],
+      fixes: [],
+    };
+    const c = scoreCritique(out);
+    expect(c.scores.recent).toBe(10);
+    expect(c.score).toBe(10);
+    expect(critiqueMarkdown(c, { cv: "CV-X", job: "JOB-X", date: "2026-11-18" })).toContain("| R3 Measured (advice) | 0 |");
+  });
+});
