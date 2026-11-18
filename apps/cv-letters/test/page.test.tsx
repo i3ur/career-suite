@@ -138,3 +138,20 @@ describe("CV page", () => {
     expect(renderToStaticMarkup(<SetupTable setups={[{ id: "SETUP-UNITY", title: "Unity", headline: "Staff Unity Engineer", descriptor: "", default: true, claims: 12 }]} />)).toContain('href="/cv/SETUP-UNITY/draft"');
   });
 });
+
+describe("letter pages (roadmap 1.8)", () => {
+  test("routes /cv/JOB-…/letter and /cv/motivations", async () => {
+    const { letterJobFromPath } = await import("../src/client/CvApp.tsx");
+    expect(letterJobFromPath("/cv/JOB-ACME-LEAD/letter")).toBe("JOB-ACME-LEAD");
+    expect(letterJobFromPath("/cv/SETUP-X/letter")).toBeUndefined();
+    expect(jobIdFromPath("/cv/JOB-ACME-LEAD/letter")).toBeUndefined();
+    expect(renderToStaticMarkup(<CvApp pathname="/cv/motivations" />)).toContain("Motivations");
+    expect(renderToStaticMarkup(<CvApp pathname="/cv/JOB-ACME-LEAD/letter" />)).toContain("Cover letter");
+    expect(renderToStaticMarkup(<CvApp pathname="/cv" />)).toContain("Your past motivations");
+  });
+
+  test("a motivation splits into passages at blank lines", async () => {
+    const { passages } = await import("../src/client/LetterPage.tsx");
+    expect(passages("First  reason.\nSame passage.\n\n\nSecond reason.\n")).toEqual(["First reason. Same passage.", "Second reason."]);
+  });
+});

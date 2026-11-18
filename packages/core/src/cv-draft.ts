@@ -141,6 +141,27 @@ export function cvEligible(bank: BankV2): Map<string, Claim> {
   return out;
 }
 
+function profileClaims(eligible: Map<string, Claim>, relocation: boolean): Claim[] {
+  return [...eligible.values()].filter((c) => isProfile(c) && (relocation || c.id !== RELOCATION));
+}
+
+/**
+ * The lines under a CV's or letter's name: name first, then location,
+ * citizenship, relocation (only when asked) and the contact lines.
+ */
+export function headerLines(bank: BankV2, relocation: boolean): DraftLine[] {
+  const profile = profileClaims(cvEligible(bank), relocation);
+  const identityRank = (c: Claim) => {
+    const i = IDENTITY_ORDER.findIndex((t) => c.id.includes(`-${t}-`));
+    return i < 0 ? IDENTITY_ORDER.length : i;
+  };
+  const identity = profile
+    .filter((c) => hasTag(c, "identity"))
+    .sort((a, b) => identityRank(a) - identityRank(b) || a.id.localeCompare(b.id));
+  const contact = profile.filter((c) => hasTag(c, "contact")).sort((a, b) => a.id.localeCompare(b.id));
+  return [...identity, ...contact].map(line);
+}
+
 /** Roles, most recent first. */
 function rolesByStart(bank: BankV2): Role[] {
   return [...bank.roles()].sort((a, b) => String(b.start).localeCompare(String(a.start)));
@@ -232,16 +253,8 @@ export function buildDraft(options: {
   }
   const get = (id: string) => eligible.get(id)!;
 
-  const profile = [...eligible.values()].filter((c) => isProfile(c) && (relocation || c.id !== RELOCATION));
-  const identityRank = (c: Claim) => {
-    const i = IDENTITY_ORDER.findIndex((t) => c.id.includes(`-${t}-`));
-    return i < 0 ? IDENTITY_ORDER.length : i;
-  };
-  const identity = profile
-    .filter((c) => hasTag(c, "identity"))
-    .sort((a, b) => identityRank(a) - identityRank(b) || a.id.localeCompare(b.id));
+  const profile = profileClaims(eligible, relocation);
   const byId = (a: Claim, b: Claim) => a.id.localeCompare(b.id);
-  const contact = profile.filter((c) => hasTag(c, "contact")).sort(byId);
   const education = profile.filter((c) => hasTag(c, "education")).sort(byId);
   const languages = profile.filter((c) => hasTag(c, "language")).sort(byId);
 
@@ -281,7 +294,7 @@ export function buildDraft(options: {
     revision: 1,
     created: today,
     edited: today,
-    header: [...identity, ...contact].map(line),
+    header: headerLines(bank, relocation),
     summary: summaryClaims.map(line),
     skills: placed.skills.map(get).map(line),
     roles: draftRoles,
@@ -366,12 +379,12 @@ export function checkDraft(draft: CvDraft, bank: BankV2, allowed: Set<string>): 
 
 const CITE = /\s*<!--\s*([A-Z0-9 -]*?)\s*-->\s*$/;
 
-function cite(l: DraftLine, bullet = false): string {
+export function cite(l: DraftLine, bullet = false): string {
   const ids = l.claims.length ? ` <!-- ${l.claims.join(" ")} -->` : "";
   return `${bullet ? "- " : ""}${l.text}${ids}`;
 }
 
-function parseLine(raw: string): DraftLine {
+export function parseLine(raw: string): DraftLine {
   const m = raw.match(CITE);
   const text = (m ? raw.slice(0, m.index) : raw).replace(/^- /, "").trim();
   return { text, claims: m ? m[1]!.split(/\s+/).filter(Boolean) : [] };
@@ -443,7 +456,7 @@ export function draftToEntity(draft: CvDraft): EntityFile {
   return { id: draft.id, kind: "cv", fields, body: draftToMarkdown(draft) };
 }
 
-const str = (fields: Fields, key: string): string => {
+export const str = (fields: Fields, key: string): string => {
   const v = fields[key];
   return typeof v === "string" ? v : "";
 };

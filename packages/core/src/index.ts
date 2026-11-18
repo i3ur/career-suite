@@ -9,6 +9,7 @@ export * from "./cv-review.ts";
 export * from "./cv-export.ts";
 export * from "./cv-setup.ts";
 export * from "./cv-version.ts";
+export * from "./letter.ts";
 export { splitLines } from "./text.ts";
 /** Bank v2 (format evidence-bank/2): reader, writer, schemas, check and the converter from today's format. */
 export * as v2 from "./bank-v2/index.ts";

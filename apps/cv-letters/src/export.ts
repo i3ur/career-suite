@@ -37,6 +37,8 @@ export interface Renderer {
   templates(): Promise<TemplatesResponse>;
   /** Writes both files or throws a RenderError with the renderer's reasons. */
   render(request: RenderRequest): Promise<void>;
+  /** A cover letter (roadmap 1.8), in the CV's look; one layout, no template. */
+  renderLetter(request: Omit<RenderRequest, "template">): Promise<void>;
 }
 
 export class RenderError extends Error {}
@@ -80,6 +82,9 @@ export function pythonRenderer(python: string = renderPython()): Renderer {
     async render(r) {
       // soffice can take a while on its first start.
       await call(["render", r.input, "--template", r.template, "--docx", r.docx, "--pdf", r.pdf], 180_000);
+    },
+    async renderLetter(r) {
+      await call(["letter", r.input, "--docx", r.docx, "--pdf", r.pdf], 180_000);
     },
   };
 }
