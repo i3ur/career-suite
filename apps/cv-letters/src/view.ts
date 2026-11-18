@@ -1,4 +1,4 @@
-import type { CvDraft, DraftIssue, DraftLine } from "@career/core";
+import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, LearnProposal, LetterDraft, LetterVersion, Motivation, ReviewFinding } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -58,6 +58,8 @@ export type JobView = {
   fit?: FitView;
   /** The job's CV draft, if there is one. */
   draft?: { revision: number; edited: string; fit: string };
+  /** The job's cover letter, if there is one (roadmap 1.8). */
+  letter?: { revision: number; edited: string };
 };
 
 /** A Claim as the draft editor shows it. */
@@ -81,15 +83,81 @@ export type DraftView = {
   claims: Record<string, DraftClaim>;
   /** Allowed Claims no line cites yet. */
   unused: string[];
-  /** Date of the job's latest fit check; newer than draft.fit means the fit changed. */
+  /** Date of the job's latest fit check; newer than draft.fit means the fit changed. "" for a generic CV. */
   fitChecked: string;
+  /** The job's title and company, or the generic setup's title. */
+  title: string;
+  /** The latest review (roadmap 1.5); out of date when its revision isn't the draft's. */
+  review?: CvReview;
+  /** The latest export (roadmap 1.6); out of date when its revision isn't the draft's. */
+  export?: CvExport;
+  /** Approved revisions (roadmap 1.7), newest first; sent ones keep their files. */
+  versions: VersionSummary[];
 };
+
+/** An approved revision as the page lists it (its draft copy stays on the server). */
+export type VersionSummary = Omit<CvVersion, "draft">;
+
+/** A generic CV setup and its draft, if any (roadmap 1.7). */
+export type SetupSummary = {
+  id: string;
+  title: string;
+  headline: string;
+  descriptor: string;
+  default: boolean;
+  claims: number;
+  draft?: { revision: number; edited: string };
+};
+
+export type SetupsResponse = { setups: SetupSummary[] };
+
+/** A CV template the renderer offers (tools/cv-render). */
+export type CvTemplate = { id: string; name: string; description: string };
+
+export type TemplatesResponse = { default: string; templates: CvTemplate[] };
 
 /** What the page sends to save: the lines, and each Role's bullets by Role id. */
 export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "education" | "languages"> & {
   roles: Record<string, DraftLine[]>;
+  /** Left out: kept as they are. */
+  headline?: string;
+  descriptor?: string;
 };
 
 export type JobsResponse = { jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
 
 export type ApiError = { error: string };
+
+/** A job's cover letter page (roadmap 1.8): the motivation, the letter and its lifecycle. */
+export type LetterView = {
+  job: { id: string; title: string; company?: string };
+  /** The job's title and company. */
+  title: string;
+  /** Date of the job's latest fit check; "" when not checked. */
+  fitChecked: string;
+  motivation?: Motivation;
+  letter?: LetterDraft;
+  /** The code check of the saved letter, live: what the review's code part will find. */
+  issues: ReviewFinding[];
+  /** Every Claim the letter cites or may cite, by id. */
+  claims: Record<string, DraftClaim>;
+  review?: CvReview;
+  export?: CvExport;
+  versions: Omit<LetterVersion, "draft">[];
+};
+
+/** What the page sends to save a letter. */
+export type LetterEdit = Pick<LetterDraft, "header" | "body">;
+
+/** A past motivation, to reuse wording from. */
+export type MotivationSummary = Motivation & {
+  /** Its job's title and company. */
+  title: string;
+  /** Its job has a letter. */
+  letter?: boolean;
+};
+
+export type MotivationsResponse = { motivations: MotivationSummary[] };
+
+/** Learn from sent CVs (roadmap 1.9): open proposals, and what the last decision changed. */
+export type LearnResponse = { proposals: LearnProposal[]; done?: string };

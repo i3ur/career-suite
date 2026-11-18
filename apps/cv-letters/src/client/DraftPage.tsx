@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Message, Page, Section } from "@career/ui";
-import type { DraftIssue, DraftLine } from "@career/core";
-import type { DraftClaim, DraftEdit, DraftView, JobView } from "../view.ts";
+import type { CvReview, DraftIssue, DraftLine } from "@career/core";
+import type { CvTemplate, DraftClaim, DraftEdit, DraftView, JobView, SetupsResponse, TemplatesResponse, VersionSummary } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 
 /**
  * The CV draft of a saved job at /cv/<JOB-id>/draft (roadmap 1.4). Every line
  * shows the Claims it cites; you edit the text, reorder, delete, cite another
  * allowed Claim, or add a line from a Claim no line uses yet. Saving checks
- * the Claims against the job's fit.
+ * the Claims against the job's fit; then the review (roadmap 1.5) runs: the
+ * code check and the faithfulness judge, whose findings show on their lines.
+ * Approve (roadmap 1.7) keeps a copy of a reviewed revision; export (roadmap
+ * 1.6) renders an approved revision to DOCX and PDF with a template; mark sent
+ * keeps the files that went out. A generic CV (/cv/<SETUP-id>/draft) works the
+ * same way, from its setup's Claims instead of a job's fit.
  */
+
+/** The API path of a job's or a generic setup's CV. */
+export function cvApiBase(id: string): string {
+  return id.startsWith("SETUP-") ? `/setups/${id}` : `/jobs/${id}`;
+}
 
 type LineKey = "header" | "summary" | "skills" | "education" | "languages";
 const LINE_SECTIONS: { key: LineKey; title: string }[] = [
@@ -29,6 +39,8 @@ const atOf = (w: Where, i: number) => ("key" in w ? `${w.key}.${i}` : `role.${w.
 export function toEdit(view: DraftView): DraftEdit {
   const d = structuredClone(view.draft);
   return {
+    headline: d.headline,
+    descriptor: d.descriptor,
     header: d.header,
     summary: d.summary,
     skills: d.skills,
@@ -44,6 +56,26 @@ function citedIn(edit: DraftEdit): Set<string> {
 }
 
 const ISSUE_TONE: Record<DraftIssue["level"], "bad" | "warn" | "info"> = { error: "bad", warning: "warn", note: "info" };
+
+/** What a line shows under it: the draft's own checks and the current review's findings. */
+type Shown = { key: string; level: DraftIssue["level"]; message: string };
+
+/** The review's findings, when it checked the revision on screen. */
+export function reviewFindings(view: DraftView): (Shown & { at: string })[] {
+  const r = view.review;
+  if (!r || r.revision !== view.draft.revision) return [];
+  return [
+    ...r.code.map((f, i) => ({ at: f.at, key: `code-${i}`, level: "error" as const, message: `Review: ${f.message}` })),
+    ...r.judge.map((f, i) => ({ at: f.at, key: `judge-${i}`, level: "error" as const, message: `Review: says more than its Claims. ${f.reason}` })),
+  ];
+}
+
+function shownAt(view: DraftView, at: string): Shown[] {
+  return [
+    ...view.issues.filter((x) => x.at === at).map((x) => ({ key: x.code, level: x.level, message: x.message })),
+    ...reviewFindings(view).filter((x) => x.at === at),
+  ];
+}
 
 function ClaimChip({ claim, id, onRemove }: { claim?: DraftClaim; id: string; onRemove?: () => void }) {
   const title = claim?.missing ? "Not an eligible Claim in the bank now" : claim?.wordings.join("\n") || claim?.text;
@@ -85,7 +117,7 @@ function ClaimPicker({ ids, claims, label, onPick }: { ids: string[]; claims: Re
 function LineEditor(props: {
   line: DraftLine;
   claims: Record<string, DraftClaim>;
-  issues: DraftIssue[];
+  issues: Shown[];
   citable: string[];
   first: boolean;
   last: boolean;
@@ -156,7 +188,7 @@ function LineEditor(props: {
         )}
       </div>
       {issues.map((i) => (
-        <div key={i.code} className={`cv-issue cv-issue--${ISSUE_TONE[i.level]}`}>
+        <div key={i.key} className={`cv-issue cv-issue--${ISSUE_TONE[i.level]}`}>
           {i.message}
         </div>
       ))}
@@ -190,7 +222,7 @@ function LinesEditor(props: {
               line={line}
               claims={view.claims}
               // Issues name saved positions: shown until you change something.
-              issues={props.dirty ? [] : view.issues.filter((x) => x.at === atOf(where, i))}
+              issues={props.dirty ? [] : shownAt(view, atOf(where, i))}
               citable={props.citable.filter((id) => !line.claims.includes(id))}
               first={i === 0}
               last={i === lines.length - 1}
@@ -225,6 +257,19 @@ export function DraftEditor({ view, edit, dirty, onChange }: { view: DraftView; 
   );
   return (
     <>
+      <Section title="Headline">
+        <p className="cv-muted">The two lines under your name. They say how you position yourself, so they cite no Claim; the review doesn't check them.</p>
+        <div className="cv-intake-row">
+          <label>
+            <span>Headline</span>
+            <input value={edit.headline ?? ""} onChange={(e) => onChange({ ...edit, headline: e.target.value })} placeholder="Staff Unity Engineer" />
+          </label>
+          <label>
+            <span>Descriptor</span>
+            <input value={edit.descriptor ?? ""} onChange={(e) => onChange({ ...edit, descriptor: e.target.value })} placeholder="Unity/C# · Performance · Technical Leadership" />
+          </label>
+        </div>
+      </Section>
       {LINE_SECTIONS.map(lines)}
       <Section title="Professional Experience">
         {view.draft.roles.map((r) => (
@@ -236,6 +281,12 @@ export function DraftEditor({ view, edit, dirty, onChange }: { view: DraftView; 
                 <ClaimChip key={id} id={id} claim={view.claims[id]} />
               ))}
             </div>
+            {!dirty &&
+              shownAt(view, `role.${r.role}`).map((i) => (
+                <div key={i.key} className={`cv-issue cv-issue--${ISSUE_TONE[i.level]}`}>
+                  {i.message}
+                </div>
+              ))}
             <LinesEditor
               {...common}
               lines={edit.roles[r.role] ?? []}
@@ -254,13 +305,188 @@ function IssueSummary({ issues }: { issues: DraftIssue[] }) {
   const count = (level: DraftIssue["level"]) => issues.filter((i) => i.level === level).length;
   return (
     <p className="cv-muted">
-      {count("error")} refused, {count("warning")} warnings, {count("note")} lines in your own wording (review checks them in roadmap 1.5).
+      {count("error")} refused, {count("warning")} warnings, {count("note")} lines in your own wording (the review checks them).
     </p>
   );
 }
 
+/** The approved copy of the revision on screen, if any. */
+export function currentVersion(view: DraftView): VersionSummary | undefined {
+  return view.versions.find((v) => v.revision === view.draft.revision);
+}
+
+export function ReviewStatus(props: {
+  view: DraftView;
+  reviewing: boolean;
+  /** Judge flags you ticked to approve over, by line. */
+  accepted?: string[];
+  onAccept?: (at: string, on: boolean) => void;
+}) {
+  const { view, reviewing } = props;
+  const r: CvReview | undefined = view.review;
+  const approved = currentVersion(view);
+  if (reviewing) return <Message>Reviewing revision {view.draft.revision}: the code check, then the faithfulness judge reads each line in your own words (about a minute)…</Message>;
+  if (!r) return <Message tone="warn">Not reviewed yet.</Message>;
+  if (r.revision !== view.draft.revision) return <Message tone="warn">The review is out of date: it checked revision {r.revision}. Review again.</Message>;
+  const where = (at: string) => {
+    const role = at.match(/^role\.([A-Z0-9-]+)(?:\.(\d+))?$/);
+    if (role) {
+      const heading = view.draft.roles.find((x) => x.role === role[1])?.heading ?? role[1];
+      return role[2] === undefined ? heading : `${heading}, bullet ${Number(role[2]) + 1}`;
+    }
+    const [key = "", i = "0"] = at.split(".");
+    const title = [...LINE_SECTIONS, ...TAIL_SECTIONS].find((x) => x.key === key)?.title ?? key;
+    return `${title}, line ${Number(i) + 1}`;
+  };
+  if (r.result === "clean")
+    return (
+      <Message tone="good">
+        Review clean ({r.checked}): every line cites Claims this CV may print, headings, dates and numbers match, and the judge found nothing added in {r.judged} lines in your own words.
+      </Message>
+    );
+  const accepted = approved ? approved.accepted.map((f) => f.at) : (props.accepted ?? []);
+  return (
+    <Message tone={r.code.length || r.judge.some((f) => !accepted.includes(f.at)) ? "bad" : "warn"}>
+      Review found {r.code.length + r.judge.length} {r.code.length + r.judge.length === 1 ? "problem" : "problems"} ({r.checked}). Fix them, save, and the review runs again
+      {!r.code.length && !approved && <>; or tick a judge flag you disagree with to approve over it</>}:
+      <ul className="cv-review-list">
+        {r.code.map((f, i) => (
+          <li key={`c${i}`}>
+            <strong>{where(f.at)}</strong>: {f.message}
+          </li>
+        ))}
+        {r.judge.map((f, i) => (
+          <li key={`j${i}`}>
+            <strong>{where(f.at)}</strong>: "{f.text}" says more than its Claims. {f.reason}
+            {!r.code.length && (
+              <label className="cv-check">
+                <input
+                  type="checkbox"
+                  checked={accepted.includes(f.at)}
+                  disabled={!!approved || !props.onAccept}
+                  onChange={(e) => props.onAccept?.(f.at, e.target.checked)}
+                />{" "}
+                {approved ? "You approved over this flag" : "I disagree: approve over this flag"}
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Message>
+  );
+}
+
+/** Whether the revision on screen can be approved, with the judge flags ticked. */
+export function canApprove(view: DraftView, accepted: string[]): boolean {
+  const r = view.review;
+  if (!r || r.revision !== view.draft.revision || currentVersion(view)) return false;
+  return !r.code.length && r.judge.every((f) => accepted.includes(f.at)) && !view.issues.some((i) => i.level === "error");
+}
+
+/** Approved, exported and sent state of the revision on screen. */
+export function ApprovalStatus({ view }: { view: DraftView }) {
+  const v = currentVersion(view);
+  if (!v) return <p className="cv-muted">Revision {view.draft.revision} isn't approved yet. Approve needs its review; export renders only an approved revision.</p>;
+  const flags = v.accepted.length ? `, over ${v.accepted.length} judge ${v.accepted.length === 1 ? "flag" : "flags"} you disagreed with` : "";
+  return (
+    <Message tone="good">
+      Approved revision {v.revision} on {v.approved}
+      {flags}.{v.sent && <> Marked sent on {v.sent}{v.application ? ` (PDF copied to applications/${v.application})` : ""}.</>}
+    </Message>
+  );
+}
+
+/** Every approved revision, newest first, with the files of the ones you sent. */
+export function Versions({ view }: { view: DraftView }) {
+  if (!view.versions.length) return null;
+  const base = `/api/cv${cvApiBase(draftTargetOf(view))}/versions`;
+  return (
+    <Section title="Versions">
+      <ol className="cv-lines">
+        {view.versions.map((v) => (
+          <li key={v.id} className="cv-line">
+            <strong>Revision {v.revision}</strong> · approved {v.approved}
+            {v.accepted.length > 0 && <> · over {v.accepted.length} judge {v.accepted.length === 1 ? "flag" : "flags"}</>}
+            {v.sent ? (
+              <>
+                {" "}
+                · sent {v.sent}
+                {v.application && <> to applications/{v.application}</>}: <a href={`${base}/${v.revision}/pdf`}>PDF</a> ·{" "}
+                <a href={`${base}/${v.revision}/docx`}>DOCX</a>
+              </>
+            ) : (
+              <span className="cv-muted"> · not sent</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
+function draftTargetOf(view: DraftView): string {
+  return view.draft.setup || view.draft.job;
+}
+
+/** Mark the approved, exported revision sent; optionally copy its PDF to an application folder. */
+function SendPanel(props: { view: DraftView; applications: string[]; guess: string; busy: boolean; onSend: (application: string) => void }) {
+  const { view } = props;
+  const v = currentVersion(view);
+  const [application, setApplication] = useState(props.guess);
+  useEffect(() => setApplication(props.guess), [props.guess]);
+  if (!v || v.sent || view.export?.revision !== view.draft.revision) return null;
+  return (
+    <div className="ck-row">
+      <select className="cv-select cv-select--sm" aria-label="Application folder" value={application} onChange={(e) => setApplication(e.target.value)}>
+        <option value="">Don't copy it to an application folder</option>
+        {props.applications.map((a) => (
+          <option key={a} value={a}>
+            Copy the PDF to applications/{a}
+          </option>
+        ))}
+      </select>
+      <Button variant="primary" onClick={() => props.onSend(application)} disabled={props.busy}>
+        Mark sent
+      </Button>
+    </div>
+  );
+}
+
+/** applications/<slug> for a company name, as Career Tracker names its folders. */
+export function applicationSlug(company: string | undefined): string {
+  return (company ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** The latest export and its downloads; out of date once the draft is saved again. */
+export function ExportStatus({ view, exporting, templates }: { view: DraftView; exporting: boolean; templates: CvTemplate[] }) {
+  const e = view.export;
+  if (exporting) return <Message>Exporting revision {view.draft.revision} to DOCX and PDF (the PDF takes a few seconds)…</Message>;
+  if (!e) return <p className="cv-muted">Not exported yet. Export renders the saved draft to DOCX and PDF in cvs/.</p>;
+  const files = `/api/cv${cvApiBase(draftTargetOf(view))}/export`;
+  const template = templates.find((t) => t.id === e.template)?.name ?? e.template;
+  const current = e.revision === view.draft.revision;
+  const reviewed = !!currentVersion(view);
+  return (
+    <Message tone={current ? "good" : "warn"}>
+      {current ? `Exported revision ${e.revision}` : `The export is of revision ${e.revision}; export again for revision ${view.draft.revision}`} ({e.exported}, {template}
+      ): <a href={`${files}/docx`}>DOCX</a> · <a href={`${files}/pdf`}>PDF</a>
+      {current && !reviewed && <> · not approved</>}
+    </Message>
+  );
+}
+
 export function DraftPage({ id }: { id: string }) {
+  const base = cvApiBase(id);
+  const generic = id.startsWith("SETUP-");
   const [job, setJob] = useState<JobView>();
+  const [setupTitle, setSetupTitle] = useState<string>();
+  const [accepted, setAccepted] = useState<string[]>([]);
+  const [applications, setApplications] = useState<string[]>([]);
   const [view, setView] = useState<DraftView | null>();
   const [edit, setEdit] = useState<DraftEdit>();
   const [dirty, setDirty] = useState(false);
@@ -268,18 +494,64 @@ export function DraftPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState<string>();
+  const [reviewing, setReviewing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [templates, setTemplates] = useState<TemplatesResponse>();
+  const [template, setTemplate] = useState<string>();
 
   const show = useCallback((v: DraftView) => {
     setView(v);
     setEdit(toEdit(v));
     setDirty(false);
+    setAccepted([]);
   }, []);
 
   useEffect(() => {
-    api<JobView>(`/jobs/${id}`).then(setJob, (e: Error) => setError(e.message));
-    api<DraftView>(`/jobs/${id}/draft`).then(show, () => setView(null));
-  }, [id, show]);
+    if (generic)
+      api<SetupsResponse>("/setups").then(
+        (r) => setSetupTitle(r.setups.find((s) => s.id === id)?.title ?? id),
+        (e: Error) => setError(e.message),
+      );
+    else api<JobView>(`/jobs/${id}`).then(setJob, (e: Error) => setError(e.message));
+    api<DraftView>(`${base}/draft`).then(show, () => setView(null));
+    api<TemplatesResponse>("/templates").then(setTemplates, (e: Error) => setError(`CV templates: ${e.message}`));
+    api<{ applications: string[] }>("/applications").then((r) => setApplications(r.applications), () => {});
+  }, [id, base, generic, show]);
 
+  const lifecycle = (step: "approve" | "sent", extra: Record<string, unknown>) => {
+    if (!view) return;
+    setBusy(true);
+    setError(undefined);
+    api<DraftView>(`${base}/${step}`, { method: "POST", body: JSON.stringify({ revision: view.draft.revision, ...extra }) })
+      .then((v) => setView((old) => (old && old.draft.revision === v.draft.revision ? { ...old, versions: v.versions, export: v.export } : old)), (e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+
+  const exportCv = () => {
+    if (!view) return;
+    setExporting(true);
+    setError(undefined);
+    const body = JSON.stringify({ revision: view.draft.revision, template: template ?? view.export?.template ?? templates?.default });
+    api<DraftView>(`${base}/export`, { method: "POST", body })
+      .then(
+        (v) => setView((old) => (old && old.draft.revision === v.draft.revision ? { ...old, export: v.export } : old)),
+        (e: Error) => setError(e.message),
+      )
+      .finally(() => setExporting(false));
+  };
+
+  const review = () => {
+    setReviewing(true);
+    setError(undefined);
+    api<DraftView>(`${base}/review`, { method: "POST", body: "{}" })
+      .then(
+        (v) =>
+          // Keep unsaved edits typed while the judge was reading.
+          setView((old) => (old && old.draft.revision === v.draft.revision ? { ...old, review: v.review } : old)),
+        (e: Error) => setError(`Review failed: ${e.message}`),
+      )
+      .finally(() => setReviewing(false));
+  };
   const run = (path: string, init: RequestInit, done?: string) => {
     setBusy(true);
     setError(undefined);
@@ -288,20 +560,22 @@ export function DraftPage({ id }: { id: string }) {
       .then((v) => {
         show(v);
         if (done) setSaved(done);
+        // Every saved draft is reviewed.
+        review();
       }, (e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   };
   const create = (replace: boolean) => {
     if (replace && !window.confirm("Draft again from the latest fit? Your edits to this draft are lost.")) return;
-    run(`/jobs/${id}/draft`, { method: "POST", body: JSON.stringify({ relocation, replace }) });
+    run(`${base}/draft`, { method: "POST", body: JSON.stringify({ relocation, replace }) });
   };
   const save = () =>
-    view && edit && run(`/jobs/${id}/draft`, { method: "PUT", body: JSON.stringify({ revision: view.draft.revision, draft: edit }) }, "Saved.");
+    view && edit && run(`${base}/draft`, { method: "PUT", body: JSON.stringify({ revision: view.draft.revision, draft: edit }) }, "Saved.");
 
-  const title = job ? `CV draft: ${job.job.title}` : "CV draft";
+  const title = generic ? `Generic CV: ${setupTitle ?? id}` : job ? `CV draft: ${job.job.title}` : "CV draft";
   const back = (
     <p>
-      <a href={`${CV_BASE}/${id}`}>← Fit for this job</a>
+      {generic ? <a href={CV_BASE}>← All CVs</a> : <a href={`${CV_BASE}/${id}`}>← Fit for this job</a>}
     </p>
   );
 
@@ -315,12 +589,17 @@ export function DraftPage({ id }: { id: string }) {
         <EmptyState
           title="No draft yet"
           action={
-            <Button variant="primary" onClick={() => create(false)} disabled={busy || !job?.fit}>
+            <Button variant="primary" onClick={() => create(false)} disabled={busy || (!generic && !job?.fit)}>
               {busy ? "Drafting…" : "Draft CV"}
             </Button>
           }
         >
-          {job && !job.fit ? (
+          {generic ? (
+            <p>
+              Builds the CV from this setup's Claims (cvs/setups/{id}.md), each in its first approved wording, with the setup's headline. Name, contact,
+              education, languages and each role's title and dates are always in.
+            </p>
+          ) : job && !job.fit ? (
             <p>Check the fit first: a draft uses only the Claims the check matched.</p>
           ) : (
             <p>
@@ -336,19 +615,46 @@ export function DraftPage({ id }: { id: string }) {
       </Page>
     );
 
-  const stale = view.fitChecked !== view.draft.fit;
+  const stale = !generic && view.fitChecked !== view.draft.fit;
+  const approved = currentVersion(view);
   return (
     <Page
       title={title}
       description={
         <>
-          <code>{view.draft.id}</code> · revision {view.draft.revision} · edited {view.draft.edited} · from the fit of {view.draft.fit}
+          <code>{view.draft.id}</code> · revision {view.draft.revision} · edited {view.draft.edited}
+          {generic ? <> · from the setup {view.draft.setup}</> : <> · from the fit of {view.draft.fit}</>}
         </>
       }
       actions={
         <>
           <Button variant="ghost" onClick={() => create(true)} disabled={busy}>
             Draft again
+          </Button>
+          <Button onClick={review} disabled={busy || reviewing || dirty}>
+            {reviewing ? "Reviewing…" : "Review"}
+          </Button>
+          {templates && (
+            <select
+              className="cv-select cv-select--sm"
+              aria-label="Template"
+              title={templates.templates.find((t) => t.id === (template ?? view.export?.template ?? templates.default))?.description}
+              value={template ?? view.export?.template ?? templates.default}
+              onChange={(e) => setTemplate(e.target.value)}
+              disabled={exporting}
+            >
+              {templates.templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button onClick={() => lifecycle("approve", { accept: accepted })} disabled={busy || reviewing || dirty || !canApprove(view, accepted)}>
+            {approved ? "Approved" : "Approve"}
+          </Button>
+          <Button onClick={exportCv} disabled={busy || exporting || dirty || !templates || !approved}>
+            {exporting ? "Exporting…" : "Export"}
           </Button>
           <Button onClick={() => show(view)} disabled={busy || !dirty}>
             Discard changes
@@ -367,7 +673,22 @@ export function DraftPage({ id }: { id: string }) {
           The fit was checked again on {view.fitChecked}. Lines citing Claims it no longer allows are marked; Draft again uses the new list (and drops your edits).
         </Message>
       )}
-      {dirty ? <p className="cv-muted">Unsaved changes. Saving checks them again.</p> : <IssueSummary issues={view.issues} />}
+      <ReviewStatus
+        view={view}
+        reviewing={reviewing}
+        accepted={accepted}
+        onAccept={(at, on) => setAccepted((old) => (on ? [...old, at] : old.filter((x) => x !== at)))}
+      />
+      <ApprovalStatus view={view} />
+      <ExportStatus view={view} exporting={exporting} templates={templates?.templates ?? []} />
+      <SendPanel
+        view={view}
+        applications={applications}
+        guess={applications.includes(applicationSlug(job?.job.company)) ? applicationSlug(job?.job.company) : ""}
+        busy={busy}
+        onSend={(application) => lifecycle("sent", { application })}
+      />
+      {dirty ? <p className="cv-muted">Unsaved changes. Saving checks and reviews them again.</p> : <IssueSummary issues={view.issues} />}
       {edit && (
         <DraftEditor
           view={view}
@@ -379,6 +700,7 @@ export function DraftPage({ id }: { id: string }) {
           }}
         />
       )}
+      <Versions view={view} />
     </Page>
   );
 }

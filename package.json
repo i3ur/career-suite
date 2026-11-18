@@ -19,13 +19,16 @@
     "stop": "tsx home/src/server/cli.ts stop",
     "gap": "tsx services/gap-checker/src/main.ts",
     "jobs": "tsx services/gap-checker/src/cli.ts",
-    "check": "npm run typecheck && npm test",
+    "check": "npm run typecheck && npm test && npm run cv-render:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bank": "tsx packages/core/src/cli.ts",
     "bank:compare": "tsx packages/core/scripts/compare-with-python.ts",
     "schemas": "tsx packages/core/scripts/write-schemas.ts",
-    "cv:compare": "tsx apps/cv-letters/scripts/compare-with-tracker.ts"
+    "cv:review-eval": "tsx apps/cv-letters/scripts/review-eval.ts",
+    "cv:critique": "tsx apps/cv-letters/scripts/critique.ts",
+    "cv:critique-eval": "tsx apps/cv-letters/scripts/critique-eval.ts",
+    "cv-render:test": "cd tools/cv-render && uv run --quiet python -m unittest discover -s tests"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

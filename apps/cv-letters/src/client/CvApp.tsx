@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
-import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, Verdict } from "../view.ts";
+import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, SetupsResponse, SetupSummary, Verdict } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 import { DraftPage } from "./DraftPage.tsx";
+import { LearnPage } from "./LearnPage.tsx";
+import { LetterPage, MotivationsPage } from "./LetterPage.tsx";
 
 /**
  * CV and Letters at /cv: job intake (save a posting) and the fit view of a
  * saved job at /cv/<JOB-id>, and its CV draft at /cv/<JOB-id>/draft (roadmap 1.4).
+ * Generic CVs (roadmap 1.7) have no job: /cv/<SETUP-id>/draft drafts one from
+ * a saved setup in cvs/setups/. A job's cover letter (roadmap 1.8) is at
+ * /cv/<JOB-id>/letter, and every saved motivation at /cv/motivations.
  */
 
 export { CV_BASE };
@@ -83,13 +88,45 @@ function Intake({ onSaved }: { onSaved: (id: string, created: boolean) => void }
   );
 }
 
+export function SetupTable({ setups }: { setups: SetupSummary[] }) {
+  return (
+    <Table<SetupSummary>
+      caption="Generic CV setups"
+      rows={setups}
+      rowKey={(s) => s.id}
+      empty="No setups yet: add one in cvs/setups/ in your data folder."
+      columns={[
+        {
+          key: "title",
+          header: "Setup",
+          cell: (s) => (
+            <a href={`${CV_BASE}/${s.id}/draft`}>
+              {s.title}
+              {s.default && <Badge>default headline</Badge>}
+            </a>
+          ),
+        },
+        { key: "headline", header: "Headline", cell: (s) => s.headline || <span className="cv-muted">None</span> },
+        { key: "claims", header: "Claims", numeric: true },
+        {
+          key: "draft",
+          header: "Draft",
+          cell: (s) => (s.draft ? `revision ${s.draft.revision}, edited ${s.draft.edited}` : <span className="cv-muted">Not drafted</span>),
+        },
+      ]}
+    />
+  );
+}
+
 function JobList() {
   const [data, setData] = useState<JobsResponse>();
+  const [setups, setSetups] = useState<SetupsResponse>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
   useEffect(() => {
     api<JobsResponse>("/jobs").then(setData, (e: Error) => setError(e.message));
+    api<SetupsResponse>("/setups").then(setSetups, (e: Error) => setError(e.message));
   }, []);
 
   return (
@@ -144,6 +181,20 @@ function JobList() {
             ]}
           />
         )}
+      </Section>
+      <Section title="Cover letters">
+        <p className="cv-muted">
+          A letter starts from your motivation for the job. Open a saved job, then Cover letter. <a href={`${CV_BASE}/motivations`}>Your past motivations</a>
+        </p>
+      </Section>
+      <Section title="Learn from sent CVs">
+        <p className="cv-muted">
+          Wordings you improved by hand on sent CVs, proposed as the Claims' new defaults. <a href={`${CV_BASE}/learn`}>Open the proposals</a>
+        </p>
+      </Section>
+      <Section title="Generic CVs">
+        <p className="cv-muted">A CV for no job in particular, from a saved setup: its Claims and its headline.</p>
+        {setups && <SetupTable setups={setups.setups} />}
       </Section>
     </Page>
   );
@@ -316,6 +367,20 @@ function JobPage({ id }: { id: string }) {
               </Button>
             </Card>
           </Section>
+          <Section title="Cover letter">
+            <Card>
+              {view.letter ? (
+                <p>
+                  Revision {view.letter.revision}, edited {view.letter.edited}
+                </p>
+              ) : (
+                <p className="cv-muted">No letter yet. You write your motivation for this job; the agent drafts the letter from it and the Claims below.</p>
+              )}
+              <Button variant="primary" href={`${CV_BASE}/${job.id}/letter`}>
+                {view.letter ? "Open the letter" : "Write a letter"}
+              </Button>
+            </Card>
+          </Section>
           <Section title="Claims a CV for this job may use">
             <Card>
               <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these.</p>
@@ -339,13 +404,32 @@ export function jobIdFromPath(pathname: string): string | undefined {
   return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/?$/)?.[1];
 }
 
-/** The job id in a /cv/<id>/draft path, if any. */
+/** The job or generic setup id in a /cv/<id>/draft path, if any. */
 export function draftJobFromPath(pathname: string): string | undefined {
-  return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/draft\/?$/)?.[1];
+  return pathname.match(/^\/cv\/((?:JOB|SETUP)-[A-Z0-9-]+)\/draft\/?$/)?.[1];
+}
+
+/** The job id in a /cv/<JOB-id>/letter path, if any. */
+export function letterJobFromPath(pathname: string): string | undefined {
+  return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/letter\/?$/)?.[1];
 }
 
 export function CvApp({ pathname }: { pathname: string }) {
   const id = jobIdFromPath(pathname);
   const draft = draftJobFromPath(pathname);
-  return <AppShell nav={cvNav("cv")}>{draft ? <DraftPage id={draft} /> : id ? <JobPage id={id} /> : <JobList />}</AppShell>;
+  const letter = letterJobFromPath(pathname);
+  const page = /^\/cv\/learn\/?$/.test(pathname) ? (
+    <LearnPage />
+  ) : /^\/cv\/motivations\/?$/.test(pathname) ? (
+    <MotivationsPage />
+  ) : letter ? (
+    <LetterPage id={letter} />
+  ) : draft ? (
+    <DraftPage id={draft} />
+  ) : id ? (
+    <JobPage id={id} />
+  ) : (
+    <JobList />
+  );
+  return <AppShell nav={cvNav("cv")}>{page}</AppShell>;
 }
