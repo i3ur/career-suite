@@ -8,6 +8,7 @@
  *   approve <CLM-ID>... | --all [--bank DIR] stamp Claims' current wordings as approved
  *   convert --to DIR [--bank DIR] [--plan FILE]
  *                                            convert today's bank into Bank v2 under DIR, with REPORT.md
+ *   init <DIR>                               make a new data folder with an empty Bank v2, and git init it
  * The bank defaults to <data folder>/bank (see resolveDataRoot).
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -21,7 +22,9 @@ import { convertBank, type ConversionPlan } from "./bank-v2/convert.ts";
 import { serializeEntity } from "./bank-v2/file.ts";
 import { readBankV2 } from "./bank-v2/read.ts";
 import { renderReport } from "./bank-v2/report.ts";
-import { resolveBankDir } from "./data-root.ts";
+import { BankFormatError } from "./bank-v2/read.ts";
+import { DataInitError, initDataFolder } from "./data-init.ts";
+import { DataRootError, DATA_POINTER_FILE, resolveBankDir, SUITE_ROOT } from "./data-root.ts";
 
 const USAGE = `usage:
   bank stats [--bank DIR] [--json]
@@ -29,7 +32,8 @@ const USAGE = `usage:
   bank check [--bank DIR] [--strict] [--json]
   bank fmt [--bank DIR]
   bank approve <CLM-ID>... | --all [--bank DIR]
-  bank convert --to DIR [--bank DIR] [--plan FILE]`;
+  bank convert --to DIR [--bank DIR] [--plan FILE]
+  bank init <DIR>`;
 
 function main(argv: string[]): number {
   const { positionals, values } = parseArgs({
@@ -78,7 +82,7 @@ function main(argv: string[]): number {
     } else {
       for (const issue of issues) console.log(`${issue.level}: ${issue.file}: [${issue.code}] ${issue.message}`);
       const counts = Object.entries(bank.counts()).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(", ");
-      console.log(`bank check: ${bank.dir}: ${counts}; ${summary.errors} errors, ${summary.warnings} warnings`);
+      console.log(`bank check: ${bank.dir}: ${counts || "empty"}; ${summary.errors} errors, ${summary.warnings} warnings`);
     }
     return summary.errors > 0 ? 1 : 0;
   }
@@ -115,8 +119,23 @@ function main(argv: string[]): number {
     console.log(`converted into ${to}; bank check: ${summary.errors} errors, ${summary.warnings} warnings; see REPORT.md`);
     return 0;
   }
+  if (command === "init" && rest.length === 1) {
+    const result = initDataFolder(rest[0]!);
+    console.log(`bank init: made ${result.dir}${result.gitInit ? " (git init)" : ""}`);
+    for (const path of result.created) console.log(`  ${path}`);
+    console.log(`\nTo use it, write its path as the first line of ${join(SUITE_ROOT, DATA_POINTER_FILE)}`);
+    console.log(`or export CAREER_DATA=${result.dir}. Check with: npm run --silent data-root -- --json`);
+    return 0;
+  }
   console.error(USAGE);
   return 2;
 }
 
-process.exitCode = main(process.argv.slice(2));
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (error) {
+  if (!(error instanceof DataRootError || error instanceof BankFormatError || error instanceof DataInitError)) throw error;
+  console.error(`bank: ${error.message}`);
+  if (!(error instanceof DataInitError)) console.error("Check the data folder with: npm run --silent data-root -- --json");
+  process.exitCode = 1;
+}

@@ -39,6 +39,8 @@ npm run bank -- check --bank DIR             # check a Bank v2 folder (exit 1 on
 npm run bank -- approve CLM-... --bank DIR   # stamp a Claim's current wordings as approved (--all: every Claim with wordings)
 npm run bank -- fmt --bank DIR               # rewrite Bank v2 files in canonical form
 npm run bank -- convert --to DIR [--plan F]  # today's bank -> Bank v2 under DIR, with REPORT.md (dry run; never touches the data folder)
+npm run bank -- init DIR                     # new data folder: empty Bank v2, the apps' folders, git init (DIR must be empty and outside every git repo)
+npm run --silent data-root -- --json         # data folder state: no-folder, folder-missing, no-bank, bad-bank or ok, with the path
 ```
 
 There is no CI: run `npm run check` yourself, or let the agent run it when it changes code. `bank:compare` needs `~/work/career-tracker` (or `--career-tracker DIR`) and `python3`; it is not part of `check` because it reads your real data.
@@ -127,4 +129,4 @@ Format `evidence-bank/2` (roadmap step 0.7). One Markdown file per entity, `<fol
 - `v2.checkBank(dir)`: the schemas, then filename = id, ids unique, links resolve, cited notes and source files exist, and as warnings: each wording against its statement (no number the statement lacks, no verb stronger than the statement's), printed Claims without a wording, non-canonical files, passed `review_after`, facts not `checked` for 12 months.
 - `v2.convertBank(oldBank, outDir, plan)`: today's format to v2. The plan (where open Backlog items go, which Projects to create) is personal, so it lives in the data folder.
 
-`resolveDataRoot()` finds the data folder: `CAREER_DATA`, else the first line of `.career-data` in the repo root.
+`resolveDataRoot()` finds the data folder: `CAREER_DATA`, else the first line of `.career-data` in the repo root. `dataStatus()` reports its state without throwing; `initDataFolder(dir)` makes a new one.
