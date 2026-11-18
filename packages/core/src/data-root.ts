@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BANK_FILE, SUPPORTED_FORMATS } from "./bank-v2/kinds.ts";
+import { readSettings } from "./bank-v2/read.ts";
 
 /** Root of this repo (career-suite). */
 export const SUITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -41,4 +43,47 @@ export function resolveDataRoot(options: { env?: NodeJS.ProcessEnv; repoRoot?: s
 /** The bank folder inside the data folder. */
 export function resolveBankDir(options: Parameters<typeof resolveDataRoot>[0] = {}): string {
   return join(resolveDataRoot(options), "bank");
+}
+
+export type DataSource = "CAREER_DATA" | typeof DATA_POINTER_FILE;
+
+/**
+ * Where the data folder stands, for agents and scripts that must not fail on a
+ * new machine:
+ *  - `no-folder`: neither CAREER_DATA nor `.career-data` names a folder
+ *  - `folder-missing`: the named path does not exist or is not a folder
+ *  - `no-bank`: the folder exists but has no `bank/bank.md`
+ *  - `bad-bank`: `bank/bank.md` exists but this code can't read its format
+ *  - `ok`: the folder has a Bank v2 this code reads
+ */
+export type DataStatus =
+  | { state: "no-folder"; message: string }
+  | { state: "folder-missing" | "no-bank" | "bad-bank" | "ok"; path: string; bankDir: string; source: DataSource; message: string };
+
+/** Never throws: reports the data folder's state with its path and a one-line message. */
+export function dataStatus(options: Parameters<typeof resolveDataRoot>[0] = {}): DataStatus {
+  const env = options.env ?? process.env;
+  let path: string;
+  try {
+    path = resolveDataRoot(options);
+  } catch (error) {
+    if (!(error instanceof DataRootError)) throw error;
+    return { state: "no-folder", message: error.message };
+  }
+  const source: DataSource = env.CAREER_DATA?.trim() ? "CAREER_DATA" : DATA_POINTER_FILE;
+  const bankDir = join(path, "bank");
+  const at = { path, bankDir, source };
+  if (!existsSync(path) || !statSync(path).isDirectory()) {
+    return { state: "folder-missing", ...at, message: `${source} names ${path}, which is not a folder` };
+  }
+  if (!existsSync(join(bankDir, BANK_FILE))) {
+    const old = existsSync(bankDir) ? ` (${bankDir} has no ${BANK_FILE}; an old bank needs \`bank convert\`)` : "";
+    return { state: "no-bank", ...at, message: `no bank in ${path}${old}` };
+  }
+  const { settings, issue } = readSettings(bankDir);
+  if (!settings || !SUPPORTED_FORMATS.includes(settings.format)) {
+    const why = issue ?? `format ${settings!.format} is not supported (${SUPPORTED_FORMATS.join(", ")})`;
+    return { state: "bad-bank", ...at, message: `${join(bankDir, BANK_FILE)}: ${why}` };
+  }
+  return { state: "ok", ...at, message: `bank ${settings.format} in ${path}` };
 }

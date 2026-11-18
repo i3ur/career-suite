@@ -3,6 +3,7 @@ export * from "./bank/parse.ts";
 export * from "./bank/model.ts";
 export * from "./bank/read.ts";
 export * from "./data-root.ts";
+export * from "./data-init.ts";
 export * from "./jobs.ts";
 export * from "./cv-draft.ts";
 export * from "./cv-review.ts";
