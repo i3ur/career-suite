@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { critiqueMarkdown, critiquePrompt, cvFacts, RULES, scoreCritique, visibleText, type CritiqueOutput } from "../src/critique.ts";
+import { applyLevelCheck, levelHeadline, critiqueMarkdown, critiquePrompt, cvFacts, headlineAboveJob, postingTitle, RULES, scoreCritique, titleLevel, visibleText, type CritiqueOutput } from "../src/critique.ts";
 
 const CV = `---
 id: CV-ACME-ENGINEER
@@ -135,5 +135,51 @@ describe("advice rules", () => {
     expect(c.scores.recent).toBe(10);
     expect(c.score).toBe(10);
     expect(critiqueMarkdown(c, { cv: "CV-X", job: "JOB-X", date: "2026-11-18" })).toContain("| R3 Measured (advice) | 0 |");
+  });
+});
+
+describe("headline level (T1)", () => {
+  it("reads the highest level a title names", () => {
+    expect(titleLevel("Senior/Principal Unity Developer")).toBe(5);
+    expect(titleLevel("STAFF UNITY ENGINEER")).toBe(4);
+    expect(titleLevel("Unity Technical Lead | Hands-On Engineering Leader")).toBe(4);
+    expect(titleLevel("(Senior) Product Engineer")).toBe(3);
+    expect(titleLevel("Software Engineer (Early Careers)")).toBe(1);
+    expect(titleLevel("Game Developer C# (w/m/x)")).toBeUndefined();
+  });
+
+  it("flags a headline above the job's level", () => {
+    expect(headlineAboveJob("STAFF UNITY ENGINEER", "Senior Unity Developer - Core Game Tech")).toMatch(/above the job's level/);
+    expect(headlineAboveJob("Unity Technical Lead", "Game Developer C# (w/m/x)")).toMatch(/above/);
+    expect(headlineAboveJob("Staff Software Engineer", "Product Engineer")).toMatch(/above/);
+  });
+
+  it("allows the same or a lower level, Senior for an unstated one, and a headline with no level", () => {
+    expect(headlineAboveJob("LEAD UNITY SOFTWARE ENGINEER | TECHNICAL LEAD", "Lead Unity Software Engineer (Gameplay)")).toBeUndefined();
+    expect(headlineAboveJob("Staff Unity Engineer | Technical Lead", "Senior Staff Unity Engineer")).toBeUndefined();
+    expect(headlineAboveJob("Principal Unity Engineer", "Senior/Principal Unity Developer")).toBeUndefined();
+    expect(headlineAboveJob("Senior Software Engineer", "Forward Deployed Engineer")).toBeUndefined();
+    expect(headlineAboveJob("Software Engineer", "(Senior) Product Engineer")).toBeUndefined();
+    expect(headlineAboveJob("Unity/C# · Live Mobile Games", "Junior Developer")).toBeUndefined();
+  });
+
+  it("finds the headline in a CV exported to text, under the name", () => {
+    const text = "ADA EXAMPLE\nSTAFF UNITY ENGINEER\nmail@example.com\nPROFESSIONAL SUMMARY\nLead engineer for ten years.";
+    expect(levelHeadline(text, "ADA EXAMPLE")).toBe("STAFF UNITY ENGINEER");
+    expect(levelHeadline(text, "Senior Unity Engineer")).toBe("Senior Unity Engineer");
+    expect(levelHeadline("Alex Example\nDate of birth: 1983\nSummary\nSenior engineer", "Alex Example")).toBe("Alex Example");
+  });
+
+  it("takes the job title from the posting's first line", () => {
+    expect(postingTitle("\n# Senior Software Engineer (.NET)\n\nAbout us")).toBe("Senior Software Engineer (.NET)");
+  });
+
+  it("sets T1 to 0 and lowers the top score when the headline is above", () => {
+    const out = applyLevelCheck(allScores(2), "Staff Engineer", "Senior Engineer");
+    const t1 = out.rules.find((r) => r.id === "T1")!;
+    expect(t1.score).toBe(0);
+    expect(t1.note).toMatch(/above the job's level/);
+    expect(scoreCritique(out).scores.top).toBeLessThan(10);
+    expect(applyLevelCheck(allScores(2), "Senior Engineer", "Senior Engineer").rules.find((r) => r.id === "T1")!.score).toBe(2);
   });
 });

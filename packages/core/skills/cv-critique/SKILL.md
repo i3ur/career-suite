@@ -26,7 +26,7 @@ npm --prefix ~/work/career-suite run --silent cv:critique -- <file.md> --posting
 
 ## Rules in short
 
-Top: headline fits the job; Summary leads in 2–4 sentences, not a list of titles; contact without unneeded relocation lines.
+Top: headline fits the job and never claims a level above the job title (code sets T1 to 0); Summary leads in 2–4 sentences, not a list of titles; contact without unneeded relocation lines.
 Skills: no self-rating; about 7 focused lines; every item the job needs is shown in a role.
 Recent roles: open with scope or the most relevant work; achievements, not duties; about half measured; active verbs and the user's own part; why it mattered; 3–8 lines of 1–2 printed lines; senior scope for senior jobs; no vague scale words.
 Earlier roles: condensed; the kept lines serve the job.

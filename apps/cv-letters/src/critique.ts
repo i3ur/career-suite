@@ -13,7 +13,7 @@ import { z } from "zod";
  * should not guess (lines per role, numbers, length).
  */
 
-export const CRITIQUE_VERSION = "c2";
+export const CRITIQUE_VERSION = "c3";
 
 export const PARTS = ["top", "skills", "recent", "earlier", "whole"] as const;
 export type Part = (typeof PARTS)[number];
@@ -52,7 +52,7 @@ export const RULES: readonly Rule[] = [
     id: "T1",
     part: "top",
     name: "Headline",
-    meets: "Under the name, one headline line names the role family and level this job asks for, and the core stack or domain (the descriptor line may carry the stack). It matches the job, not the candidate's last title.",
+    meets: "Under the name, one headline line names the role family and level this job asks for, and the core stack or domain (the descriptor line may carry the stack). It matches the job, not the candidate's last title, and never claims a level above the job's (code sets T1 to 0 when it does).",
     weak: "Staff Software Engineer (for a Principal client role, with no stack)",
     strong: "Principal Unity Engineer · C# · Real-time performance",
   },
@@ -305,6 +305,70 @@ export function factsText(f: CvFacts): string {
   ].join("\n");
 }
 
+// ------------------------------------------------------------------ headline level
+
+/**
+ * Seniority words, low to high. Lead and Staff share a rank (both above Senior);
+ * a title with none of them has no stated level.
+ */
+const LEVELS: readonly [RegExp, number][] = [
+  [/\b(intern|internship|working student|werkstudent|trainee|early careers?|graduate|junior)\b/i, 1],
+  [/\b(senior|sr\.?)\b/i, 3],
+  [/\b(lead|staff)\b/i, 4],
+  [/\b(principal|distinguished)\b/i, 5],
+  [/\b(head of|director|vp|vice president|cto)\b/i, 6],
+];
+const UNSTATED_CEILING = 3;
+
+/** The highest seniority a title names, or undefined when it names none. */
+export function titleLevel(title: string): number | undefined {
+  let level: number | undefined;
+  for (const [re, rank] of LEVELS) if (re.test(title)) level = Math.max(level ?? 0, rank);
+  return level;
+}
+
+/**
+ * T1's level check, in code: the headline must not claim a level above the
+ * job's title. A job title with no level word allows up to Senior. Returns
+ * the note when the headline is above, else undefined.
+ */
+export function headlineAboveJob(headline: string, jobTitle: string): string | undefined {
+  const mine = titleLevel(headline);
+  if (mine === undefined) return undefined;
+  const job = titleLevel(jobTitle) ?? UNSTATED_CEILING;
+  return mine > job ? `Headline above the job's level: "${headline.trim()}" for "${jobTitle.trim()}". Use the job's level.` : undefined;
+}
+
+/**
+ * The headline line the level check reads. Drafts give it as `facts.headline`;
+ * a CV exported to text (a sent PDF) has no Markdown, so the name line comes
+ * first: then take the first of the top lines, before the Summary, that names
+ * a level.
+ */
+export function levelHeadline(visible: string, factsHeadline: string): string {
+  if (titleLevel(factsHeadline) !== undefined) return factsHeadline;
+  const top: string[] = [];
+  for (const raw of visible.split("\n")) {
+    const line = raw.trim().replace(/^#+\s*/, "");
+    if (!line) continue;
+    if (/^(professional )?(summary|profile)\b/i.test(line) || top.length >= 5) break;
+    top.push(line);
+  }
+  return top.find((l) => titleLevel(l) !== undefined) ?? factsHeadline;
+}
+
+/** The job title a posting names: its first non-empty line, without Markdown heading marks. */
+export function postingTitle(posting: string): string {
+  return (posting.split("\n").find((l) => l.trim() && l.trim() !== "---") ?? "").replace(/^#+\s*/, "").trim();
+}
+
+/** Sets T1 to 0 with the level note when the headline is above the job's level. */
+export function applyLevelCheck(out: CritiqueOutput, headline: string, jobTitle: string): CritiqueOutput {
+  const note = headlineAboveJob(headline, jobTitle);
+  if (!note) return out;
+  return { ...out, rules: out.rules.map((r) => (r.id === "T1" ? { ...r, score: 0, quote: headline.trim(), note: `${note} ${r.note}`.trim() } : r)) };
+}
+
 // ------------------------------------------------------------------ the judge
 
 export const CRITIQUE_INSTRUCTIONS = `You are an experienced tech recruiter and hiring manager. You critique one CV for one job posting, rule by rule, so the candidate knows what to fix.
@@ -410,7 +474,8 @@ export function scoreCritique(out: CritiqueOutput, extra: Pick<Critique, "model"
   };
 }
 
-export async function critiqueCv(options: { cv: string; posting: string; model: ModelId }): Promise<Critique> {
+/** `jobTitle` defaults to the posting's first line. */
+export async function critiqueCv(options: { cv: string; posting: string; model: ModelId; jobTitle?: string }): Promise<Critique> {
   const visible = visibleText(options.cv);
   const facts = cvFacts(visible);
   const result = await generateStructured({
@@ -420,7 +485,8 @@ export async function critiqueCv(options: { cv: string; posting: string; model: 
     model: options.model,
     effort: "high",
   });
-  return scoreCritique(result.output, { model: result.model, mode: result.mode });
+  const out = applyLevelCheck(result.output, levelHeadline(visible, facts.headline), options.jobTitle ?? postingTitle(options.posting));
+  return scoreCritique(out, { model: result.model, mode: result.mode });
 }
 
 // ------------------------------------------------------------------ the report
