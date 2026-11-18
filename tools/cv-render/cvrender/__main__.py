@@ -2,6 +2,7 @@
 
   python -m cvrender templates
   python -m cvrender render DRAFT.md --docx OUT.docx [--pdf OUT.pdf] [--template ats]
+  python -m cvrender letter LETTER.md --docx OUT.docx [--pdf OUT.pdf]
 
 Prints one JSON object. `render` writes the DOCX only when its layout QA
 passes, and the PDF only when its words and fonts match the DOCX; on failure
@@ -16,6 +17,7 @@ import sys
 from pathlib import Path
 
 from .layout import DocxUnavailable
+from .letter import write_letter_docx
 from .render import convert_docx_to_pdf
 from .templates import DEFAULT_TEMPLATE, TEMPLATES
 
@@ -43,8 +45,9 @@ def cmd_templates(_args: argparse.Namespace) -> int:
 
 
 def cmd_render(args: argparse.Namespace) -> int:
-    template = TEMPLATES.get(args.template)
-    if template is None:
+    letter = args.command == "letter"
+    template = None if letter else TEMPLATES.get(args.template)
+    if not letter and template is None:
         return _fail([f"unknown template {args.template!r}"], 2)
     draft = Path(args.draft)
     docx = Path(args.docx)
@@ -61,7 +64,7 @@ def cmd_render(args: argparse.Namespace) -> int:
     except OSError as exc:
         return _fail([f"cannot read {draft}: {exc.strerror}"], 2)
     try:
-        errors = template.write_docx(text, docx)
+        errors = write_letter_docx(text, docx) if letter else template.write_docx(text, docx)
     except DocxUnavailable as exc:
         return _fail([str(exc)], 2)
     if errors:
@@ -70,7 +73,7 @@ def cmd_render(args: argparse.Namespace) -> int:
         problem = convert_docx_to_pdf(docx, pdf)
         if problem:
             return _fail([problem])
-    _print({"template": template.id, "docx": str(docx), "pdf": str(pdf) if pdf else None})
+    _print({"template": "letter" if letter else template.id, "docx": str(docx), "pdf": str(pdf) if pdf else None})
     return 0
 
 
@@ -84,6 +87,11 @@ def main(argv: list[str] | None = None) -> int:
     render.add_argument("--pdf")
     render.add_argument("--template", default=DEFAULT_TEMPLATE)
     render.set_defaults(func=cmd_render)
+    letter = sub.add_parser("letter")
+    letter.add_argument("draft")
+    letter.add_argument("--docx", required=True)
+    letter.add_argument("--pdf")
+    letter.set_defaults(func=cmd_render)
     args = parser.parse_args(argv)
     return args.func(args)
 

@@ -1,4 +1,4 @@
-import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine } from "@career/core";
+import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, LetterDraft, LetterVersion, Motivation, ReviewFinding } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -58,6 +58,8 @@ export type JobView = {
   fit?: FitView;
   /** The job's CV draft, if there is one. */
   draft?: { revision: number; edited: string; fit: string };
+  /** The job's cover letter, if there is one (roadmap 1.8). */
+  letter?: { revision: number; edited: string };
 };
 
 /** A Claim as the draft editor shows it. */
@@ -125,3 +127,34 @@ export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "educati
 export type JobsResponse = { jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
 
 export type ApiError = { error: string };
+
+/** A job's cover letter page (roadmap 1.8): the motivation, the letter and its lifecycle. */
+export type LetterView = {
+  job: { id: string; title: string; company?: string };
+  /** The job's title and company. */
+  title: string;
+  /** Date of the job's latest fit check; "" when not checked. */
+  fitChecked: string;
+  motivation?: Motivation;
+  letter?: LetterDraft;
+  /** The code check of the saved letter, live: what the review's code part will find. */
+  issues: ReviewFinding[];
+  /** Every Claim the letter cites or may cite, by id. */
+  claims: Record<string, DraftClaim>;
+  review?: CvReview;
+  export?: CvExport;
+  versions: Omit<LetterVersion, "draft">[];
+};
+
+/** What the page sends to save a letter. */
+export type LetterEdit = Pick<LetterDraft, "header" | "body">;
+
+/** A past motivation, to reuse wording from. */
+export type MotivationSummary = Motivation & {
+  /** Its job's title and company. */
+  title: string;
+  /** Its job has a letter. */
+  letter?: boolean;
+};
+
+export type MotivationsResponse = { motivations: MotivationSummary[] };

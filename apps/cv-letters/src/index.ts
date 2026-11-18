@@ -7,4 +7,5 @@ export * from "./fit.ts";
 export * from "./judge.ts";
 export * from "./review.ts";
 export * from "./lifecycle.ts";
+export * from "./letter.ts";
 export type * from "./view.ts";
