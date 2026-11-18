@@ -1,4 +1,4 @@
-import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, LetterDraft, LetterVersion, Motivation, ReviewFinding } from "@career/core";
+import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, LearnProposal, LetterDraft, LetterVersion, Motivation, ReviewFinding } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -158,3 +158,6 @@ export type MotivationSummary = Motivation & {
 };
 
 export type MotivationsResponse = { motivations: MotivationSummary[] };
+
+/** Learn from sent CVs (roadmap 1.9): open proposals, and what the last decision changed. */
+export type LearnResponse = { proposals: LearnProposal[]; done?: string };

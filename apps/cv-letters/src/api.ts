@@ -20,6 +20,7 @@ import {
   type LetterDeps,
 } from "./letter.ts";
 import { reviewSavedDraft, type ReviewDeps } from "./review.ts";
+import { decideLearn, listLearn } from "./learn.ts";
 import { jobSummary, jobView } from "./fit.ts";
 import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
 
@@ -54,6 +55,10 @@ import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
  *   PUT  /api/cv/jobs/<id>/letter {revision, letter: LetterEdit} → LetterView after saving the edits
  *   POST /api/cv/jobs/<id>/letter/review | approve {revision, accept?} | export {revision} | sent {revision, application?} → LetterView
  *   GET  /api/cv/jobs/<id>/letter/export/docx|pdf, /letter/versions/<n>/docx|pdf → the file, as a download
+ *
+ * Learn from sent CVs (roadmap 1.9):
+ *   GET  /api/cv/learn                → LearnResponse: open wording proposals
+ *   POST /api/cv/learn/<L-id>/accept | decline → LearnResponse after the decision (accept writes the bank)
  */
 
 export type CvDeps = JobDeps & ReviewDeps & ExportDeps & SentDeps & LetterDeps;
@@ -166,6 +171,15 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       return true;
     }
     if (await handleLetterApi(req, res, path, deps)) return true;
+    if (path === "/api/cv/learn" && req.method === "GET") {
+      send(res, 200, listLearn(deps));
+      return true;
+    }
+    const learnPath = path.match(/^\/api\/cv\/learn\/(L-[0-9a-f]{6})\/(accept|decline)$/);
+    if (learnPath && req.method === "POST") {
+      send(res, 200, decideLearn(learnPath[1]!, learnPath[2] as "accept" | "decline", deps));
+      return true;
+    }
     if (path === "/api/cv/applications" && req.method === "GET") {
       send(res, 200, { applications: listApplications(deps) });
       return true;

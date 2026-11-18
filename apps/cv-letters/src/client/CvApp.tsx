@@ -3,6 +3,7 @@ import { AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat
 import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, SetupsResponse, SetupSummary, Verdict } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 import { DraftPage } from "./DraftPage.tsx";
+import { LearnPage } from "./LearnPage.tsx";
 import { LetterPage, MotivationsPage } from "./LetterPage.tsx";
 
 /**
@@ -184,6 +185,11 @@ function JobList() {
       <Section title="Cover letters">
         <p className="cv-muted">
           A letter starts from your motivation for the job. Open a saved job, then Cover letter. <a href={`${CV_BASE}/motivations`}>Your past motivations</a>
+        </p>
+      </Section>
+      <Section title="Learn from sent CVs">
+        <p className="cv-muted">
+          Wordings you improved by hand on sent CVs, proposed as the Claims' new defaults. <a href={`${CV_BASE}/learn`}>Open the proposals</a>
         </p>
       </Section>
       <Section title="Generic CVs">
@@ -412,7 +418,9 @@ export function CvApp({ pathname }: { pathname: string }) {
   const id = jobIdFromPath(pathname);
   const draft = draftJobFromPath(pathname);
   const letter = letterJobFromPath(pathname);
-  const page = /^\/cv\/motivations\/?$/.test(pathname) ? (
+  const page = /^\/cv\/learn\/?$/.test(pathname) ? (
+    <LearnPage />
+  ) : /^\/cv\/motivations\/?$/.test(pathname) ? (
     <MotivationsPage />
   ) : letter ? (
     <LetterPage id={letter} />
