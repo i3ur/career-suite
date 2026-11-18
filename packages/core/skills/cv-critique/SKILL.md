@@ -16,6 +16,17 @@ npm run --silent cv:critique -- <JOB-… | SETUP-…> [--revision N]
 npm run --silent cv:critique -- <file.md> --posting <posting.md> --out <report.md>
 ```
 
+## First, find the data folder
+
+Run `npm run --silent data-root -- --json` and read `state`:
+
+- `ok`: go on; `path` is the data folder.
+- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
+- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
+- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
+
+Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
+
 ## Steps
 
 1. **Pick the CV.** A job CV by its job id (`JOB-…`), a generic CV by its setup id (`SETUP-…`), an approved or sent version with `--revision N` (see `cvs/versions/`), or any Markdown CV file with its posting. Ask only if the user's words fit more than one.
