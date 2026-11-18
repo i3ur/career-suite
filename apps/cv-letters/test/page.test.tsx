@@ -155,3 +155,11 @@ describe("letter pages (roadmap 1.8)", () => {
     expect(passages("First  reason.\nSame passage.\n\n\nSecond reason.\n")).toEqual(["First reason. Same passage.", "Second reason."]);
   });
 });
+
+test("learn page (roadmap 1.9): routed at /cv/learn and linked from /cv", async () => {
+  const { proposalOrigin } = await import("../src/client/LearnPage.tsx");
+  expect(renderToStaticMarkup(<CvApp pathname="/cv/learn" />)).toContain("Learn from sent CVs");
+  expect(renderToStaticMarkup(<CvApp pathname="/cv" />)).toContain("/cv/learn");
+  expect(proposalOrigin({ group: "cv-app", sources: ["CV-X", "CV-Y"] })).toBe("CVs sent from this app: CV-X, CV-Y");
+  expect(proposalOrigin({ group: "unity-staff", sources: ["acme-games"] })).toBe("Career Tracker's unity-staff CVs: acme-games");
+});
