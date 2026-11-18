@@ -9,11 +9,11 @@ An on-demand opinion on how a CV reads for one job (roadmap 1.10). It scores 22 
 
 The user is not a native English speaker. Explain in plain, short sentences.
 
-Commands run from career-suite and read the data folder (career-data):
+Run the commands from career-suite. They find the data folder (career-data) themselves. To get its path, run `npm run --silent data-root`. Paths like `cvs/…` are inside the data folder.
 
 ```
-npm --prefix ~/work/career-suite run --silent cv:critique -- <JOB-… | SETUP-…> [--revision N]
-npm --prefix ~/work/career-suite run --silent cv:critique -- <file.md> --posting <posting.md> --out <report.md>
+npm run --silent cv:critique -- <JOB-… | SETUP-…> [--revision N]
+npm run --silent cv:critique -- <file.md> --posting <posting.md> --out <report.md>
 ```
 
 ## Steps
