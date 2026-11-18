@@ -17,6 +17,8 @@ const deps = (found = true): GapDeps => ({
     ...checkCitations(
       {
         postingFound: found,
+        fewRequirements: false,
+        context: [],
         summary: found ? "Good fit." : "A job list.",
         requirements: found
           ? [

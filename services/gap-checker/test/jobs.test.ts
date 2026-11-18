@@ -34,7 +34,7 @@ function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | un
       const lines = list
         ? list.map((f, i) => ({ ...LINES[i]!, requirement: f.requirement, kind: f.kind }))
         : LINES.map((l) => ({ ...l, requirement: `${l.requirement} (run ${postings.length})` }));
-      return { ...checkCitations({ postingFound: true, summary: "Some fit.", requirements: lines.map((l) => ({ ...l, claimIds: [...l.claimIds] })) }, b), model };
+      return { ...checkCitations({ postingFound: true, summary: "Some fit.", fewRequirements: false, context: list ? [] : [...CONTEXT], requirements: lines.map((l) => ({ ...l, claimIds: [...l.claimIds] })) }, b), model };
     },
     fetchUrl: async (url) => ({ url: url.href, title: "Backend Engineer", text: POSTING, source: "json-ld" }),
     readFile: async (path) => ({ url: path, text: POSTING, source: "file" }),
@@ -44,6 +44,11 @@ function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | un
     today: () => "2026-11-17",
   };
 }
+
+const CONTEXT = [
+  { item: "Run the API", kind: "duty" as const },
+  { item: "Postgres", kind: "stack" as const },
+];
 
 test("guessTitle: fetched title, else the first line", () => {
   expect(guessTitle("\n# Lead Engineer\nmore", undefined)).toBe("Lead Engineer");
@@ -69,8 +74,12 @@ describe("saved jobs", () => {
       { id: "R3", requirement: "Terraform (run 1)", need: "nice" },
     ]);
 
-    // The second check rates that list: same ids, nothing removed.
+    // ...and saved its context with it.
+    expect(readJob(saved.job.id, d.jobsDir())).toMatchObject({ duties: ["Run the API"], stack: ["Postgres"] });
+
+    // The second check rates that list: same ids, nothing removed, the saved context returned.
     const again = await checkSavedJob({ job: saved.job.id }, d);
+    expect(again.report.context).toEqual(CONTEXT);
     expect(d.fixed[1]?.map((f) => f.id)).toEqual(["R1", "R2", "R3"]);
     expect(again.gaps.written.map((g) => g.id)).toEqual(["GAP-ACME-BACKEND-ENGINEER-R2", "GAP-ACME-BACKEND-ENGINEER-R3"]);
     expect(again.gaps.removed).toEqual([]);
