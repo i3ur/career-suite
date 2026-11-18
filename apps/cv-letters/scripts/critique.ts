@@ -4,7 +4,10 @@
  * opinion; nothing in the drafting flow calls it or blocks on it.
  *
  *   npm run cv:critique -- <JOB-… | SETUP-…> [--revision N] [--model ID]
- *   npm run cv:critique -- <file.md> --posting <posting.md> [--out FILE]
+ *   npm run cv:critique -- <file.md> --posting <posting.md> [--title TEXT] [--out FILE]
+ *
+ * --title is the job title for the headline-level check (T1); it defaults to
+ * the job's or setup's title, or the posting's first line.
  *
  * With a job or setup id it reads the draft (or, with --revision, an approved
  * version) from the data folder and writes cvs/critiques/CRITIQUE-<id>-r<n>.md.
@@ -25,13 +28,14 @@ const { values, positionals } = parseArgs({
   options: {
     revision: { type: "string" },
     posting: { type: "string" },
+    title: { type: "string" },
     model: { type: "string" },
     out: { type: "string" },
   },
 });
 const target = positionals[0];
 if (!target) {
-  console.error("Usage: npm run cv:critique -- <JOB-… | SETUP-… | file.md> [--revision N] [--posting FILE] [--model ID] [--out FILE]");
+  console.error("Usage: npm run cv:critique -- <JOB-… | SETUP-… | file.md> [--revision N] [--posting FILE] [--title TEXT] [--model ID] [--out FILE]");
   process.exit(2);
 }
 const model = values.model ?? reviewModel();
@@ -41,6 +45,7 @@ const today = new Date().toISOString().slice(0, 10);
 let cv: string;
 let posting: string | undefined = values.posting && readFileSync(values.posting, "utf8");
 let about: { cv: string; job: string; revision?: number };
+let jobTitle: string | undefined = values.title;
 let out: string | undefined = values.out;
 
 if (existsSync(target)) {
@@ -56,10 +61,12 @@ if (existsSync(target)) {
   if (!posting) {
     if (isSetupId(target)) {
       const setup = readSetup(target);
+      jobTitle ??= setup?.title;
       posting = `A generic CV, not for one posting: judge it as a CV for a typical "${setup?.title ?? target}" role. Rules about the posting's must-haves and domain score 2 unless the CV is off target for that role.`;
     } else {
       const job = readJob(draft.job);
       if (!job) throw new Error(`The draft's job ${draft.job} is not saved.`);
+      jobTitle ??= job.title;
       posting = `${job.title}${job.company ? ` at ${job.company}` : ""}\n\n${job.posting}`;
     }
   }
@@ -68,7 +75,7 @@ if (existsSync(target)) {
 }
 
 console.error(`Critiquing ${about.cv} with ${model} …`);
-const critique = await critiqueCv({ cv, posting, model });
+const critique = await critiqueCv({ cv, posting, model, jobTitle });
 const report = critiqueMarkdown(critique, { ...about, date: today });
 if (out) {
   mkdirSync(join(out, ".."), { recursive: true });
