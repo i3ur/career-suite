@@ -5,6 +5,7 @@
 export * from "./api.ts";
 export * from "./fit.ts";
 export * from "./judge.ts";
+export * from "./critique.ts";
 export * from "./review.ts";
 export * from "./lifecycle.ts";
 export * from "./letter.ts";
