@@ -5,12 +5,17 @@ import { fixedReportSchema, fromFixed, isStructuredOutputFailure, isTooShort, mi
 const line = { requirement: "Go", kind: "must" as const, verdict: "gap" as const, reasoning: "", claimIds: [] };
 
 test("a found posting with under 3 requirements is too short", () => {
-  assert.equal(isTooShort({ postingFound: true, summary: "", requirements: [line] }), true);
-  assert.equal(isTooShort({ postingFound: true, summary: "", requirements: [line, line, line] }), false);
+  assert.equal(isTooShort({ postingFound: true, summary: "", fewRequirements: false, context: [], requirements: [line] }), true);
+  assert.equal(isTooShort({ postingFound: true, summary: "", fewRequirements: false, context: [], requirements: [line, line, line] }), false);
+});
+
+test("a posting that states few requirements is not too short", () => {
+  assert.equal(isTooShort({ postingFound: true, summary: "", fewRequirements: true, context: [], requirements: [line] }), false);
+  assert.equal(isTooShort({ postingFound: true, summary: "", fewRequirements: true, context: [], requirements: [] }), false);
 });
 
 test("a non-posting is never too short", () => {
-  assert.equal(isTooShort({ postingFound: false, summary: "", requirements: [] }), false);
+  assert.equal(isTooShort({ postingFound: false, summary: "", fewRequirements: false, context: [], requirements: [] }), false);
 });
 
 test("isStructuredOutputFailure spots the CLI's schema-retry error only", () => {
@@ -27,11 +32,11 @@ describe("fixed requirement list", () => {
 
   test("the schema only takes the list's ids", () => {
     const schema = fixedReportSchema(["R1", "R2"]);
-    expect(schema.safeParse({ postingFound: true, summary: "s", requirements: [line("R3")] }).success).toBe(false);
+    expect(schema.safeParse({ postingFound: true, summary: "s", fewRequirements: false, context: [], requirements: [line("R3")] }).success).toBe(false);
   });
 
   test("fromFixed keeps the list's wording and order; missingIds names the gaps", () => {
-    const output = { postingFound: true, summary: "s", requirements: [line("R2"), line("R1")] };
+    const output = { postingFound: true, summary: "s", fewRequirements: false, context: [], requirements: [line("R2"), line("R1")] };
     expect(fromFixed(output, fixed).requirements.map((r) => [r.requirement, r.kind])).toEqual([["Go", "must"], ["Kubernetes", "nice"]]);
     expect(missingIds({ ...output, requirements: [line("R2")] }, fixed)).toEqual(["R1"]);
   });

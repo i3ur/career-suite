@@ -33,6 +33,11 @@ async function main(argv: string[]): Promise<void> {
     console.log(`${result.report.requirements.length} requirements; ${written.length} gaps written, ${removed.length} closed by the bank, ${kept.length} closed by you kept.`);
     for (const gap of written) console.log(`  ${gap.verdict === "gap" ? "gap    " : "partial"}  ${gap.need}  ${gap.requirement}`);
     for (const id of removed) console.log(`  removed  ${id}`);
+    const { context } = result.report;
+    for (const kind of ["duty", "stack"] as const) {
+      const items = context.filter((c) => c.kind === kind).map((c) => c.item);
+      if (items.length) console.log(`Context, not rated (${kind === "duty" ? "duties" : "stack"}): ${items.join("; ")}`);
+    }
     console.log(`Fit matrix: fits/${result.fit.id}.md`);
     return;
   }

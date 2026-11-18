@@ -68,6 +68,8 @@ export function deps(): CvDeps {
         ...checkCitations(
           {
             postingFound: true,
+            fewRequirements: false,
+            context: [],
             summary: "Checked.",
             requirements: (list ?? []).map((f) => ({
               requirement: f.requirement,
