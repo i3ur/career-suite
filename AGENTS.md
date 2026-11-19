@@ -1,6 +1,7 @@
 # Agent notes
 
-- Job applications (from an opening to what was sent) go through the `apply` skill once it exists; until then use the skills in `.claude/skills` and say which step has no skill yet.
+- Job applications (from an opening to what was sent) go through the `apply` skill; it names the step skills in order and says which steps have no skill yet.
+- The gap/fit prompt is `packages/core/skills/job-fit/rules.md`, read by `services/gap-checker/src/report.ts`; `services/gap-checker/test/rules.test.ts` holds its hash, so a change there needs a new hash.
 - Approvals are the user's only: wordings, CVs, letters and what was sent. Never write an `approved` field by hand, and never approve for the user.
 - Layout: `home/` (home screen and API, run by `npm start`), `apps/cv-letters`, `apps/evidence-bank`, `packages/core` (`@career/core`), `packages/ui` (`@career/ui`), `services/gap-checker`, `tools/cv-render` (Python). README describes each product and its commands.
 - No personal data in this repo. Tests use the synthetic bank in `packages/core/test/fixtures/sample-bank`; real data is read from the data folder (`CAREER_DATA` or `.career-data`) at run time only.
