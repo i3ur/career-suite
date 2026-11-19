@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `npm run bank -- <command>`
- *   stats [--bank DIR] [--json]              record counts of today's bank
- *   show <ID> [--bank DIR]                   one record or note of today's bank, as JSON
+ *   stats [--bank DIR] [--json]              entity counts of a Bank v2 folder, by kind
+ *   show <ID> [--bank DIR]                   one Bank v2 entity (Claim, Role, note ...), as JSON
  *   check [--bank DIR] [--strict] [--json]   check a Bank v2 folder; exit 1 on errors
  *   fmt [--bank DIR]                         rewrite every Bank v2 entity in canonical form
  *   approve <CLM-ID>... | --all [--bank DIR] stamp Claims' current wordings as approved
@@ -14,13 +14,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { RECORD_KINDS } from "./bank/kinds.ts";
 import { readBank } from "./bank/read.ts";
 import { approveClaims } from "./bank-v2/approve.ts";
 import { checkBank, summarize } from "./bank-v2/check.ts";
 import { convertBank, type ConversionPlan } from "./bank-v2/convert.ts";
 import { serializeEntity } from "./bank-v2/file.ts";
+import { KINDS } from "./bank-v2/kinds.ts";
 import { readBankV2 } from "./bank-v2/read.ts";
+import { bankStats, showEntity } from "./bank-v2/stats.ts";
 import { renderReport } from "./bank-v2/report.ts";
 import { BankFormatError } from "./bank-v2/read.ts";
 import { DataInitError, initDataFolder } from "./data-init.ts";
@@ -52,21 +53,20 @@ function main(argv: string[]): number {
   const bankDir = () => values.bank ?? resolveBankDir();
 
   if (command === "stats") {
-    const bank = readBank(bankDir());
-    const counts = bank.counts();
+    const bank = readBankV2(bankDir());
+    const stats = bankStats(bank);
     if (values.json) {
-      console.log(JSON.stringify({ ...counts, issues: bank.issues.length }, null, 2));
+      console.log(JSON.stringify(stats, null, 2));
       return 0;
     }
-    console.log(`bank: ${bank.dir}`);
-    console.log(`files ${counts.files}, records ${counts.records}, notes ${counts.notes}`);
-    for (const kind of RECORD_KINDS) console.log(`  ${kind.padEnd(12)} ${counts.byKind[kind]}`);
-    for (const issue of bank.issues) console.log(`issue: ${issue.file}:${issue.line} ${issue.message}`);
+    console.log(`bank: ${stats.dir}${stats.format ? ` (${stats.format})` : ""}`);
+    console.log(`entities ${stats.entities}`);
+    for (const kind of KINDS) console.log(`  ${kind.padEnd(10)} ${stats.byKind[kind]}`);
+    for (const issue of bank.issues) console.log(`issue: ${issue.file} ${issue.message}`);
     return 0;
   }
   if (command === "show" && rest[0]) {
-    const bank = readBank(bankDir());
-    const found = bank.get(rest[0]) ?? bank.note(rest[0]);
+    const found = showEntity(readBankV2(bankDir()), rest[0]);
     if (!found) {
       console.error(`not found: ${rest[0]}`);
       return 1;

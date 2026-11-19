@@ -62,6 +62,25 @@ describe("Bank v2 reader", () => {
   });
 });
 
+describe("bank stats and show", () => {
+  const bank = v2.readBankV2(SAMPLE_V2);
+
+  it("stats counts entities by kind", () => {
+    const stats = v2.bankStats(bank);
+    expect(stats.entities).toBe(bank.entities.length);
+    expect(stats.byKind.claim).toBe(readdirSync(join(SAMPLE_V2, "claims")).filter((f) => f.endsWith(".md")).length);
+    expect(stats.byKind.claim).toBeGreaterThan(0);
+    expect(Object.values(stats.byKind).reduce((a, b) => a + b, 0)).toBe(stats.entities);
+  });
+
+  it("show finds a Claim by id, with its file, fields and body", () => {
+    const shown = v2.showEntity(bank, "CLM-SKILL-GO-01");
+    expect(shown).toMatchObject({ id: "CLM-SKILL-GO-01", kind: "claim", file: "claims/CLM-SKILL-GO-01.md" });
+    expect(shown?.fields).toHaveProperty("statement");
+    expect(v2.showEntity(bank, "CLM-NOPE")).toBeUndefined();
+  });
+});
+
 describe("Bank v2 writer", () => {
   it("reading then writing leaves every sample file unchanged", () => {
     for (const entity of v2.readBankV2(SAMPLE_V2).entities) {

@@ -9,3 +9,4 @@ export * from "./check.ts";
 export * from "./approve.ts";
 export * from "./convert.ts";
 export * from "./report.ts";
+export * from "./stats.ts";

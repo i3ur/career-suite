@@ -21,7 +21,7 @@ describe("saveJob", () => {
     const first = saveJob({ title: "Backend Engineer", company: "Acme", url: "https://a.example/1", posting: POSTING, saved: "2026-11-17" }, dir);
     expect(first).toMatchObject({ created: true, job: { id: "JOB-ACME-BACKEND-ENGINEER" } });
     expect(readFileSync(join(dir, "JOB-ACME-BACKEND-ENGINEER.md"), "utf8")).toBe(
-      "---\nid: JOB-ACME-BACKEND-ENGINEER\nkind: job\ntitle: Backend Engineer\ncompany: Acme\nurl: https://a.example/1\nsaved: 2026-11-17\n---\n\n" +
+      "---\nid: JOB-ACME-BACKEND-ENGINEER\nkind: job\ntitle: Backend Engineer\ncompany: Acme\nurl: https://a.example/1\nsaved: 2026-11-17\n---\n\n# Original posting\n\n" +
         POSTING + "\n",
     );
     expect(saveJob({ title: "x", url: "https://a.example/1", posting: "other", saved: "2026-11-18" }, dir).created).toBe(false);
@@ -31,17 +31,48 @@ describe("saveJob", () => {
     expect(readJobs(dir).map((j) => j.id)).toEqual(["JOB-ACME-BACKEND-ENGINEER", "JOB-ACME-BACKEND-ENGINEER-2"]);
   });
 
-  test("a job's requirement list round-trips: R ids as a map, nice ones listed", () => {
+  test("the body keeps the original posting apart from what the check found, and round-trips", () => {
     const dir = tmp();
     const { job } = saveJob({ title: "Lead", posting: POSTING, saved: "2026-11-17" }, dir);
     job.requirements = [
       { id: "R1", requirement: "Go", need: "must" },
       { id: "R2", requirement: "Kubernetes: production", need: "nice" },
+      { id: "R3", requirement: "English", need: "must" },
     ];
+    job.duties = ["Run the API"];
+    job.stack = ["Postgres"];
     writeJob(job, dir);
     const text = readFileSync(join(dir, `${job.id}.md`), "utf8");
-    expect(text).toContain("requirements:\n  R1: Go\n  R2: \"Kubernetes: production\"\nnice:\n  - R2\n");
-    expect(readJob(job.id, dir)?.requirements).toEqual(job.requirements);
+    expect(text).toContain(`---\n\n# Original posting\n\n${POSTING}\n\n# Requirements found by the check\n\n`);
+    expect(text).toContain("## Must-have\n\n- R1: Go\n- R3: English\n\n## Nice-to-have\n\n- R2: Kubernetes: production\n\n## Duties (not rated)\n\n- Run the API\n\n## Stack (not rated)\n\n- Postgres\n");
+    expect(text).not.toContain("requirements:");
+    // Read back in id order, the posting word for word.
+    expect(readJob(job.id, dir)).toEqual(job);
+  });
+
+  test("a posting with its own headings and blank lines comes back unchanged", () => {
+    const dir = tmp();
+    const posting = "Title\n\nhttps://x.example\n\n## Must-have\n\n- R1: looks like a line\n\n# Original posting\n\nend";
+    const { job } = saveJob({ title: "T", posting, saved: "2026-11-17" }, dir);
+    job.requirements = [{ id: "R1", requirement: "Go", need: "must" }];
+    writeJob(job, dir);
+    expect(readJob(job.id, dir)).toMatchObject({ posting, requirements: job.requirements });
+  });
+
+  test("an older job file (list in the frontmatter, bare posting) is still read", () => {
+    const dir = tmp();
+    writeFileSync(
+      join(dir, "JOB-OLD.md"),
+      "---\nid: JOB-OLD\nkind: job\ntitle: Lead\ncompany: \"\"\nurl: \"\"\nsaved: 2026-11-17\nrequirements:\n  R1: Go\n  R2: AWS\nnice:\n  - R2\nduties:\n  - Run the API\nstack: []\n---\n\n" + POSTING + "\n",
+    );
+    expect(readJob("JOB-OLD", dir)).toMatchObject({
+      posting: POSTING,
+      requirements: [
+        { id: "R1", requirement: "Go", need: "must" },
+        { id: "R2", requirement: "AWS", need: "nice" },
+      ],
+      duties: ["Run the API"],
+    });
   });
 });
 

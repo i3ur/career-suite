@@ -7,8 +7,12 @@ import { resolveDataRoot } from "./data-root.ts";
  * Saved jobs and the gap list in the data folder (roadmap 1.2). Same file
  * shape as Bank v2: YAML frontmatter, then a Markdown body.
  *
- *   jobs/JOB-<slug>.md            a saved posting; the body is the posting text.
- *                                 Its first check fixes its requirement list (R1, R2 ...)
+ *   jobs/JOB-<slug>.md            a saved posting. The body has two parts: "# Original posting"
+ *                                 (the employer's text, word for word: what the check reads) and,
+ *                                 after the first check, "# Requirements found by the check"
+ *                                 (R1, R2 ... under Must-have and Nice-to-have, then the duties and
+ *                                 stack, not rated). Older files keep the list in the frontmatter
+ *                                 and the bare posting as the body; both are read.
  *   gaps/GAP-<job>-R<n>.md        one requirement of a saved job the bank does not
  *                                 (or only partly) show; the body is Gap Checker's reasoning
  *   fits/FIT-<job>.md             the job's fit matrix from its latest check (roadmap 1.3):
@@ -57,7 +61,7 @@ export type Gap = {
   reasoning: string;
 };
 
-const JOB_ORDER = ["title", "company", "url", "saved", "requirements", "nice", "duties", "stack"] as const;
+const JOB_ORDER = ["title", "company", "url", "saved"] as const;
 const GAP_ORDER = ["job", "ref", "requirement", "need", "verdict", "status", "found", "checked", "claims"] as const;
 
 export function jobsDir(dataRoot: string = resolveDataRoot()): string {
@@ -115,33 +119,96 @@ function entityFiles(dir: string): { path: string; entity: EntityFile }[] {
 
 // ---------------------------------------------------------------- jobs
 
+const POSTING_HEADING = "# Original posting";
+const FOUND_HEADING = "# Requirements found by the check";
+const FOUND_NOTE =
+  "Made by the check's model call from the posting above; not the employer's words. Fix lines with `npm run jobs -- requirements`. The check rates these lines, by id.";
+const SECTIONS = { must: "## Must-have", nice: "## Nice-to-have", duties: "## Duties (not rated)", stack: "## Stack (not rated)" } as const;
+
+/** One line of text: a list item never spans lines. */
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** The job file's body: the original posting, then what the check found. */
+export function jobBody(job: Job): string {
+  const parts = [`${POSTING_HEADING}\n\n${job.posting.trim()}`];
+  const requirements = job.requirements ?? [];
+  if (requirements.length || job.duties?.length || job.stack?.length) {
+    const section = (heading: string, items: string[]) => (items.length ? [`${heading}\n\n${items.join("\n")}`] : []);
+    parts.push(
+      [
+        FOUND_HEADING,
+        FOUND_NOTE,
+        ...section(SECTIONS.must, requirements.filter((r) => r.need === "must").map((r) => `- ${r.id}: ${oneLine(r.requirement)}`)),
+        ...section(SECTIONS.nice, requirements.filter((r) => r.need === "nice").map((r) => `- ${r.id}: ${oneLine(r.requirement)}`)),
+        ...section(SECTIONS.duties, (job.duties ?? []).map((d) => `- ${oneLine(d)}`)),
+        ...section(SECTIONS.stack, (job.stack ?? []).map((d) => `- ${oneLine(d)}`)),
+      ].join("\n\n"),
+    );
+  }
+  return parts.join("\n\n");
+}
+
+type BodyParts = Pick<Job, "posting" | "requirements" | "duties" | "stack">;
+
+/** Reads a body that jobBody wrote; undefined for an older file whose body is the bare posting. */
+export function parseJobBody(body: string): BodyParts | undefined {
+  if (!body.startsWith(`${POSTING_HEADING}\n`)) return undefined;
+  const marker = `\n${FOUND_HEADING}\n`;
+  const at = body.lastIndexOf(marker);
+  if (at < 0) return { posting: body.slice(POSTING_HEADING.length).trim() };
+  const posting = body.slice(POSTING_HEADING.length, at).trim();
+  const requirements: JobRequirement[] = [];
+  const duties: string[] = [];
+  const stack: string[] = [];
+  let current: keyof typeof SECTIONS | undefined;
+  for (const line of body.slice(at + marker.length).split("\n")) {
+    const heading = (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).find((k) => SECTIONS[k] === line.trim());
+    if (heading) {
+      current = heading;
+      continue;
+    }
+    const item = /^- (.*)$/.exec(line.trim())?.[1];
+    if (!item || !current) continue;
+    if (current === "duties") duties.push(item);
+    else if (current === "stack") stack.push(item);
+    else {
+      const m = /^(R\d+): (.*)$/.exec(item);
+      if (m) requirements.push({ id: m[1]!, requirement: m[2]!, need: current });
+    }
+  }
+  // By id, so a list keeps its order across the Must-have / Nice-to-have split.
+  requirements.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  return {
+    posting,
+    requirements: requirements.length ? requirements : undefined,
+    duties: duties.length ? duties : undefined,
+    stack: stack.length ? stack : undefined,
+  };
+}
+
 export function jobToEntity(job: Job): EntityFile {
   return {
     id: job.id,
     kind: "job",
-    fields: {
-      title: job.title,
-      company: job.company ?? "",
-      url: job.url ?? "",
-      saved: job.saved,
-      // R1: text, R2: text ...; `nice` lists the ids that are nice-to-have, the rest are musts.
-      requirements: Object.fromEntries((job.requirements ?? []).map((r) => [r.id, r.requirement])),
-      nice: (job.requirements ?? []).filter((r) => r.need === "nice").map((r) => r.id),
-      duties: job.duties ?? [],
-      stack: job.stack ?? [],
-    },
-    body: job.posting,
+    fields: { title: job.title, company: job.company ?? "", url: job.url ?? "", saved: job.saved },
+    body: jobBody(job),
   };
 }
 
 export function entityToJob(entity: EntityFile): Job {
   const { fields } = entity;
-  return {
+  const head = {
     id: entity.id,
     title: text(fields, "title") ?? entity.id,
     company: text(fields, "company"),
     url: text(fields, "url"),
     saved: text(fields, "saved") ?? "",
+  };
+  const parts = parseJobBody(entity.body);
+  if (parts) return { ...head, ...parts };
+  // An older file: the list in the frontmatter, the body the bare posting.
+  return {
+    ...head,
     requirements: requirementsOf(fields),
     duties: list(fields, "duties"),
     stack: list(fields, "stack"),

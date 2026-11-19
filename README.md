@@ -32,8 +32,8 @@ npm run status                # what runs: the home screen and each tool, with p
 npm run stop                  # stop the home screen and every tool it started (-- gap-checker: just that tool)
 npm run gap                   # Gap Checker service at http://127.0.0.1:4310 (see below)
 npm run check                 # typecheck + tests + the renderer's Python tests; run before every commit
-npm run bank -- stats         # record counts of the bank in the data folder
-npm run bank -- show CLM-...  # one record or note as JSON
+npm run bank -- stats         # entity counts of the Bank v2 bank in the data folder, by kind
+npm run bank -- show CLM-...  # one Bank v2 entity (Claim, Role, note ...) as JSON
 npm run bank:compare          # TypeScript reader vs Career Tracker's Python validator, record by record
 npm run bank -- check --bank DIR             # check a Bank v2 folder (exit 1 on errors; --strict: a missing or unapproved wording is an error)
 npm run bank -- approve CLM-... --bank DIR   # stamp a Claim's current wordings as approved (--all: every Claim with wordings)
@@ -92,13 +92,18 @@ API under `/api/cv` (`apps/cv-letters/src/api.ts`): `GET /jobs`, `POST /jobs {po
 Saved jobs and the gap list (roadmap 1.2) also work without the service:
 
 ```
-npm run jobs -- save <URL | file | text> [--title T] [--company C]
+npm run jobs -- save <URL | file | text> [--title T] [--company C] [--url U]
 npm run jobs -- check JOB-…            # writes gaps/GAP-…-R<n>.md
 npm run jobs -- list
 npm run jobs -- gaps [JOB-…]
+npm run jobs -- show JOB-…             # requirement list and latest fit, no model call
+npm run jobs -- requirements JOB-… --set list.json   # replace the list: [{id?, requirement, need?}]
+npm run jobs -- fmt                   # rewrite older job files in the two-part layout
 ```
 
-Each check also writes the job's fit matrix, `fits/FIT-<job>.md`: every requirement's verdict, the Claims behind it and the reasoning, strong lines included. A job's first check saves its requirement list into the job file (`requirements: {R1: …}`, `nice: [R…]`); later checks rate that same list instead of reading the posting again, so a requirement keeps its R number. A check writes one gap file per requirement rated `gap` or `partial`, named `GAP-<job>-R<n>`; a gap seen before keeps its first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
+Every `jobs` command takes `--json` (for the `job-create-jd`, `job-reqs` and `job-fit` skills). `requirements --set` keeps the id of each line that has one, gives a new line the next free `R<n>` (a dropped id is never reused), and the next check rates the new list; its open gap for a dropped line is removed then. The gap/fit prompt is in `packages/core/skills/job-fit/rules.md`; the code reads it from there.
+
+Each check also writes the job's fit matrix, `fits/FIT-<job>.md`: every requirement's verdict, the Claims behind it and the reasoning, strong lines included. A job file has two parts under headings: `# Original posting` (the employer's text, word for word; the check reads only this) and, after the first check, `# Requirements found by the check` (`- R1: …` lines under `## Must-have` and `## Nice-to-have`, then the duties and stack, not rated). Older job files keep the list in the frontmatter and are still read. A job's first check saves its requirement list; later checks rate that same list instead of reading the posting again, so a requirement keeps its R number. A check writes one gap file per requirement rated `gap` or `partial`, named `GAP-<job>-R<n>`; a gap seen before keeps its first-found date, open gaps the bank now covers are removed, and gaps you closed (`status: closed`) are left alone. The format lives in `@career/core` (`jobs.ts`): `saveJob`, `readJobs`, `readGaps`, `writeJobGaps`.
 
 It listens on 127.0.0.1 only. Settings: `GAP_MODE` (`local`, the default: `claude -p` on your Claude login; `remote`: Anthropic API, needs `ANTHROPIC_API_KEY`), `GAP_MODEL` (default model), `GAP_SERVICE_PORT` (4310), `BANK_PATH` (else `bank/` in the data folder).
 
