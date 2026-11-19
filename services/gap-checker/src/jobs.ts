@@ -1,4 +1,6 @@
-import { fitId, fitsDir, gapsDir, jobsDir, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type Gap, type GapWrite, type Job } from "@career/core";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fitId, fitsDir, gapsDir, jobsDir, readFit, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type FitVerdict, type Gap, type GapWrite, type Job, type JobRequirement } from "@career/core";
 import { isModelId } from "./models.ts";
 import { checkGaps, defaultDeps, GapError, resolvePosting, type GapDeps, type GapResponse } from "./service.ts";
 
@@ -25,7 +27,7 @@ export const defaultJobDeps: JobDeps = {
   today: () => new Date().toLocaleDateString("en-CA"),
 };
 
-export type SaveJobRequest = { posting?: unknown; title?: unknown; company?: unknown };
+export type SaveJobRequest = { posting?: unknown; title?: unknown; company?: unknown; url?: unknown };
 
 function optionalText(value: unknown, name: string): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
@@ -45,8 +47,11 @@ export async function saveJobPosting(
 ): Promise<{ job: Job; created: boolean }> {
   const title = optionalText(request.title, "title");
   const company = optionalText(request.company, "company");
+  const given = optionalText(request.url, "url");
+  if (given && !/^https?:\/\/\S+$/.test(given)) throw new GapError("url must be an http(s) link.", 400);
   const { posting, fetched } = await resolvePosting(request.posting, deps);
-  const url = fetched && fetched.source !== "file" ? fetched.url : undefined;
+  // A posting read from a file (a JD file) keeps the link it came from when one is given.
+  const url = given ?? (fetched && fetched.source !== "file" ? fetched.url : undefined);
   return saveJob(
     { title: title ?? guessTitle(posting, fetched?.title), company, url, posting, saved: deps.today() },
     deps.jobsDir(),
@@ -123,4 +128,108 @@ export function listJobs(deps: Pick<JobDeps, "jobsDir"> = defaultJobDeps): Omit<
 
 export function listGaps(deps: Pick<JobDeps, "gapsDir"> = defaultJobDeps): Gap[] {
   return readGaps(deps.gapsDir());
+}
+
+function savedJob(id: unknown, deps: Pick<JobDeps, "jobsDir">): Job {
+  if (typeof id !== "string" || !/^JOB-[A-Z0-9-]+$/.test(id)) throw new GapError("Give a saved job id (JOB-...).", 400);
+  const job = readJob(id, deps.jobsDir());
+  if (!job) throw new GapError(`No saved job ${id}.`, 404);
+  return job;
+}
+
+/** One requirement with its latest verdict, as `jobs show` prints it. */
+export type JobFitLine = {
+  ref: string;
+  requirement: string;
+  need: "must" | "nice";
+  /** None when the latest check did not rate this line (the list changed since). */
+  verdict?: FitVerdict;
+  claims: string[];
+  reasoning: string;
+  /** The gap file this line has in gaps/, if any. */
+  gap?: { id: string; status: Gap["status"] };
+};
+
+export type JobShow = {
+  job: Omit<Job, "posting">;
+  /** The latest check, if the job has one. */
+  fit?: {
+    checked: string;
+    model?: string;
+    summary: string;
+    /** True when the requirement list changed after this check: check again. */
+    stale: boolean;
+    lines: JobFitLine[];
+  };
+};
+
+/** A saved job, its requirement list and its latest fit, without a model call. */
+export function showJob(id: unknown, deps: Pick<JobDeps, "jobsDir" | "fitsDir" | "gapsDir"> = defaultJobDeps): JobShow {
+  const { posting: _posting, ...job } = savedJob(id, deps);
+  const fit = readFit(job.id, deps.fitsDir());
+  if (!fit) return { job };
+  const byRef = new Map(fit.lines.map((l) => [l.ref, l]));
+  const gaps = new Map(readGaps(deps.gapsDir()).filter((g) => g.job === job.id).map((g) => [g.ref, g]));
+  const requirements = job.requirements ?? [];
+  const lines = requirements.map((r): JobFitLine => {
+    const line = byRef.get(r.id);
+    const gap = line && line.verdict !== "strong" ? gaps.get(r.id) : undefined;
+    return {
+      ref: r.id,
+      requirement: r.requirement,
+      need: r.need,
+      verdict: line?.verdict,
+      claims: line?.claims ?? [],
+      reasoning: line?.reasoning ?? "",
+      ...(gap ? { gap: { id: gap.id, status: gap.status } } : {}),
+    };
+  });
+  const stale = requirements.length !== fit.lines.length || lines.some((l) => !l.verdict);
+  return { job, fit: { checked: fit.checked, model: fit.model, summary: fit.summary, stale, lines } };
+}
+
+export type RequirementInput = { id?: unknown; requirement?: unknown; need?: unknown };
+
+/**
+ * Replaces a saved job's requirement list with the user's fixed one. A line
+ * that keeps its id keeps its gap file; a new line (no id) gets the next free
+ * R<n>; a line left out loses its open gap at the next check. The latest fit
+ * no longer matches until the job is checked again.
+ */
+export function setRequirements(id: unknown, input: unknown, deps: Pick<JobDeps, "jobsDir"> = defaultJobDeps): Job {
+  const job = savedJob(id, deps);
+  if (!Array.isArray(input) || input.length === 0) throw new GapError("Give the requirement list as a JSON array of {id?, requirement, need?}.", 400);
+  const items = input as RequirementInput[];
+  const used = new Set<string>();
+  for (const item of items) {
+    if (item.id === undefined) continue;
+    if (typeof item.id !== "string" || !/^R[1-9]\d*$/.test(item.id)) throw new GapError(`Requirement id must be R1, R2 ... got ${JSON.stringify(item.id)}.`, 400);
+    if (used.has(item.id)) throw new GapError(`Requirement id ${item.id} appears twice.`, 400);
+    used.add(item.id);
+  }
+  const taken = [...used, ...(job.requirements ?? []).map((r) => r.id)].map((r) => Number(r.slice(1)));
+  let next = Math.max(0, ...taken) + 1;
+  job.requirements = items.map((item): JobRequirement => {
+    if (typeof item.requirement !== "string" || !item.requirement.trim()) throw new GapError("Every requirement needs its text.", 400);
+    if (item.need !== undefined && item.need !== "must" && item.need !== "nice") throw new GapError(`need must be "must" or "nice", got ${JSON.stringify(item.need)}.`, 400);
+    return {
+      id: typeof item.id === "string" ? item.id : `R${next++}`,
+      requirement: item.requirement.trim(),
+      need: item.need === "nice" ? "nice" : "must",
+    };
+  });
+  writeJob(job, deps.jobsDir());
+  return job;
+}
+
+/** Rewrites every job file in today's layout; returns the ids whose file changed. Content stays the same. */
+export function formatJobs(deps: Pick<JobDeps, "jobsDir"> = defaultJobDeps): string[] {
+  const dir = deps.jobsDir();
+  if (!existsSync(dir)) return [];
+  return readJobs(dir).flatMap((job) => {
+    const path = join(dir, `${job.id}.md`);
+    const before = readFileSync(path, "utf8");
+    writeJob(job, dir);
+    return readFileSync(path, "utf8") === before ? [] : [job.id];
+  });
 }

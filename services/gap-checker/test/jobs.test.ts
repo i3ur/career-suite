@@ -1,11 +1,11 @@
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { GapBank } from "../src/bank.ts";
 import { checkCitations } from "../src/citations.ts";
-import { checkSavedJob, guessTitle, saveJobPosting, type JobDeps } from "../src/jobs.ts";
+import { checkSavedJob, formatJobs, guessTitle, saveJobPosting, setRequirements, showJob, type JobDeps } from "../src/jobs.ts";
 import type { FixedRequirement } from "../src/report.ts";
 import { readFit, readJob } from "@career/core";
 import { createGapServer } from "../src/server.ts";
@@ -102,6 +102,13 @@ describe("saved jobs", () => {
     expect(job.title).toBe("Backend Engineer at Acme");
   });
 
+  test("a file keeps the link given with --url; a bad link is refused", async () => {
+    const d = deps();
+    const { job } = await saveJobPosting({ posting: "/tmp/jd.md", url: "https://jobs.example/42", title: "Backend Engineer", company: "Acme" }, d);
+    expect(job).toMatchObject({ id: "JOB-ACME-BACKEND-ENGINEER", url: "https://jobs.example/42" });
+    await expect(saveJobPosting({ posting: "/tmp/jd.md", url: "jobs.example" }, deps())).rejects.toMatchObject({ status: 400 });
+  });
+
   test.each([
     [{ job: "nope" }, 400],
     [{ job: "JOB-MISSING" }, 404],
@@ -109,6 +116,70 @@ describe("saved jobs", () => {
   ])("bad check request %#", async (request, status) => {
     await expect(checkSavedJob(request, deps())).rejects.toMatchObject({ status });
   });
+});
+
+describe("show and fix the requirement list", () => {
+  test("show before and after a check; a fixed list keeps ids, adds new ones, and the next check rates it", async () => {
+    const d = deps();
+    const { job } = await saveJobPosting({ posting: "https://jobs.example/42", company: "Acme" }, d);
+    expect(showJob(job.id, d)).toEqual({ job: expect.objectContaining({ id: job.id }) });
+    expect(showJob(job.id, d).job).not.toHaveProperty("posting");
+
+    await checkSavedJob({ job: job.id }, d);
+    const shown = showJob(job.id, d);
+    expect(shown.fit?.stale).toBe(false);
+    expect(shown.fit?.lines.map((l) => [l.ref, l.verdict, l.gap?.id])).toEqual([
+      ["R1", "strong", undefined],
+      ["R2", "gap", "GAP-ACME-BACKEND-ENGINEER-R2"],
+      ["R3", "gap", "GAP-ACME-BACKEND-ENGINEER-R3"],
+    ]);
+
+    // Drop R2, reword R1, add a line: R1 keeps its id, the new line is R4 (R2 is never reused).
+    const fixed = setRequirements(job.id, [
+      { id: "R1", requirement: "Go, 3+ years" },
+      { id: "R3", requirement: "Terraform", need: "nice" },
+      { requirement: "English" },
+    ], d);
+    expect(fixed.requirements).toEqual([
+      { id: "R1", requirement: "Go, 3+ years", need: "must" },
+      { id: "R3", requirement: "Terraform", need: "nice" },
+      { id: "R4", requirement: "English", need: "must" },
+    ]);
+    expect(readJob(job.id, d.jobsDir())?.posting).toBe(POSTING);
+    expect(showJob(job.id, d).fit?.stale).toBe(true);
+
+    const again = await checkSavedJob({ job: job.id }, d);
+    expect(d.fixed[1]?.map((f) => [f.id, f.requirement])).toEqual([["R1", "Go, 3+ years"], ["R3", "Terraform"], ["R4", "English"]]);
+    expect(again.gaps.removed).toEqual(["GAP-ACME-BACKEND-ENGINEER-R2"]);
+    expect(showJob(job.id, d).fit?.stale).toBe(false);
+  });
+
+  test.each([
+    [[], /JSON array/],
+    [[{ requirement: " " }], /text/],
+    [[{ id: "R1", requirement: "a" }, { id: "R1", requirement: "b" }], /twice/],
+    [[{ id: "X1", requirement: "a" }], /R1, R2/],
+    [[{ requirement: "a", need: "maybe" }], /need/],
+  ])("bad requirement list %#", async (input, message) => {
+    const d = deps();
+    const { job } = await saveJobPosting({ posting: "https://jobs.example/42" }, d);
+    expect(() => setRequirements(job.id, input, d)).toThrow(message);
+  });
+});
+
+test("fmt rewrites an older job file in today's layout, same content; a second run changes nothing", () => {
+  const d = deps();
+  mkdirSync(d.jobsDir(), { recursive: true });
+  writeFileSync(join(d.jobsDir(), "JOB-OLD.md"), `---\nid: JOB-OLD\nkind: job\ntitle: Lead\ncompany: ""\nurl: ""\nsaved: 2026-11-17\nrequirements:\n  R1: Go\nnice: []\nduties: []\nstack: []\n---\n\n${POSTING}\n`);
+  const pick = () => {
+    const job = readJob("JOB-OLD", d.jobsDir())!;
+    return { title: job.title, saved: job.saved, posting: job.posting, requirements: job.requirements };
+  };
+  const before = pick();
+  expect(formatJobs(d)).toEqual(["JOB-OLD"]);
+  expect(pick()).toEqual(before);
+  expect(readFileSync(join(d.jobsDir(), "JOB-OLD.md"), "utf8")).toContain("# Original posting\n\n");
+  expect(formatJobs(d)).toEqual([]);
 });
 
 describe("HTTP", () => {
