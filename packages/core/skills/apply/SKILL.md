@@ -35,11 +35,10 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
 | 6 | "Make the CV" | Draft from the fit, run the review | `cv-draft` |
 | 7 | Asks for changes; maybe a critique | Edit; review again until the user is happy | `cv-edit`, `cv-critique` |
 | 8 | Approves the CV | Save the version, export PDF and DOCX | `cv-export` |
-| 9 | Says why this company, if a letter is needed | Write and review the letter; the user approves; export | `letter` (not built yet) |
+| 9 | Says why this company, if a letter is needed | Save the motivation in the user's words; write and review the letter; the user approves; export | `letter` |
 | 10 | Submits on the employer's site | Nothing | — |
-| 11 | "I sent it", names the application | Mark the CV and letter as sent | `mark-sent` (not built yet) |
-
-Steps 9 and 11 have no skill yet. For them, say so in one line. Then say what the user can do instead: they work in the CV app today (`npm start`, then the CV page). Do not invent a command for them.
+| 11 | "I sent it", names the application | Mark the CV and letter as sent, linked to the application folder | `mark-sent` |
+| later | Wants to see what sent CVs teach | Propose new first wordings; accept or decline on the user's yes | `cv-learn` |
 
 ## When to stop or skip
 
@@ -49,8 +48,9 @@ Steps 9 and 11 have no skill yet. For them, say so in one line. Then say what th
 - **Step 4**: skip when the user has no real story behind a gap, or wants to apply as is. Never write a Claim from a guess; only from facts the user tells you. `bank-claim` says when a story is not real evidence. After new Claims: step 5 for the new printed Claims (they have no wording yet), then `job-fit` again before step 6.
 - **Step 5**: skip when no Claim the CV will use is missing a wording or has a changed one. Otherwise the CV cannot use those Claims.
 - **Step 7**: the critique (`cv-critique`) runs only on the user's yes. After a review with no code finding, `cv-edit` asks: "Do you want to run a critique?" The user can also ask for it at any time.
-- **Step 9**: skip when the user says no letter is needed.
-- **Step 11**: only when the user says it was sent.
+- **Step 9**: skip when the user says no letter is needed. `letter` asks; never skip it on your own. The motivation is the user's words: never invent a reason.
+- **Step 11**: only when the user says it was sent. Marking sent needs the user's yes for those revisions.
+- **Learn**: after step 11, only when there are open proposals and the user wants to look. The bank changes only on the user's yes.
 
 The user can start at any step ("I saved the job already, check the fit"). Find the job with `npm run --silent jobs -- list --json` and go on from there.
 

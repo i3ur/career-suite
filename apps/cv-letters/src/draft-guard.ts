@@ -1,19 +1,20 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cvsDir, DataRootError, lettersDir, resolveDataRoot, SUITE_ROOT } from "@career/core";
+import { cvsDir, DataRootError, lettersDir, motivationsDir, resolveDataRoot, SUITE_ROOT } from "@career/core";
 
 /**
  * Claude Code PreToolUse hook (see .claude/settings.json): stops Edit, Write,
- * MultiEdit and NotebookEdit on CV and letter files in the data folder. Those
- * change only through `npm run cv`, so every change is a new revision that the
- * review sees. Bash writes are not caught here.
+ * MultiEdit and NotebookEdit on CV, letter and motivation files in the data
+ * folder. Those change only through `npm run cv`, so every change is a new
+ * revision that the review sees, and a motivation is saved only as the user
+ * said it. Bash writes are not caught here.
  */
 
 export const GUARD_MESSAGE =
   "CV and letter files change only through npm run cv: draft show <id> --edit, change that file, then draft save <id> --file " +
-  "(letter show/letter save for letters). Every save makes a new revision, and the review checks it. " +
-  "Do not edit files in cvs/ or the letters folder directly.";
+  "(letter show/letter save for letters; motivation save for a motivation). Every save makes a new revision, and the review checks it. " +
+  "Do not edit files in cvs/, the letters folder or motivations/ directly.";
 
 /** The real path of `path`: realpath of its nearest existing ancestor, with the rest appended. */
 export function realPath(path: string): string {
@@ -41,12 +42,12 @@ function inside(file: string, dir: string): boolean {
   return f.startsWith(d);
 }
 
-/** The block message when `filePath` is in the data folder's cvs/ or letters folder; undefined to allow. */
+/** The block message when `filePath` is in the data folder's cvs/, letters or motivations folder; undefined to allow. */
 export function guardMessage(filePath: string, dataRoot: string | undefined, cwd: string = process.cwd()): string | undefined {
   if (!dataRoot || !filePath) return undefined;
   const file = realPath(isAbsolute(filePath) ? filePath : resolve(cwd, filePath));
   const root = realPath(dataRoot);
-  const guarded = [cvsDir(root), lettersDir(root)];
+  const guarded = [cvsDir(root), lettersDir(root), motivationsDir(root)];
   return guarded.some((dir) => inside(file, dir)) ? GUARD_MESSAGE : undefined;
 }
 
