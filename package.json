@@ -26,6 +26,7 @@
     "data-root": "tsx packages/core/scripts/data-root.ts",
     "bank:compare": "tsx packages/core/scripts/compare-with-python.ts",
     "schemas": "tsx packages/core/scripts/write-schemas.ts",
+    "cv": "tsx apps/cv-letters/src/cli.ts",
     "cv:review-eval": "tsx apps/cv-letters/scripts/review-eval.ts",
     "cv:critique": "tsx apps/cv-letters/scripts/critique.ts",
     "cv:critique-eval": "tsx apps/cv-letters/scripts/critique-eval.ts",
