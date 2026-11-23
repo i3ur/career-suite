@@ -32,14 +32,14 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
 | 3 | Decides: apply or not | Give a short verdict: must-haves covered, main risks | `job-fit` |
 | 4 | Tells the story behind a gap, only if real | Add a Claim and a note, check the fit again | `bank-claim` (not built yet) |
 | 5 | Approves each wording | Propose wordings, stamp them | `bank-wording` |
-| 6 | "Make the CV" | Draft from the fit, run the review | `cv-draft` (not built yet) |
-| 7 | Asks for changes; maybe a critique | Edit; review again until the user is happy | `cv-edit` (not built yet), `cv-critique` |
-| 8 | Approves the CV | Save the version, export PDF and DOCX | `cv-export` (not built yet) |
+| 6 | "Make the CV" | Draft from the fit, run the review | `cv-draft` |
+| 7 | Asks for changes; maybe a critique | Edit; review again until the user is happy | `cv-edit`, `cv-critique` |
+| 8 | Approves the CV | Save the version, export PDF and DOCX | `cv-export` |
 | 9 | Says why this company, if a letter is needed | Write and review the letter; the user approves; export | `letter` (not built yet) |
 | 10 | Submits on the employer's site | Nothing | — |
 | 11 | "I sent it", names the application | Mark the CV and letter as sent | `mark-sent` (not built yet) |
 
-For a step whose skill is not built yet, say so in one line. Then say what the user can do instead: steps 6–9 and 11 work in the CV app today (`npm start`, then the CV page); step 4 is a Claim file written by hand in `bank/claims/` and checked with `npm run bank -- check`. Do not invent a command for it.
+Steps 4, 9 and 11 have no skill yet. For them, say so in one line. Then say what the user can do instead: steps 9 and 11 work in the CV app today (`npm start`, then the CV page); step 4 is a Claim file written by hand in `bank/claims/` and checked with `npm run bank -- check`. Do not invent a command for them.
 
 ## When to stop or skip
 
@@ -48,7 +48,7 @@ For a step whose skill is not built yet, say so in one line. Then say what the u
 - **Step 3**: the user says no: stop. The gaps are already in the learning list (`gaps/` in the data folder); `job-fit` says this. The user is not sure: answer questions, then ask again. Never decide for the user.
 - **Step 4**: skip when the user has no real story behind a gap, or wants to apply as is. Never write a Claim from a guess; only from facts the user tells you. After new Claims, run `job-fit` again before step 6.
 - **Step 5**: skip when no Claim the CV will use is missing a wording or has a changed one. Otherwise the CV cannot use those Claims.
-- **Step 7**: the critique (`cv-critique`) runs only when the user asks for it.
+- **Step 7**: the critique (`cv-critique`) runs only on the user's yes. After a review with no code finding, `cv-edit` asks: "Do you want to run a critique?" The user can also ask for it at any time.
 - **Step 9**: skip when the user says no letter is needed.
 - **Step 11**: only when the user says it was sent.
 
