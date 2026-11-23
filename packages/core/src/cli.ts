@@ -6,6 +6,8 @@
  *   check [--bank DIR] [--strict] [--json]   check a Bank v2 folder; exit 1 on errors
  *   fmt [--bank DIR]                         rewrite every Bank v2 entity in canonical form
  *   approve <CLM-ID>... | --all [--bank DIR] stamp Claims' current wordings as approved
+ *   new claim --from FILE [--dry-run] [--bank DIR] [--json]
+ *                                            add one Claim and the note it cites (bank-claim skill); no wording, no approval
  *   convert --to DIR [--bank DIR] [--plan FILE]
  *                                            convert today's bank into Bank v2 under DIR, with REPORT.md
  *   init <DIR>                               make a new data folder with an empty Bank v2, and git init it
@@ -20,6 +22,7 @@ import { checkBank, summarize } from "./bank-v2/check.ts";
 import { convertBank, type ConversionPlan } from "./bank-v2/convert.ts";
 import { serializeEntity } from "./bank-v2/file.ts";
 import { KINDS } from "./bank-v2/kinds.ts";
+import { newClaim, NewClaimError, type NewClaimInput } from "./bank-v2/new.ts";
 import { readBankV2 } from "./bank-v2/read.ts";
 import { bankStats, showEntity } from "./bank-v2/stats.ts";
 import { renderReport } from "./bank-v2/report.ts";
@@ -33,6 +36,7 @@ const USAGE = `usage:
   bank check [--bank DIR] [--strict] [--json]
   bank fmt [--bank DIR]
   bank approve <CLM-ID>... | --all [--bank DIR]
+  bank new claim --from FILE [--dry-run] [--bank DIR] [--json]
   bank convert --to DIR [--bank DIR] [--plan FILE]
   bank init <DIR>`;
 
@@ -47,6 +51,8 @@ function main(argv: string[]): number {
       all: { type: "boolean", default: false },
       to: { type: "string" },
       plan: { type: "string" },
+      from: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
     },
   });
   const [command, ...rest] = positionals;
@@ -105,6 +111,28 @@ function main(argv: string[]): number {
     for (const { id, reason } of result.refused) console.error(`not approved ${id}: ${reason}`);
     console.log(`bank approve: ${result.approved.length} stamped, ${result.unchanged.length} already current, ${result.refused.length} refused`);
     return result.refused.length > 0 ? 1 : 0;
+  }
+  if (command === "new" && rest[0] === "claim" && rest.length === 1 && values.from) {
+    const input = JSON.parse(readFileSync(values.from, "utf8")) as NewClaimInput;
+    const dryRun = values["dry-run"];
+    let result;
+    try {
+      result = newClaim(bankDir(), input, { dryRun });
+    } catch (error) {
+      if (!(error instanceof NewClaimError)) throw error;
+      if (values.json) console.log(JSON.stringify({ ok: false, problems: error.problems }, null, 2));
+      else for (const problem of error.problems) console.error(`bank new claim: ${problem}`);
+      console.error("bank new claim: nothing written");
+      return 1;
+    }
+    const { claim, note, texts, written } = result;
+    if (values.json) {
+      console.log(JSON.stringify({ ok: true, written, claim: { id: claim.id, file: claim.file }, note: { id: note.id, file: note.file }, texts }, null, 2));
+      return 0;
+    }
+    console.log(`# ${note.file}\n${texts.note}\n# ${claim.file}\n${texts.claim}`);
+    console.log(written ? `bank new claim: wrote ${claim.id} and ${note.id}` : "bank new claim: dry run, nothing written");
+    return 0;
   }
   if (command === "convert" && values.to) {
     const old = readBank(bankDir());
