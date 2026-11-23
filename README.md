@@ -34,7 +34,6 @@ npm run gap                   # Gap Checker service at http://127.0.0.1:4310 (se
 npm run check                 # typecheck + tests + the renderer's Python tests; run before every commit
 npm run bank -- stats         # entity counts of the Bank v2 bank in the data folder, by kind
 npm run bank -- show CLM-...  # one Bank v2 entity (Claim, Role, note ...) as JSON
-npm run bank:compare          # TypeScript reader vs Career Tracker's Python validator, record by record
 npm run bank -- check --bank DIR             # check a Bank v2 folder (exit 1 on errors; --strict: a missing or unapproved wording is an error)
 npm run bank -- approve CLM-... --bank DIR   # stamp a Claim's current wordings as approved (--all: every Claim with wordings)
 npm run bank -- fmt --bank DIR               # rewrite Bank v2 files in canonical form
@@ -45,7 +44,7 @@ npm run --silent data-root -- --json         # data folder state: no-folder, fol
 npm run cv                                   # the CV app without the page, for agents: every command, below
 ```
 
-There is no CI: run `npm run check` yourself, or let the agent run it when it changes code. `bank:compare` needs `~/work/career-tracker` (or `--career-tracker DIR`) and `python3`; it is not part of `check` because it reads your real data.
+There is no CI: run `npm run check` yourself, or let the agent run it when it changes code.
 
 ## Home screen
 
