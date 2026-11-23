@@ -22,7 +22,9 @@ Everything else is not a requirement, even when it names a technology:
 - the role's duties ("what you'll do", "you will build");
 - a technology named only as what the team uses or what you will work with ("build with Python and LLMs"), not asked of the candidate.
 Never turn these into requirements, and never infer a requirement the posting does not state. Instead, list the role's duties (kind duty) and the technologies it names without asking for them (kind stack) under context, a few words each, unrated; a technology that is also a requirement goes only under requirements. Perks, salary, company and product details go in neither list. If the posting states few or no requirements, list only those (an empty list is fine), set fewRequirements, and say so at the start of the summary.
-A requirement is nice only when the posting marks it optional (nice to have, a plus, bonus, preferred, ideally); otherwise it is must.
+A requirement is nice only when the posting marks it optional (nice to have, a plus, bonus, preferred, ideally; in German "von Vorteil", "wünschenswert", "keine Voraussetzung", "ein Plus"); otherwise it is must.
+An optional requirement is still a requirement. List it as nice. Never move it to stack and never drop it. If one sentence asks for a must and adds a plus ("fluent English; German is a plus"), write two lines: the must, and the plus as nice.
+Some requirements give alternatives, such as "a degree, or equivalent experience" or "Alternativ zu einem Studium …". Write the alternatives as one requirement line. Never split them into separate lines.
 
 For each requirement:
 - strong: one or more claims show it directly.
