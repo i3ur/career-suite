@@ -5,10 +5,11 @@ import { parseRules } from "@career/core";
 import { fixedPrompt, instructions } from "../src/report.ts";
 
 // The gap/fit prompt is read from packages/core/skills/job-fit/rules.md.
-// These hashes are of the prompt as it was when it lived in report.ts
-// (2026-11-18). A change to rules.md fails here on purpose: check a few saved
-// jobs again and compare their fits, then put the new hash here.
-const SYSTEM_PROMPT_SHA256 = "f8faa57e5ffe2deff2e5250298589a67cfc015efb7ba6a4355182e4f2fb3c8f1";
+// The fixed-list hash is of the prompt as it was when it lived in report.ts
+// (2026-11-18); the system prompt hash is from 2026-11-19 (optional and
+// either/or requirement lines). A change to rules.md fails here on purpose:
+// check a few saved jobs again and compare their fits, then put the new hash here.
+const SYSTEM_PROMPT_SHA256 = "c93561dea4a76c203b6b02ceddcd94d6c1f37fcb01af7bf0cbf90c384e6871c3";
 const FIXED_PROMPT_SHA256 = "94b99aadf8039bc3378a67eaeab98431a548b4cd9ca420a098470fb33c256d68";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
