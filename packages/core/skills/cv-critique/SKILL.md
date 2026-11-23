@@ -33,7 +33,7 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
 2. **Run the critique.** It takes a minute or two (one Opus call). It writes `cvs/critiques/CRITIQUE-<id>-r<revision>.md` for a data-folder CV and prints the score, the five parts and the fixes.
 3. **Report.** Give the score, the three fixes, and the parts that scored lowest, each with its quoted line. Keep it short; offer the full report path.
 4. **Talk it through.** When the user disagrees with a score, say which rule it came from and what the rule asks. Note their view: if it is about the rule itself, suggest changing the rule in `apps/cv-letters/src/critique.ts` and the "CV critique rules" doc, and adding their part ratings to Career Tracker's `evals/critique.toml`.
-5. **Fixing.** Edits happen on the draft page in the CV app (/cv/<id>/draft), where the review checks them. Changing a wording means the bank-wording skill. Do not edit the draft file or the bank from this skill unless the user asks; then save through the app so the review runs.
+5. **Fixing.** Hand the fixes the user wants over to the `cv-edit` skill: it changes the draft, saves it and runs the review again. Changing a Claim's wording in the bank means the `bank-wording` skill. Do not edit the draft file or the bank from this skill.
 
 ## Rules in short
 

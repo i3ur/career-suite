@@ -1,6 +1,6 @@
 # Agent notes
 
-- Job applications (from an opening to what was sent) go through the `apply` skill; it names the step skills in order and says which steps have no skill yet.
+- Job applications (from an opening to what was sent) go through the `apply` skill; it names the step skills in order and says which steps have no skill yet. CV steps 6–8 are `cv-draft`, `cv-edit` and `cv-export`.
 - The gap/fit prompt is `packages/core/skills/job-fit/rules.md`, read by `services/gap-checker/src/report.ts`; `services/gap-checker/test/rules.test.ts` holds its hash, so a change there needs a new hash.
 - Approvals are the user's only: wordings, CVs, letters and what was sent. Never write an `approved` field by hand, and never approve for the user.
 - Layout: `home/` (home screen and API, run by `npm start`), `apps/cv-letters`, `apps/evidence-bank`, `packages/core` (`@career/core`), `packages/ui` (`@career/ui`), `services/gap-checker`, `tools/cv-render` (Python). README describes each product and its commands.
@@ -20,4 +20,5 @@
 - `npm run cv` (`apps/cv-letters/src/cli.ts`) is the CV app for agents: one command per `api.ts` route, calling the same function. Add a command with every new route; `test/cli-parity.test.ts` checks it. `approve`, `sent` and `learn accept|decline` need `--confirmed-by-user`: pass it only after the user says so in chat for that revision (or proposal), never on your own.
 - Learn: proposal ids must stay Career Tracker's (`L-` + sha1 of `group|wording|claim|norm(value)`), so its declines in `applications/learn-decisions.toml` still apply. Accepting writes the bank only on the user's click.
 - Critique: `apps/cv-letters/src/critique.ts` holds the rules (`RULES`), part weights and the judge prompt; the "CV critique rules" doc describes them for the user. Change both together, bump `CRITIQUE_VERSION`, and run `npm run cv:critique-eval` against the user's ratings. It runs on demand only: never wire it into review, approve or export.
-- Review judge: after changing `apps/cv-letters/src/judge.ts` or the code check, run `npm run cv:review-eval`.
+- Review judge: its system prompt is `packages/core/skills/cv-draft/rules.md` ("## Judge instructions"), read by `apps/cv-letters/src/judge.ts`; the letter judge is derived from it in `letter.ts`. `apps/cv-letters/test/judge-rules.test.ts` holds the hashes of both prompts, so a change there needs new hashes. After changing the prompt, `judge.ts` or the code check, run `npm run cv:review-eval`.
+- Draft hook: `.claude/settings.json` runs `apps/cv-letters/src/draft-guard.ts` before Edit/Write/MultiEdit/NotebookEdit and blocks files in the data folder's `cvs/` and letters folder. CV and letter changes go through `npm run cv -- draft save` / `letter save`. Bash writes are not caught: never write those files from Bash.
