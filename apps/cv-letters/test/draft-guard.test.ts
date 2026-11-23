@@ -9,17 +9,18 @@ let scratch: string;
 
 beforeAll(() => {
   data = mkdtempSync(join(tmpdir(), "draft-guard-data-"));
-  for (const dir of ["cvs/reviews", "cvs/versions", "letters", "bank/claims", "applications/acme/job"]) mkdirSync(join(data, dir), { recursive: true });
+  for (const dir of ["cvs/reviews", "cvs/versions", "letters", "motivations", "bank/claims", "applications/acme/job"]) mkdirSync(join(data, dir), { recursive: true });
   writeFileSync(join(data, "cvs", "CV-ACME.md"), "draft\n");
   scratch = mkdtempSync(join(tmpdir(), "draft-guard-scratch-"));
 });
 
 describe("guardMessage", () => {
-  it("blocks drafts, reviews, versions and letters", () => {
+  it("blocks drafts, reviews, versions, letters and motivations", () => {
     expect(guardMessage(join(data, "cvs", "CV-ACME.md"), data)).toBe(GUARD_MESSAGE);
     expect(guardMessage(join(data, "cvs", "reviews", "CV-ACME.json"), data)).toBe(GUARD_MESSAGE);
     expect(guardMessage(join(data, "cvs", "versions", "CV-ACME-r3.md"), data)).toBe(GUARD_MESSAGE);
     expect(guardMessage(join(data, "letters", "Letter-ACME.md"), data)).toBe(GUARD_MESSAGE);
+    expect(guardMessage(join(data, "motivations", "MOT-JOB-ACME.md"), data)).toBe(GUARD_MESSAGE);
   });
 
   it("blocks a new file in a folder that does not exist yet", () => {
