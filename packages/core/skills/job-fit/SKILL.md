@@ -7,7 +7,7 @@ description: Check a saved job against the Evidence Bank, show strong / partial 
 
 Show how the bank covers each requirement of a saved job, then give a short verdict. The user decides whether to apply. You do not decide for them.
 
-The ratings come from a separate model call in code (`jobs check`), not from you. Do not rate lines yourself, and do not change a verdict. If you think a verdict is wrong, say so and say why; the fix is a new Claim (`bank-claim`, not built yet) or a fixed requirement line (`job-reqs`), then a new check.
+The ratings come from a separate model call in code (`jobs check`), not from you. Do not rate lines yourself, and do not change a verdict. If you think a verdict is wrong, say so and say why; the fix is a new Claim (`bank-claim`) or a fixed requirement line (`job-reqs`), then a new check.
 
 The user is not a native English speaker. Use plain, short sentences.
 
@@ -45,7 +45,7 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
 4. **The user decides.**
    - **Yes**: hand over to the next step (in `apply`: a story behind a gap, then the CV).
    - **No**: stop. Say where the gaps are: every gap and partial line is already in the learning list, one file per line in `gaps/` of the data folder (`GAP-<job>-R<n>.md`); `jobs gaps <JOB-id>` lists them. Nothing more to write. There is no command yet to record "not applying" for the job; say so in one line.
-   - **Not sure**: answer questions about single lines. For a gap the user thinks is wrong, ask what they did (facts: what, when, their part). If it is real, it becomes a Claim (`bank-claim`, not built yet: say so) and a new check.
+   - **Not sure**: answer questions about single lines. For a gap the user thinks is wrong, ask what they did (facts: what, when, their part). If the user has a story, go to `bank-claim`: it decides whether the story is real evidence, adds the Claim, and comes back here for a new check.
 
 ## Tuning
 

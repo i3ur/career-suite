@@ -10,3 +10,4 @@ export * from "./approve.ts";
 export * from "./convert.ts";
 export * from "./report.ts";
 export * from "./stats.ts";
+export * from "./new.ts";
