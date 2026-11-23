@@ -7,7 +7,6 @@
 - No personal data in this repo. Tests use the synthetic bank in `packages/core/test/fixtures/sample-bank`; real data is read from the data folder (`CAREER_DATA` or `.career-data`) at run time only.
 - Run `npm run check` after code changes (typecheck, tests, and cv-render's Python tests, which need `uv`). No CI by design.
 - TypeScript runs directly (tsx / vitest); imports use `.ts` extensions; no build step.
-- The bank reader must keep matching Career Tracker's Python parser: after changing `packages/core/src/bank`, run `npm run bank:compare` against the real bank.
 - Do not commit or push without the user's go-ahead.
 - Bank v2 files are written only through `serializeEntity`/`writeEntity` (or fixed with `npm run bank -- fmt`), so they stay in canonical form. Run `npm run bank -- check [--bank DIR]` on a v2 bank after changing it (the default is `bank/` in the data folder).
 - New Claims (the `bank-claim` skill) go through `npm run bank -- new claim --from <file.json>` (`src/bank-v2/new.ts`): code picks the Claim and note ids, cites the note, and writes both through `writeEntity`, or nothing on any problem. It refuses `wording` and `approved`: wordings go through `bank-wording`, approval is the user's.
