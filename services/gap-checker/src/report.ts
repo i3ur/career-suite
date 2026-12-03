@@ -4,6 +4,7 @@ import { z } from "zod";
 import { readSkillRules } from "@career/core";
 import { renderBank, type GapBank } from "./bank.ts";
 import { checkCitations, type CheckedReport } from "./citations.ts";
+import { withModelLog } from "./call-log.ts";
 import { runClaudeCli } from "./claude-cli.ts";
 import { DEFAULT_MODEL, isModelId, MODELS, type ModelId } from "./models.ts";
 
@@ -199,20 +200,20 @@ function postingPrompt(posting: string): string {
 }
 
 async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
-  const result = await runClaudeCli({
-    system: `${instructions()}\n\n${renderBank(bank)}`,
-    prompt,
-    // The CLI's validator does not know zod's draft 2020-12 $schema URI.
-    jsonSchema: { ...z.toJSONSchema(schema), $schema: undefined },
-    model,
-    effort: EFFORT,
-  });
+  const system = `${instructions()}\n\n${renderBank(bank)}`;
+  // The CLI's validator does not know zod's draft 2020-12 $schema URI.
+  const jsonSchema = { ...z.toJSONSchema(schema), $schema: undefined };
+  const result = await withModelLog({ kind: "fit", mode: "local", model, effort: EFFORT, system, prompt, schema: jsonSchema }, () =>
+    runClaudeCli({ system, prompt, jsonSchema, model, effort: EFFORT }),
+  );
   return { output: result.output, meta: { mode: "local", model: result.model, usage: result.usage } };
 }
 
 async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see .env.example)");
-  const result = await generateText({
+  const request = { kind: "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions()}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
+  const result = await withModelLog(request, async () => {
+    const r = await generateText({
     model: anthropic(model),
     maxOutputTokens: 16000,
     output: Output.object({ schema }),
@@ -233,6 +234,8 @@ async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, 
         fallbacks: "default",
       } satisfies AnthropicLanguageModelOptions,
     },
+    });
+    return Object.assign(r, { raw: { text: r.text, reasoning: r.reasoningText, finishReason: r.finishReason } });
   });
 
   return {

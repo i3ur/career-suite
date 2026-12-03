@@ -8,7 +8,7 @@ export const MODELS = [
 
 export type ModelId = (typeof MODELS)[number]["id"];
 
-export const DEFAULT_MODEL: ModelId = "claude-sonnet-5-5";
+export const DEFAULT_MODEL: ModelId = "claude-opus-5-5";
 
 export function isModelId(value: unknown): value is ModelId {
   return MODELS.some((m) => m.id === value);

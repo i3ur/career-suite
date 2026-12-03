@@ -41,13 +41,13 @@ describe("checkGaps", () => {
     expect(result.evidence).toEqual({ "CLM-GO-01": "Wrote services in Go" });
     expect(result.report.requirements[1]!.verdict).toBe("gap");
     expect(result.stats.inventedCitations).toBe(1);
-    expect(result.model).toBe("claude-sonnet-5-5");
+    expect(result.model).toBe("claude-opus-5-5");
   });
 
   test("fetches a URL and passes the model through", async () => {
-    const result = await checkGaps({ posting: "https://example.com/job", model: "claude-opus-5-5" }, deps());
+    const result = await checkGaps({ posting: "https://example.com/job", model: "claude-sonnet-5-5" }, deps());
     expect(result.fetched?.source).toBe("page-text");
-    expect(result.model).toBe("claude-opus-5-5");
+    expect(result.model).toBe("claude-sonnet-5-5");
   });
 
   test.each([

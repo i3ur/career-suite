@@ -10,7 +10,7 @@ import { GapError } from "./service.ts";
 
 const USAGE = `Usage:
   npm run jobs -- save <posting URL | file | text> [--title T] [--company C] [--url U]
-  npm run jobs -- check <JOB-id> [--model claude-sonnet-5-5 | claude-opus-5-5]
+  npm run jobs -- check <JOB-id> [--model claude-opus-5-5 | claude-sonnet-5-5]
   npm run jobs -- show <JOB-id>                       requirements and the latest fit, no model call
   npm run jobs -- requirements <JOB-id> --set <FILE>  replace the requirement list (JSON array of {id?, requirement, need?})
   npm run jobs -- list            saved jobs

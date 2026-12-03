@@ -73,7 +73,7 @@ export function judgePrompt(lines: ReviewLine[], bank: v2.BankV2): string {
 export async function judgeDraft(draft: CvDraft, bank: v2.BankV2, model: ModelId): Promise<JudgeResult> {
   const lines = linesToJudge(draft, bank);
   if (!lines.length) return { findings: [], judged: 0 };
-  const result = await generateStructured({ system: JUDGE_INSTRUCTIONS, prompt: judgePrompt(lines, bank), schema: judgeSchema, model });
+  const result = await generateStructured({ kind: "cv-judge", system: JUDGE_INSTRUCTIONS, prompt: judgePrompt(lines, bank), schema: judgeSchema, model });
   const byId = new Map(result.output.lines.map((l) => [l.id, l]));
   const missing = lines.filter((l) => !byId.has(l.at));
   if (missing.length) throw new Error(`The judge left out line${missing.length > 1 ? "s" : ""} ${missing.map((l) => l.at).join(", ")}; review again.`);
