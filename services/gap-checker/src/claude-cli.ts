@@ -8,6 +8,8 @@ export type CliResult = {
   output: unknown;
   model?: string;
   usage: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number };
+  /** The CLI's whole JSON answer, for the model call log. */
+  raw?: unknown;
 };
 
 type CliJson = {
@@ -83,5 +85,6 @@ export async function runClaudeCli(options: {
       outputTokens: json.usage?.output_tokens,
       cacheReadTokens: json.usage?.cache_read_input_tokens,
     },
+    raw: json,
   };
 }

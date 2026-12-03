@@ -479,6 +479,7 @@ export async function critiqueCv(options: { cv: string; posting: string; model: 
   const visible = visibleText(options.cv);
   const facts = cvFacts(visible);
   const result = await generateStructured({
+    kind: "critique",
     system: CRITIQUE_INSTRUCTIONS,
     prompt: critiquePrompt(visible, options.posting, facts),
     schema: critiqueSchema,

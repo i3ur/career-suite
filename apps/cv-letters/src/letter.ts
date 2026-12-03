@@ -208,7 +208,7 @@ export function writerPrompt(source: LetterSource, motivation: Motivation, bank:
 export type WrittenLetter = { paragraphs: { text: string; cites: string[] }[]; model?: string };
 
 export async function writeLetterText(source: LetterSource, motivation: Motivation, bank: v2.BankV2, model: ModelId): Promise<WrittenLetter> {
-  const result = await generateStructured({ system: WRITER_INSTRUCTIONS, prompt: writerPrompt(source, motivation, bank), schema: writerSchema, model, effort: "high" });
+  const result = await generateStructured({ kind: "letter-writer", system: WRITER_INSTRUCTIONS, prompt: writerPrompt(source, motivation, bank), schema: writerSchema, model, effort: "high" });
   return { paragraphs: result.output.paragraphs, model: result.model };
 }
 
@@ -379,7 +379,7 @@ const judgeSchema = z.object({
 export async function judgeLetter(letter: LetterDraft, bank: v2.BankV2, motivation: Motivation | undefined, model: ModelId): Promise<JudgeResult> {
   const lines = letterLinesToJudge(letter, bank);
   if (!lines.length) return { findings: [], judged: 0 };
-  const result = await generateStructured({ system: LETTER_JUDGE_INSTRUCTIONS, prompt: letterJudgePrompt(lines, bank, motivation), schema: judgeSchema, model });
+  const result = await generateStructured({ kind: "letter-judge", system: LETTER_JUDGE_INSTRUCTIONS, prompt: letterJudgePrompt(lines, bank, motivation), schema: judgeSchema, model });
   const byId = new Map(result.output.lines.map((l) => [l.id, l]));
   const missing = lines.filter((l) => !byId.has(l.at));
   if (missing.length) throw new Error(`The judge left out ${missing.map((l) => l.at).join(", ")}; review again.`);
