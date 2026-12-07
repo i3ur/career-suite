@@ -13,6 +13,7 @@ VISIBLE_SECTIONS = (
     "Professional Summary",
     "Skills",
     "Professional Experience",
+    "Projects",
     "Education",
     "Languages",
 )
@@ -38,6 +39,9 @@ MONTH_NAMES = (
     "November",
     "December",
 )
+
+# The line the CV app prints the oldest roles as, merged: `**Earlier roles:** …`.
+EARLIER_ROLES_LABEL = "Earlier roles"
 
 # A `**Label:** body` skill line (cvkit.review_rules._SKILL_LABEL_RE).
 SKILL_LABEL_RE = re.compile(

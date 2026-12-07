@@ -14,9 +14,12 @@ import { fitClaims, type Fit, type JobRequirement } from "./jobs.ts";
  *
  *   cvs/CV-<job>.md   frontmatter: job, fit (the check it was drafted from),
  *                     added (Claims the user added to this CV on purpose),
- *                     relocation, revision, created, edited.
+ *                     condensed (the oldest Roles, printed as one "Earlier
+ *                     roles" line), relocation, revision, created, edited.
  *                     Body: the CV as Markdown; each line ends with the ids it
  *                     cites in an HTML comment, `text <!-- CLM-A CLM-B -->`.
+ *                     An optional `## Projects` section after the experience
+ *                     holds personal projects: `### name`, its dates, its lines.
  *
  * Which Claim goes where follows Career Tracker's `create-cv-for-jd` with a
  * confirmed fit matrix and default placements, so both cite the same entities
@@ -47,6 +50,18 @@ export type DraftRole = {
   bullets: DraftLine[];
 };
 
+/**
+ * A personal project (the Projects section): lines citing Claims that belong
+ * to no Role, under a name and optional dates in the user's words. The review
+ * checks the name and dates against the Claims its lines cite.
+ */
+export type DraftProject = {
+  name: string;
+  /** "2025–Present", or "". */
+  dates: string;
+  bullets: DraftLine[];
+};
+
 export type CvDraft = {
   id: string;
   /** The saved job of a job CV; "" for a generic CV. */
@@ -60,6 +75,12 @@ export type CvDraft = {
    * (approved and CV-eligible when added). They stay allowed whatever a new fit picks.
    */
   added?: string[];
+  /**
+   * The oldest Roles (a run at the end of `roles`, none with bullets), printed
+   * as one "Earlier roles" line of titles, employers and years instead of a
+   * heading each. Chosen per draft; the Roles stay in `roles` and are checked.
+   */
+  condensed?: string[];
   /**
    * The line under your name ("Staff Unity Engineer") and the one under it
    * ("Unity/C# · Performance · …"): how you position yourself, not a fact, so
@@ -77,6 +98,8 @@ export type CvDraft = {
   summary: DraftLine[];
   skills: DraftLine[];
   roles: DraftRole[];
+  /** Personal projects, printed after the experience; left out when none. */
+  projects?: DraftProject[];
   education: DraftLine[];
   languages: DraftLine[];
 };
@@ -91,6 +114,8 @@ const HEADINGS: Record<Exclude<LineSection, "header">, string> = {
   languages: "Languages",
 };
 const EXPERIENCE = "Professional Experience";
+const PROJECTS = "Projects";
+export const EARLIER_ROLES = "Earlier roles";
 
 // ---------------------------------------------------------------- paths
 
@@ -337,6 +362,7 @@ export function draftClaims(draft: CvDraft): string[] {
   const ids = [
     ...LINE_SECTIONS.flatMap((s) => draft[s].flatMap((l) => l.claims)),
     ...draft.roles.flatMap((r) => [...r.claims, ...r.bullets.flatMap((l) => l.claims)]),
+    ...(draft.projects ?? []).flatMap((p) => p.bullets.flatMap((l) => l.claims)),
   ];
   return [...new Set(ids)];
 }
@@ -353,6 +379,8 @@ export type DraftIssueCode =
   | "not-in-fit"
   /** The line cites no Claim (warning). */
   | "no-claim"
+  /** A project line cites a Claim of a Role: it belongs under that Role (warning). */
+  | "project-role"
   /** A cited Claim's wordings are not approved, or changed since (warning, as the commit hook). */
   | "wording-not-approved"
   /** The text is none of its Claim's approved wordings: your wording, for review (note). */
@@ -361,7 +389,7 @@ export type DraftIssueCode =
 export type DraftIssue = {
   code: DraftIssueCode;
   level: "error" | "warning" | "note";
-  /** `summary.0`, `skills.2`, `role.ROLE-X.1`, `role.ROLE-X` (heading) ... */
+  /** `summary.0`, `skills.2`, `role.ROLE-X.1`, `role.ROLE-X` (heading), `project.0.1` ... */
   at: string;
   message: string;
   claims?: string[];
@@ -418,7 +446,68 @@ export function checkDraft(draft: CvDraft, bank: BankV2, allowed: Set<string>, k
     checkLine(`role.${r.role}`, { text: r.heading, claims: r.claims }, false);
     r.bullets.forEach((l, i) => checkLine(`role.${r.role}.${i}`, l));
   }
+  const roles = [...bank.roles()];
+  (draft.projects ?? []).forEach((p, n) =>
+    p.bullets.forEach((l, i) => {
+      const at = `project.${n}.${i}`;
+      checkLine(at, l);
+      const owned = l.claims.filter((id) => {
+        const c = eligible.get(id);
+        return c && !isProfile(c) && roleOf(c, roles);
+      });
+      if (owned.length)
+        issues.push({
+          code: "project-role",
+          level: "warning",
+          at,
+          claims: owned,
+          message: `${owned.join(", ")} belong${owned.length === 1 ? "s" : ""} to a Role: put the line under that Role, not in Projects.`,
+        });
+    }),
+  );
   return issues;
+}
+
+// ---------------------------------------------------------------- printed parts
+
+/** A project's heading as printed: `name (dates)`, or the name alone. */
+export function projectHeading(p: Pick<DraftProject, "name" | "dates">): string {
+  return p.dates ? `${p.name} (${p.dates})` : p.name;
+}
+
+const years = (dates: string) => dates.replace(/(?:[A-Z][a-z]+ )?(\d{4})/g, "$1");
+
+/**
+ * The one line the condensed Roles print as, oldest last:
+ * `Flash Developer, Northwind Studio (2006–2010); Flash Developer, Contoso Software (2004–2006)`.
+ */
+export function earlierRolesText(draft: Pick<CvDraft, "roles" | "condensed">): string {
+  const ids = new Set(draft.condensed ?? []);
+  return draft.roles
+    .filter((r) => ids.has(r.role))
+    .map((r) => {
+      const [employer = r.heading, ...title] = r.heading.split(" — ");
+      return `${title.length ? `${title.join(" — ")}, ${employer}` : employer} (${years(r.dates)})`;
+    })
+    .join("; ");
+}
+
+/**
+ * Why `condensed` can't stand, or undefined: every id names a Role of the
+ * draft, those Roles have no bullets, and they are the oldest ones (a run at
+ * the end), so the printed order stays the Roles' order.
+ */
+export function condensedProblem(draft: Pick<CvDraft, "roles" | "condensed">): string | undefined {
+  const ids = draft.condensed ?? [];
+  if (!ids.length) return undefined;
+  const unknown = ids.filter((id) => !draft.roles.some((r) => r.role === id));
+  if (unknown.length) return `Not a Role of this draft: ${unknown.join(", ")}.`;
+  const withLines = draft.roles.filter((r) => ids.includes(r.role) && r.bullets.length);
+  if (withLines.length) return `A condensed Role prints no lines: delete the lines of ${withLines.map((r) => r.heading).join(", ")} or keep it as a heading.`;
+  const tail = draft.roles.slice(draft.roles.length - ids.length).map((r) => r.role);
+  if (!ids.every((id) => tail.includes(id)))
+    return `Only the oldest Roles can be condensed, a run at the end of the experience: ${tail.map((id) => draft.roles.find((r) => r.role === id)!.heading).join(", ")}.`;
+  return undefined;
 }
 
 // ---------------------------------------------------------------- Markdown file
@@ -436,7 +525,12 @@ export function parseLine(raw: string): DraftLine {
   return { text, claims: m ? m[1]!.split(/\s+/).filter(Boolean) : [] };
 }
 
-export function draftToMarkdown(draft: CvDraft): string {
+/**
+ * The draft as Markdown. `printed`: as the CV prints (export and critique):
+ * the condensed Roles become one `**Earlier roles:** …` line at the end of the
+ * experience. The draft file keeps each Role's heading, so it reads back.
+ */
+export function draftToMarkdown(draft: CvDraft, options: { printed?: boolean } = {}): string {
   const [name, ...rest] = draft.header;
   const out: string[] = [];
   if (name) out.push(`# ${cite(name)}`);
@@ -448,9 +542,24 @@ export function draftToMarkdown(draft: CvDraft): string {
   section("summary");
   section("skills", true);
   out.push("", `## ${EXPERIENCE}`);
+  const condensed = new Set(options.printed ? (draft.condensed ?? []) : []);
   for (const r of draft.roles) {
+    if (condensed.has(r.role)) continue;
     out.push("", `### ${cite({ text: r.heading, claims: [r.role, ...r.claims] })}`, r.dates);
     if (r.bullets.length) out.push("", ...r.bullets.map((l) => cite(l, true)));
+  }
+  if (condensed.size) {
+    const claims = draft.roles.filter((r) => condensed.has(r.role)).flatMap((r) => [r.role, ...r.claims]);
+    out.push("", cite({ text: `**${EARLIER_ROLES}:** ${earlierRolesText(draft)}`, claims }));
+  }
+  const projects = draft.projects ?? [];
+  if (projects.length) {
+    out.push("", `## ${PROJECTS}`);
+    for (const p of projects) {
+      out.push("", `### ${p.name}`);
+      if (p.dates) out.push(p.dates);
+      if (p.bullets.length) out.push("", ...p.bullets.map((l) => cite(l, true)));
+    }
   }
   section("education");
   section("languages");
@@ -460,15 +569,25 @@ export function draftToMarkdown(draft: CvDraft): string {
 export function markdownToDraft(meta: Omit<CvDraft, LineSection | "roles">, body: string): CvDraft {
   const draft: CvDraft = { ...meta, header: [], summary: [], skills: [], roles: [], education: [], languages: [] };
   const byHeading = new Map(Object.entries(HEADINGS).map(([k, v]) => [v, k as LineSection]));
-  let section: LineSection | "experience" = "header";
+  let section: LineSection | "experience" | "projects" = "header";
   let role: DraftRole | undefined;
+  let project: DraftProject | undefined;
   for (const raw of body.split("\n")) {
     const lineText = raw.trimEnd();
     if (!lineText.trim()) continue;
     if (lineText.startsWith("## ")) {
       const title = lineText.slice(3).trim();
-      section = title === EXPERIENCE ? "experience" : (byHeading.get(title) ?? section);
+      section = title === EXPERIENCE ? "experience" : title === PROJECTS ? "projects" : (byHeading.get(title) ?? section);
       role = undefined;
+      project = undefined;
+      continue;
+    }
+    if (section === "projects") {
+      if (lineText.startsWith("### ")) {
+        project = { name: lineText.slice(4).trim(), dates: "", bullets: [] };
+        (draft.projects ??= []).push(project);
+      } else if (project && lineText.startsWith("- ")) project.bullets.push(parseLine(lineText));
+      else if (project && !project.dates && !project.bullets.length) project.dates = lineText.trim();
       continue;
     }
     if (section === "experience") {
@@ -487,7 +606,7 @@ export function markdownToDraft(meta: Omit<CvDraft, LineSection | "roles">, body
   return draft;
 }
 
-const CV_ORDER = ["job", "setup", "fit", "added", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
+const CV_ORDER = ["job", "setup", "fit", "added", "condensed", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
 
 export function draftToEntity(draft: CvDraft): EntityFile {
   const fields: Fields = {};
@@ -496,6 +615,7 @@ export function draftToEntity(draft: CvDraft): EntityFile {
   if (draft.setup) fields.setup = draft.setup;
   if (draft.fit) fields.fit = draft.fit;
   if (draft.added?.length) fields.added = draft.added;
+  if (draft.condensed?.length) fields.condensed = draft.condensed;
   fields.relocation = String(draft.relocation);
   if (draft.headline) fields.headline = draft.headline;
   if (draft.descriptor) fields.descriptor = draft.descriptor;
@@ -508,7 +628,7 @@ export const str = (fields: Fields, key: string): string => {
   return typeof v === "string" ? v : "";
 };
 
-const list = (fields: Fields, key: string): string[] => {
+export const list = (fields: Fields, key: string): string[] => {
   const v = fields[key];
   return Array.isArray(v) ? v : typeof v === "string" && v ? [v] : [];
 };
@@ -522,6 +642,7 @@ export function entityToDraft(entity: EntityFile): CvDraft {
       setup: str(f, "setup"),
       fit: str(f, "fit"),
       ...(list(f, "added").length ? { added: list(f, "added") } : {}),
+      ...(list(f, "condensed").length ? { condensed: list(f, "condensed") } : {}),
       headline: str(f, "headline"),
       descriptor: str(f, "descriptor"),
       relocation: str(f, "relocation") === "true",

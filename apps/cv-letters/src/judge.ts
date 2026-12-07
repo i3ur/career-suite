@@ -64,7 +64,11 @@ export function judgePrompt(lines: ReviewLine[], bank: v2.BankV2): string {
     return `  <claim id="${id}">\n    <statement>${escape(c.statement)}</statement>\n${wordings}\n  </claim>`;
   });
   const out = lines.map((l) => {
-    const role = l.role ? ` role="${escape(`${l.role.heading}, ${l.role.dates}`)}"` : "";
+    const role = l.role
+      ? ` role="${escape(`${l.role.heading}, ${l.role.dates}`)}"`
+      : l.project
+        ? ` project="${escape(l.project)}"`
+        : "";
     return `  <line id="${l.at}" section="${l.section}"${role} cites="${l.claims.join(" ")}">${escape(l.text)}</line>`;
   });
   return `<claims>\n${claims.join("\n")}\n</claims>\n\n<cv-lines>\n${out.join("\n")}\n</cv-lines>\n\nAnswer once for every line id.`;

@@ -166,7 +166,7 @@ export function declinedIds(applicationsDir: string): Set<string> {
 
 /** Summary, Skills and bullet lines that cite exactly one Claim: the first such line per Claim. */
 function singleClaimLines(draft: CvDraft): Map<string, string> {
-  const lines = [...draft.summary, ...draft.skills, ...draft.roles.flatMap((r) => r.bullets)];
+  const lines = [...draft.summary, ...draft.skills, ...draft.roles.flatMap((r) => r.bullets), ...(draft.projects ?? []).flatMap((p) => p.bullets)];
   const found = new Map<string, string>();
   for (const l of lines) if (l.claims.length === 1 && !found.has(l.claims[0]!)) found.set(l.claims[0]!, l.text);
   return found;

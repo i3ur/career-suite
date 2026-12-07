@@ -54,6 +54,32 @@ describe("CV page", () => {
       expect(html).toContain(text);
   });
 
+  test("the draft editor shows projects and lets heading-only roles merge into the Earlier roles line", () => {
+    const view: DraftView = {
+      draft: {
+        id: "CV-ACME", job: "JOB-ACME", setup: "", fit: "2026-11-17", headline: "", descriptor: "", relocation: false, revision: 2, created: "2026-11-17", edited: "2026-11-18",
+        header: [{ text: "Ada Example", claims: ["CLM-NAME-01"] }],
+        summary: [], skills: [], education: [], languages: [],
+        roles: [
+          { role: "ROLE-ACME", heading: "Acme — Lead", dates: "2020–Present", claims: [], bullets: [{ text: "Wrote Go", claims: ["CLM-GO-01"] }] },
+          { role: "ROLE-OLD", heading: "Old Co — Developer", dates: "January 2010–March 2012", claims: [], bullets: [] },
+        ],
+        condensed: ["ROLE-OLD"],
+        projects: [{ name: "Route planner", dates: "2024–Present", bullets: [{ text: "Built a planner", claims: ["CLM-PLAN-01"] }] }],
+      },
+      earlier: "Developer, Old Co (2010–2012)",
+      issues: [{ code: "project-role", level: "warning", at: "project.0.0", message: "CLM-PLAN-01 belongs to a Role." }],
+      claims: { "CLM-PLAN-01": { id: "CLM-PLAN-01", text: "Built a planner", wordings: [], approved: true, allowed: true } },
+      unused: [], addable: [], fitChecked: "2026-11-17", title: "Lead · Acme", versions: [],
+    };
+    const html = renderToStaticMarkup(<DraftEditor view={view} edit={toEdit(view)} dirty={false} onChange={() => {}} />);
+    for (const text of ["Projects", 'value="Route planner"', 'value="2024–Present"', "Built a planner", "CLM-PLAN-01 belongs to a Role.", "+ Project", "Earlier roles:</strong> Developer, Old Co (2010–2012)"])
+      expect(html).toContain(text);
+    // Only the heading-only role offers the merge, and it is ticked.
+    expect(html.match(/In &quot;Earlier roles&quot;/g)).toHaveLength(1);
+    expect(html).toMatch(/checked=""[^>]*\/> In &quot;Earlier roles&quot;/);
+  });
+
   test("the review shows its findings on their lines and in a summary, and says when it is out of date", () => {
     const view: DraftView = {
       draft: {

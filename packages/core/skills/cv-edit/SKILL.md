@@ -47,6 +47,8 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
     "summary": [ <line>, … ],
     "skills": [ <line>, … ],
     "roles": { "ROLE-…": [ <line>, … ], … },
+    "projects": [ { "name": "…", "dates": "…", "bullets": [ <line>, … ] }, … ],
+    "condensed": [ "ROLE-…", … ],
     "education": [ <line>, … ],
     "languages": [ <line>, … ]
   }
@@ -58,7 +60,10 @@ A line is `{ "text": "…", "claims": ["CLM-…", …] }`: the printed text and 
 - You may change, move, delete or add lines, and change `headline` and `descriptor`.
 - Keep every role id in `roles`. A role left out loses all its bullets. You cannot add a role or change a role's heading or dates.
 - A new line may cite only Claims this job allows: `claims[<id>].allowed` is true in `draft show --json`. The ids in `unused` are allowed Claims no line cites yet. Allowed means: the job's fit picked it, or the user added it to this CV (`draft.added`, `claims[<id>].added`), or it is a fixed part (name, contact, education, languages, role titles and dates).
-- `draft save` refuses: an empty line (delete it instead), a line over 600 characters, a line that starts with `#` or `- `, an HTML comment, an empty `header`, a headline over 160 characters or with Markdown, and a line citing a Claim the job does not allow.
+- `draft save` refuses: an empty line (delete it instead), a line over 600 characters, a line that starts with `#` or `- `, an HTML comment, an empty `header`, a headline over 160 characters or with Markdown, a line citing a Claim the job does not allow, a project with no name or no line, and a `condensed` list that is not a run of the oldest roles without bullets.
+- `projects` is the Projects section, printed after the experience: personal projects whose lines cite Claims with no role (for example `CLM-SKILL-CAREER-TOOL-01`). Each has a `name` (the user's words, up to 80 characters), optional `dates` (`"2025–Present"`, or `""`) and at least one line. A project line citing a role's Claim gets a `project-role` warning: put it under that role. The review checks the name and dates against the Claims the project's lines cite (`at`: `project.<n>`), so a year needs a cited Claim that states it; leave `dates` empty otherwise. Move a line from `skills` to a project by deleting it there and adding it under the project.
+- `condensed` lists the oldest roles to print as one "Earlier roles" line (titles, companies, years) instead of a heading each. Only a run of the oldest roles, none with bullets: delete their bullets first. Their headings and dates are still checked; `draft show --json` → `earlier` shows the line. Remove an id to print its heading again.
+- `projects` or `condensed` left out of the edit file: kept as they are. An empty list removes them all.
 - A Claim the saved draft already cites stays citable when a new fit check leaves it out: `claims[<id>].kept` is true and `issues` has a `not-in-fit` warning. `draft save` keeps such lines; the review flags them (code finding `not-in-fit`) until the user keeps the Claim (`claim add`) or the line is deleted.
 
 ## Claims beyond the fit

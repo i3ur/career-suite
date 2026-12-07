@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Message, Page, Section } from "@career/ui";
-import type { CvReview, DraftIssue, DraftLine } from "@career/core";
+import type { CvReview, DraftIssue, DraftLine, DraftProject } from "@career/core";
 import type { CvTemplate, DraftClaim, DraftEdit, DraftView, JobView, SetupsResponse, TemplatesResponse, VersionSummary } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 
@@ -36,9 +36,9 @@ const TAIL_SECTIONS: { key: LineKey; title: string }[] = [
   { key: "languages", title: "Languages" },
 ];
 
-/** Where a line sits, as the server's issues name it: `summary.0`, `role.ROLE-X.2`. */
-type Where = { key: LineKey } | { role: string };
-const atOf = (w: Where, i: number) => ("key" in w ? `${w.key}.${i}` : `role.${w.role}.${i}`);
+/** Where a line sits, as the server's issues name it: `summary.0`, `role.ROLE-X.2`, `project.0.1`. */
+type Where = { key: LineKey } | { role: string } | { project: number };
+const atOf = (w: Where, i: number) => ("key" in w ? `${w.key}.${i}` : "role" in w ? `role.${w.role}.${i}` : `project.${w.project}.${i}`);
 
 export function toEdit(view: DraftView): DraftEdit {
   const d = structuredClone(view.draft);
@@ -51,11 +51,21 @@ export function toEdit(view: DraftView): DraftEdit {
     education: d.education,
     languages: d.languages,
     roles: Object.fromEntries(d.roles.map((r) => [r.role, r.bullets])),
+    projects: d.projects ?? [],
+    condensed: d.condensed ?? [],
   };
 }
 
 function citedIn(edit: DraftEdit): Set<string> {
-  const lines = [...edit.header, ...edit.summary, ...edit.skills, ...edit.education, ...edit.languages, ...Object.values(edit.roles).flat()];
+  const lines = [
+    ...edit.header,
+    ...edit.summary,
+    ...edit.skills,
+    ...edit.education,
+    ...edit.languages,
+    ...Object.values(edit.roles).flat(),
+    ...(edit.projects ?? []).flatMap((p) => p.bullets),
+  ];
   return new Set(lines.flatMap((l) => l.claims));
 }
 
@@ -255,6 +265,17 @@ export function DraftEditor({ view, edit, dirty, onChange }: { view: DraftView; 
   const allowed = Object.values(view.claims).filter((c) => c.allowed).map((c) => c.id);
   const unused = allowed.filter((id) => !cited.has(id));
   const common = { view, dirty, unused, citable: allowed };
+  const condensed = edit.condensed ?? [];
+  const projects = edit.projects ?? [];
+  const setProject = (n: number, p: DraftProject) => onChange({ ...edit, projects: projects.map((x, i) => (i === n ? p : x)) });
+  const issuesAt = (at: string) =>
+    dirty
+      ? null
+      : shownAt(view, at).map((i) => (
+          <div key={i.key} className={`cv-issue cv-issue--${ISSUE_TONE[i.level]}`}>
+            {i.message}
+          </div>
+        ));
   const lines = (s: { key: LineKey; title: string }) => (
     <Section key={s.key} title={s.title}>
       <LinesEditor {...common} lines={edit[s.key]} where={{ key: s.key }} onChange={(l) => onChange({ ...edit, [s.key]: l })} />
@@ -277,29 +298,76 @@ export function DraftEditor({ view, edit, dirty, onChange }: { view: DraftView; 
       </Section>
       {LINE_SECTIONS.map(lines)}
       <Section title="Professional Experience">
-        {view.draft.roles.map((r) => (
-          <div key={r.role} className="cv-role">
-            <h3>{r.heading}</h3>
-            <div className="cv-line-meta">
-              <span className="cv-muted">{r.dates}</span>
-              {r.claims.map((id) => (
-                <ClaimChip key={id} id={id} claim={view.claims[id]} />
-              ))}
+        <p className="cv-muted">
+          Tick the oldest heading-only roles to print them as one "Earlier roles" line (titles, companies, years) instead of a heading each.
+        </p>
+        {view.draft.roles.map((r) => {
+          const lines = edit.roles[r.role] ?? [];
+          const merged = condensed.includes(r.role);
+          return (
+            <div key={r.role} className="cv-role">
+              <h3>{r.heading}</h3>
+              <div className="cv-line-meta">
+                <span className="cv-muted">{r.dates}</span>
+                {r.claims.map((id) => (
+                  <ClaimChip key={id} id={id} claim={view.claims[id]} />
+                ))}
+                {(merged || !lines.length) && (
+                  <label className="cv-check">
+                    <input
+                      type="checkbox"
+                      checked={merged}
+                      onChange={(e) =>
+                        onChange({
+                          ...edit,
+                          condensed: e.target.checked
+                            ? view.draft.roles.map((x) => x.role).filter((id) => id === r.role || condensed.includes(id))
+                            : condensed.filter((id) => id !== r.role),
+                        })
+                      }
+                    />{" "}
+                    In "Earlier roles"
+                  </label>
+                )}
+              </div>
+              {issuesAt(`role.${r.role}`)}
+              {!merged && <LinesEditor {...common} lines={lines} where={{ role: r.role }} onChange={(l) => onChange({ ...edit, roles: { ...edit.roles, [r.role]: l } })} />}
             </div>
-            {!dirty &&
-              shownAt(view, `role.${r.role}`).map((i) => (
-                <div key={i.key} className={`cv-issue cv-issue--${ISSUE_TONE[i.level]}`}>
-                  {i.message}
-                </div>
-              ))}
-            <LinesEditor
-              {...common}
-              lines={edit.roles[r.role] ?? []}
-              where={{ role: r.role }}
-              onChange={(l) => onChange({ ...edit, roles: { ...edit.roles, [r.role]: l } })}
-            />
+          );
+        })}
+        {view.earlier && !dirty && (
+          <p className="cv-earlier">
+            <strong>Earlier roles:</strong> {view.earlier}
+          </p>
+        )}
+      </Section>
+      <Section title="Projects">
+        <p className="cv-muted">
+          Personal projects: lines that cite Claims with no Role, under a name and optional dates. The review checks the name and dates against the Claims the lines
+          cite, so a year needs a Claim that states it.
+        </p>
+        {projects.map((p, n) => (
+          <div key={n} className="cv-role">
+            <div className="cv-project-row">
+              <label>
+                <span>Project name</span>
+                <input value={p.name} onChange={(e) => setProject(n, { ...p, name: e.target.value })} placeholder="Career tool" />
+              </label>
+              <label>
+                <span>Dates (optional)</span>
+                <input value={p.dates} onChange={(e) => setProject(n, { ...p, dates: e.target.value })} placeholder="2025–Present" />
+              </label>
+              <Button size="sm" variant="ghost" onClick={() => onChange({ ...edit, projects: projects.filter((_, i) => i !== n) })} aria-label="Delete project">
+                ✕
+              </Button>
+            </div>
+            {issuesAt(`project.${n}`)}
+            <LinesEditor {...common} lines={p.bullets} where={{ project: n }} onChange={(l) => setProject(n, { ...p, bullets: l })} />
           </div>
         ))}
+        <Button size="sm" variant="ghost" onClick={() => onChange({ ...edit, projects: [...projects, { name: "", dates: "", bullets: [] }] })}>
+          + Project
+        </Button>
       </Section>
       {TAIL_SECTIONS.map(lines)}
     </>
@@ -414,6 +482,11 @@ export function ReviewStatus(props: {
     if (role) {
       const heading = view.draft.roles.find((x) => x.role === role[1])?.heading ?? role[1];
       return role[2] === undefined ? heading : `${heading}, bullet ${Number(role[2]) + 1}`;
+    }
+    const project = at.match(/^project\.(\d+)(?:\.(\d+))?$/);
+    if (project) {
+      const name = view.draft.projects?.[Number(project[1])]?.name ?? `Project ${Number(project[1]) + 1}`;
+      return project[2] === undefined ? name : `${name}, line ${Number(project[2]) + 1}`;
     }
     const [key = "", i = "0"] = at.split(".");
     const title = [...LINE_SECTIONS, ...TAIL_SECTIONS].find((x) => x.key === key)?.title ?? key;

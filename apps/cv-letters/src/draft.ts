@@ -10,6 +10,8 @@ import {
   type CvVersion,
   checkDraft,
   claimText,
+  condensedProblem,
+  earlierRolesText,
   cvEligible,
   draftClaims,
   keptClaims,
@@ -26,6 +28,7 @@ import {
   type CvExport,
   type CvReview,
   type DraftLine,
+  type DraftProject,
   type Fit,
   type v2,
 } from "@career/core";
@@ -124,6 +127,7 @@ export function draftView(
     draft,
     issues: checkDraft(draft, bank, allowed, kept),
     claims,
+    ...(draft.condensed?.length ? { earlier: earlierRolesText(draft) } : {}),
     unused: [...allowed].filter((id) => !citedSet.has(id)),
     addable: addableClaims(bank, allowed, citedSet),
     fitChecked: source.fit?.checked ?? "",
@@ -152,7 +156,7 @@ export function createDraft(target: string, body: { relocation?: unknown; replac
   const lead = source.setup ?? defaultSetup(deps.cvsDir());
   const headline = old?.headline || lead?.headline || "";
   const descriptor = old?.descriptor || lead?.descriptor || "";
-  // Claims the user added on purpose survive drafting again.
+  // Claims the user added on purpose survive drafting again, and so do the condensed Roles still drafted.
   const added = old?.added ?? [];
   const draft = source.setup
     ? buildDraft({ bank, setup: source.setup, relocation, today, headline, descriptor, added })
@@ -160,6 +164,8 @@ export function createDraft(target: string, body: { relocation?: unknown; replac
   if (old) {
     draft.revision = old.revision + 1;
     draft.created = old.created;
+    const condensed = (old.condensed ?? []).filter((id) => draft.roles.some((r) => r.role === id));
+    if (condensed.length && !condensedProblem({ roles: draft.roles, condensed })) draft.condensed = condensed;
   }
   writeDraft(draft, deps.cvsDir());
   const x = extras(target, draft, deps);
@@ -186,6 +192,31 @@ function cleanLines(value: unknown, where: string): DraftLine[] {
   return value.map((l, i) => cleanLine(l, `${where} line ${i + 1}`));
 }
 
+const MAX_PROJECT_NAME = 80;
+const MAX_PROJECT_DATES = 40;
+
+function cleanProjects(value: unknown): DraftProject[] {
+  if (!Array.isArray(value)) throw new GapError("projects must be a list of projects.", 400);
+  return value.map((p, i) => {
+    const where = `Project ${i + 1}`;
+    const raw = p && typeof p === "object" ? (p as Record<string, unknown>) : {};
+    const name = cleanHeadline(raw.name, `${where}'s name`);
+    if (!name) throw new GapError(`${where} needs a name.`, 400);
+    if (name.length > MAX_PROJECT_NAME) throw new GapError(`${where}'s name is longer than ${MAX_PROJECT_NAME} characters.`, 400);
+    const dates = cleanHeadline(raw.dates ?? "", `${where}'s dates`);
+    if (dates.length > MAX_PROJECT_DATES) throw new GapError(`${where}'s dates are longer than ${MAX_PROJECT_DATES} characters.`, 400);
+    const bullets = cleanLines(raw.bullets ?? [], name);
+    if (!bullets.length) throw new GapError(`${where} needs at least one line citing its Claims.`, 400);
+    return { name, dates, bullets };
+  });
+}
+
+function cleanCondensed(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((id): id is string => typeof id === "string"))
+    throw new GapError("condensed must be a list of Role ids.", 400);
+  return [...new Set(value)];
+}
+
 const MAX_HEADLINE = 160;
 
 function cleanHeadline(value: unknown, where: string): string {
@@ -197,7 +228,8 @@ function cleanHeadline(value: unknown, where: string): string {
 
 /**
  * Saves the page's edits. Lines may change, move, go or come from an unused
- * Claim; the Roles, their headings and dates stay as drafted. Refused when the
+ * Claim; the Roles, their headings and dates stay as drafted. Projects may
+ * come and go; the oldest heading-only Roles may print as one line. Refused when the
  * draft changed since the page loaded it or a line cites a Claim the fit
  * doesn't allow, the user didn't add, and the saved draft didn't cite already.
  */
@@ -215,6 +247,20 @@ export function saveDraft(target: string, body: { revision?: unknown; draft?: un
   const bullets = edit.roles && typeof edit.roles === "object" ? edit.roles : {};
   next.roles = old.roles.map((r) => ({ ...r, bullets: cleanLines(bullets[r.role] ?? [], r.heading) }));
   if (!next.header.length) throw new GapError("The header needs at least your name.", 400);
+  if (edit.projects !== undefined) {
+    const projects = cleanProjects(edit.projects);
+    delete next.projects;
+    if (projects.length) next.projects = projects;
+  }
+  if (edit.condensed !== undefined) {
+    // In the Roles' order; an id that names no Role stays, so the check below refuses it.
+    const ids = cleanCondensed(edit.condensed);
+    const condensed = [...next.roles.map((r) => r.role).filter((id) => ids.includes(id)), ...ids.filter((id) => !next.roles.some((r) => r.role === id))];
+    delete next.condensed;
+    if (condensed.length) next.condensed = condensed;
+  }
+  const condensedError = condensedProblem(next);
+  if (condensedError) throw new GapError(condensedError, 400);
 
   const allowed = sourceClaims(source, bank, next);
   // A Claim the saved draft cites stays citable when a new fit leaves it out: a warning, not a refusal.

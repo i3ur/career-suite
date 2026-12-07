@@ -125,6 +125,8 @@ export function draftEdit(view: DraftView): { revision: number; draft: DraftEdit
       summary: d.summary,
       skills: d.skills,
       roles: Object.fromEntries(d.roles.map((r) => [r.role, r.bullets])),
+      projects: d.projects ?? [],
+      condensed: d.condensed ?? [],
       education: d.education,
       languages: d.languages,
     },

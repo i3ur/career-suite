@@ -49,7 +49,7 @@ export function versionFile(cvId: string, revision: number, format: ExportFormat
   return join(versionsDir(cvs), `${cvVersionId(cvId, revision)}.${format}`);
 }
 
-const ORDER = ["cv", "revision", "approved", "reviewed", "model", "accepted", "sent", "template", "application", "job", "setup", "fit", "relocation", "headline", "descriptor", "created", "edited"] as const;
+const ORDER = ["cv", "revision", "approved", "reviewed", "model", "accepted", "sent", "template", "application", "job", "setup", "fit", "condensed", "relocation", "headline", "descriptor", "created", "edited"] as const;
 const SEP = " | ";
 const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
 const list = (v: Value | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
@@ -66,6 +66,7 @@ export function versionToEntity(v: CvVersion): EntityFile {
   if (d.job) fields.job = d.job;
   if (d.setup) fields.setup = d.setup;
   if (d.fit) fields.fit = d.fit;
+  if (d.condensed?.length) fields.condensed = d.condensed;
   fields.relocation = String(d.relocation);
   if (d.headline) fields.headline = d.headline;
   if (d.descriptor) fields.descriptor = d.descriptor;
@@ -84,6 +85,7 @@ export function entityToVersion(e: EntityFile): CvVersion {
       job: text(f.job),
       setup: text(f.setup),
       fit: text(f.fit),
+      ...(list(f.condensed).length ? { condensed: list(f.condensed) } : {}),
       headline: text(f.headline),
       descriptor: text(f.descriptor),
       relocation: text(f.relocation) === "true",

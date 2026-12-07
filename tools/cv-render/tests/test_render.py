@@ -92,6 +92,30 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("CLM-", text)
         self.assertNotIn("ROLE-", text)
 
+    def test_projects_and_earlier_roles_line(self) -> None:
+        from cvrender.render import docx_reader_text
+
+        draft = DRAFT.replace(
+            "### Initech — Developer <!-- ROLE-INITECH-2015 CLM-INITECH-TITLE-01 -->\nMarch 2015–December 2019\n",
+            "**Earlier roles:** Developer, Initech (2015–2019); Intern, Globex (2013–2015) <!-- ROLE-INITECH-2015 ROLE-GLOBEX-2013 -->\n\n"
+            "## Projects\n\n### Route planner\n2024–Present\n\n- Built a route planner in Go <!-- CLM-SKILL-GO-01 -->\n",
+        )
+        self.draft.write_text(draft, encoding="utf-8")
+        docx = self.dir / "cv.docx"
+        code, out = cli("render", str(self.draft), "--docx", str(docx))
+        self.assertEqual(code, 0, out)
+        text = docx_reader_text(docx)
+        for words in (
+            "Earlier roles: Developer, Initech (2015–2019); Intern, Globex (2013–2015)",
+            "PROJECTS",
+            "Route planner\t2024–Present",
+            "Built a route planner in Go",
+        ):
+            self.assertIn(words, text)
+        self.assertNotIn("Earlier experience", text)
+        self.assertLess(text.index("Earlier roles"), text.index("PROJECTS"))
+        self.assertLess(text.index("PROJECTS"), text.index("EDUCATION"))
+
     def test_refuses_bad_arguments(self) -> None:
         code, out = cli("render", str(self.draft), "--docx", str(self.dir / "cv.doc"))
         self.assertEqual(code, 2)

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Fields, type Value } from "./bank-v2/file.ts";
 import type { BankV2, Claim, Role } from "./bank-v2/read.ts";
-import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, targetSlug, type CvDraft, type DraftLine } from "./cv-draft.ts";
+import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, projectHeading, targetSlug, type CvDraft, type DraftLine, type DraftProject } from "./cv-draft.ts";
 
 /**
  * Review of a CV draft (roadmap 1.5), part one: the code check. It checks only
@@ -17,6 +17,7 @@ import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, targetSlug, type CvD
  *   - no Claim outside the job's fit (when the draft has a fit)
  *   - role headings match the Role's employer and title, dates its dates
  *   - every number in a line appears in a cited Claim ("5" and "five" match)
+ *   - a project's name and dates count as a line citing its lines' Claims
  */
 
 export type ReviewCode = "no-claim" | "unknown-id" | "not-claim" | "not-public" | "not-in-fit" | "role-heading" | "role-dates" | "number";
@@ -37,9 +38,16 @@ export type ReviewLine = {
   claims: string[];
   /** For a role bullet: the Role's heading and dates. */
   role?: { id: string; heading: string; dates: string };
+  /** For a project line: the project's printed heading. */
+  project?: string;
 };
 
-/** Every printed line except role headings and dates, which the code checks against the Role. */
+/** A project's heading as a line: it says what the project's lines' Claims say, so it cites them all. */
+export function projectHeadingLine(p: DraftProject): DraftLine {
+  return { text: projectHeading(p), claims: [...new Set(p.bullets.flatMap((l) => l.claims))] };
+}
+
+/** Every printed line except role headings and dates, which the code checks against the Role; project headings included. */
 export function reviewLines(draft: CvDraft): ReviewLine[] {
   const out: ReviewLine[] = [];
   for (const s of LINE_SECTIONS) draft[s].forEach((l, i) => out.push({ at: `${s}.${i}`, section: s, text: l.text, claims: l.claims }));
@@ -47,6 +55,11 @@ export function reviewLines(draft: CvDraft): ReviewLine[] {
     r.bullets.forEach((l, i) =>
       out.push({ at: `role.${r.role}.${i}`, section: "experience", text: l.text, claims: l.claims, role: { id: r.role, heading: r.heading, dates: r.dates } }),
     );
+  (draft.projects ?? []).forEach((p, n) => {
+    const h = projectHeadingLine(p);
+    out.push({ at: `project.${n}`, section: "projects", text: h.text, claims: h.claims });
+    p.bullets.forEach((l, i) => out.push({ at: `project.${n}.${i}`, section: "projects", text: l.text, claims: l.claims, project: h.text }));
+  });
   return out;
 }
 
@@ -138,6 +151,10 @@ export function codeCheck(draft: CvDraft, bank: BankV2, allowed?: Set<string>): 
     checkCites(at, r.claims);
     r.bullets.forEach((l, i) => checkLine(`${at}.${i}`, l));
   }
+  (draft.projects ?? []).forEach((p, n) => {
+    checkLine(`project.${n}`, projectHeadingLine(p));
+    p.bullets.forEach((l, i) => checkLine(`project.${n}.${i}`, l));
+  });
   return findings;
 }
 
