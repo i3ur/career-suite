@@ -1,4 +1,4 @@
-import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, LearnProposal, LetterDraft, LetterVersion, Motivation, ReviewFinding } from "@career/core";
+import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal, LetterDraft, LetterVersion, Motivation, ReviewFinding } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -85,6 +85,8 @@ export type DraftView = {
   issues: DraftIssue[];
   /** Every Claim the draft cites or may cite, by id. */
   claims: Record<string, DraftClaim>;
+  /** The "Earlier roles" line the condensed Roles print as; left out when none are condensed. */
+  earlier?: string;
   /** Allowed Claims no line cites yet. */
   unused: string[];
   /** Approved, CV-eligible bank Claims outside the allowed list: what the user may add to this draft. */
@@ -125,6 +127,10 @@ export type TemplatesResponse = { default: string; templates: CvTemplate[] };
 /** What the page sends to save: the lines, and each Role's bullets by Role id. */
 export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "education" | "languages"> & {
   roles: Record<string, DraftLine[]>;
+  /** Personal projects: name, dates, lines. Left out: kept as they are. */
+  projects?: DraftProject[];
+  /** The oldest Roles to print as one "Earlier roles" line, by Role id. Left out: kept as they are. */
+  condensed?: string[];
   /** Left out: kept as they are. */
   headline?: string;
   descriptor?: string;

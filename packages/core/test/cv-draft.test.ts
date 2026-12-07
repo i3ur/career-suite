@@ -6,7 +6,12 @@ import {
   allowedClaims,
   buildDraft,
   checkDraft,
+  codeCheck,
+  condensedProblem,
   draftClaims,
+  draftToMarkdown,
+  earlierRolesText,
+  reviewLines,
   keptClaims,
   readDraft,
   writeDraft,
@@ -183,5 +188,52 @@ describe("Claims beyond the fit", () => {
     // No added Claims: no field.
     expect(readFileSync(writeDraft(draft(), dir), "utf8")).not.toContain("added");
     expect(readDraft("JOB-ACME-LEAD", dir)!.added).toBeUndefined();
+  });
+});
+
+describe("Projects and condensed earlier roles", () => {
+  const withBoth = (): CvDraft => ({
+    ...draft(),
+    condensed: [OLD],
+    projects: [{ name: "Route planner", dates: "2024–Present", bullets: [{ text: "Go", claims: ["CLM-SKILL-GO-01"] }] }],
+  });
+
+  test("round-trip through the draft file; the printed Markdown merges the condensed Roles into one line", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cvs-"));
+    const d = withBoth();
+    const text = readFileSync(writeDraft(d, dir), "utf8");
+    expect(text).toContain("fit: 2026-11-17\ncondensed:\n  - ROLE-OLD-2010\nrelocation: false\n");
+    expect(text).toContain("### Old Co — Developer <!-- ROLE-OLD-2010 CLM-OLD-TITLE-01 -->\nJanuary 2010–March 2012\n");
+    expect(text).toContain("## Projects\n\n### Route planner\n2024–Present\n\n- Go <!-- CLM-SKILL-GO-01 -->\n\n## Education");
+    expect(readDraft("JOB-ACME-LEAD", dir)).toEqual(d);
+    expect(draftClaims(d)).toContain("CLM-SKILL-GO-01");
+
+    const printed = draftToMarkdown(d, { printed: true });
+    expect(printed).not.toContain("### Old Co");
+    expect(printed).toContain("\n**Earlier roles:** Developer, Old Co (2010–2012) <!-- ROLE-OLD-2010 CLM-OLD-TITLE-01 -->\n\n## Projects");
+    expect(earlierRolesText(d)).toBe("Developer, Old Co (2010–2012)");
+  });
+
+  test("condensed Roles must be the oldest run and have no lines", () => {
+    const d = withBoth();
+    expect(condensedProblem(d)).toBeUndefined();
+    expect(condensedProblem({ ...d, condensed: [ROLE] })).toContain("A condensed Role prints no lines");
+    expect(condensedProblem({ ...d, roles: d.roles.map((r) => ({ ...r, bullets: [] })), condensed: [ROLE] })).toContain("Only the oldest Roles");
+    expect(condensedProblem({ ...d, condensed: ["ROLE-NOPE"] })).toContain("Not a Role of this draft");
+  });
+
+  test("a project line citing a Role's Claim is warned; its heading is reviewed against its lines' Claims", () => {
+    const d = withBoth();
+    d.projects![0]!.bullets.push({ text: "Lead 3 developers", claims: ["CLM-ACME-TEAM-01"] });
+    const issues = checkDraft(d, bank, allowedClaims(bank, fit, false)).filter((i) => i.at.startsWith("project."));
+    expect(issues.map((i) => [i.code, i.at])).toEqual([["project-role", "project.0.1"]]);
+    const lines = reviewLines(d).filter((l) => l.section === "projects");
+    expect(lines.map((l) => [l.at, l.text, l.claims])).toEqual([
+      ["project.0", "Route planner (2024–Present)", ["CLM-SKILL-GO-01", "CLM-ACME-TEAM-01"]],
+      ["project.0.0", "Go", ["CLM-SKILL-GO-01"]],
+      ["project.0.1", "Lead 3 developers", ["CLM-ACME-TEAM-01"]],
+    ]);
+    // No cited Claim states 2024.
+    expect(codeCheck(d, bank).filter((f) => f.at === "project.0").map((f) => f.code)).toEqual(["number"]);
   });
 });

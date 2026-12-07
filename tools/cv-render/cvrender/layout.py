@@ -8,6 +8,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from .draft import (
+    EARLIER_ROLES_LABEL,
     INTERNAL_SECTIONS,
     MONTH_NAMES,
     SKILL_LABEL_RE as _SKILL_LABEL_RE,
@@ -398,7 +399,7 @@ def _date_span(text: str) -> tuple[str, str] | None:
 
 
 def _line_visible(line: LayoutLine) -> str:
-    left = f"{line.label}: {line.text}" if line.kind == "skill" else line.text
+    left = f"{line.label}: {line.text}" if line.kind in ("skill", "earlier") else line.text
     if line.right:
         return f"{left}\t{line.right}"
     return left
@@ -481,10 +482,22 @@ def _role_is_compact(role: list[ReaderBlock]) -> bool:
     return all(_date_span(block.text) for block in tail)
 
 
+def _earlier_roles(block: ReaderBlock) -> str | None:
+    """The body of a `**Earlier roles:** …` line (older roles merged), else None."""
+    if block.kind != "body":
+        return None
+    match = _SKILL_LABEL_RE.match(block.text)
+    if match and match.group("label") == EARLIER_ROLES_LABEL:
+        return match.group("body")
+    return None
+
+
 def _experience_lines(blocks: list[ReaderBlock]) -> list[LayoutLine]:
     roles: list[list[ReaderBlock]] = []
     current: list[ReaderBlock] = []
     preamble: list[ReaderBlock] = []
+    earlier = [text for text in map(_earlier_roles, blocks) if text]
+    blocks = [block for block in blocks if not _earlier_roles(block)]
     for block in blocks:
         if block.kind == "role":
             if current:
@@ -509,6 +522,27 @@ def _experience_lines(blocks: list[ReaderBlock]) -> list[LayoutLine]:
     if compact:
         lines.append(LayoutLine("subhead", _EARLIER_HEADING))
         lines.extend(_compact_bullet(role) for role in compact)
+    lines.extend(LayoutLine("earlier", text, label=EARLIER_ROLES_LABEL) for text in earlier)
+    return lines
+
+
+def _project_lines(blocks: list[ReaderBlock]) -> list[LayoutLine]:
+    """Each project: its name bold with its dates on the right, then its lines."""
+    lines: list[LayoutLine] = []
+    dated = False
+    for block in blocks:
+        if block.kind == "role":
+            lines.append(LayoutLine("employer", block.text))
+            dated = False
+            continue
+        # The CV app writes a project's dates on the line under its name.
+        if lines and not dated and block.kind != "bullet" and lines[-1].kind == "employer":
+            last = lines.pop()
+            lines.append(LayoutLine("employer", last.text, block.text))
+            dated = True
+            continue
+        kind = "bullet" if block.kind == "bullet" else "body"
+        lines.append(LayoutLine(kind, block.text))
     return lines
 
 
@@ -531,6 +565,9 @@ def _section_lines(name: str, blocks: list[ReaderBlock]) -> list[LayoutLine]:
     lines = [LayoutLine("section", name.upper())]
     if name == "Professional Experience":
         lines.extend(_experience_lines(blocks))
+        return lines
+    if name == "Projects":
+        lines.extend(_project_lines(blocks))
         return lines
     if name == "Skills":
         for block in blocks:

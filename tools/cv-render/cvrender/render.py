@@ -245,10 +245,10 @@ def write_ats_docx(blocks: list[ReaderBlock], dest: Path) -> None:
             )
             _paragraph_spacing(paragraph, before=0, after=1)
             continue
-        if line.kind == "skill":
+        if line.kind in ("skill", "earlier"):
             paragraph = doc.add_paragraph()
             paragraph.style = doc.styles["Normal"]
-            _paragraph_spacing(paragraph, before=1, after=2)
+            _paragraph_spacing(paragraph, before=7 if line.kind == "earlier" else 1, after=2)
             label = paragraph.add_run()
             _fill_run(label, f"{line.label}: ")
             _apply_run_font(label, ATS_BODY, bold=True)

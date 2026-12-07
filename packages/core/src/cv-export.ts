@@ -41,7 +41,7 @@ export function exportPath(draft: Pick<CvDraft, "id">, format: ExportFormat, dir
  * words print. Career Tracker's renderer reads the same text the same way.
  */
 export function renderInput(draft: CvDraft): string {
-  return `---\nid: ${draft.id}\nrevision: ${draft.revision}\n---\n\n${withHeadline(draft, draftToMarkdown(draft))}\n`;
+  return `---\nid: ${draft.id}\nrevision: ${draft.revision}\n---\n\n${withHeadline(draft, draftToMarkdown(draft, { printed: true }))}\n`;
 }
 
 /**

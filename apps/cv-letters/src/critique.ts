@@ -13,7 +13,7 @@ import { z } from "zod";
  * should not guess (lines per role, numbers, length).
  */
 
-export const CRITIQUE_VERSION = "c3";
+export const CRITIQUE_VERSION = "c4";
 
 export const PARTS = ["top", "skills", "recent", "earlier", "whole"] as const;
 export type Part = (typeof PARTS)[number];
@@ -219,6 +219,10 @@ export type CvFacts = {
   summary: string[];
   skills: string[];
   roles: RoleFacts[];
+  /** The "Earlier roles: …" line that merges the oldest roles, if the CV prints one. */
+  earlier?: string;
+  /** The Projects section: each project's heading and lines. */
+  projects: RoleFacts[];
   words: number;
   pages: number;
 };
@@ -249,11 +253,12 @@ export function visibleText(markdown: string): string {
 
 const SUMMARY = /^(professional )?summary$/i;
 const EXPERIENCE = /experience$/i;
+const EARLIER_RE = /^Earlier roles:/;
 const DATES_RE = /^(?:[A-Z][a-z]+ )?\d{4}\s*[–-]\s*(?:Present|(?:[A-Z][a-z]+ )?\d{4})/;
 
 /** Counts the judge should read rather than guess. Works on app drafts and Career Tracker CVs. */
 export function cvFacts(visible: string): CvFacts {
-  const facts: CvFacts = { headline: "", summary: [], skills: [], roles: [], words: 0, pages: 0 };
+  const facts: CvFacts = { headline: "", summary: [], skills: [], roles: [], projects: [], words: 0, pages: 0 };
   let section = "";
   let role: RoleFacts | undefined;
   let beforeSections: string[] = [];
@@ -271,7 +276,16 @@ export function cvFacts(visible: string): CvFacts {
       continue;
     }
     const text = line.replace(/^[-*]\s+/, "");
-    if (EXPERIENCE.test(section)) {
+    if (EXPERIENCE.test(section) && EARLIER_RE.test(line)) {
+      facts.earlier = line;
+      role = undefined;
+    } else if (/^projects$/i.test(section)) {
+      if (line.startsWith("### ")) {
+        role = { heading: line.slice(4).trim(), dates: "", lines: [] };
+        facts.projects.push(role);
+      } else if (role && !role.dates && !role.lines.length && DATES_RE.test(line)) role.dates = line;
+      else if (role) role.lines.push(text);
+    } else if (EXPERIENCE.test(section)) {
       if (line.startsWith("### ")) {
         role = { heading: line.slice(4).trim(), dates: "", lines: [] };
         facts.roles.push(role);
@@ -302,6 +316,10 @@ export function factsText(f: CvFacts): string {
     `Summary: ${f.summary.length} lines. Skills: ${f.skills.length} lines.`,
     `Roles (${f.roles.length}, ${f.roles.filter((r) => !r.lines.length).length} with a heading only):`,
     ...roles,
+    ...(f.earlier ? [`Older roles merged into one line: ${f.earlier}`] : []),
+    ...(f.projects.length
+      ? [`Projects (${f.projects.length}):`, ...f.projects.map((p) => `- ${p.heading}${p.dates ? ` (${p.dates})` : ""}: ${p.lines.length} lines`)]
+      : []),
   ].join("\n");
 }
 
