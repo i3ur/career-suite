@@ -84,7 +84,8 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /**
  * The code check. `allowed` is the set of Claims the job's fit allows
- * (`allowedClaims`); leave it out for a draft with no fit.
+ * (`allowedClaims`) plus those the user added to the draft; leave it out for a
+ * draft with no fit.
  */
 export function codeCheck(draft: CvDraft, bank: BankV2, allowed?: Set<string>): ReviewFinding[] {
   const eligible = cvEligible(bank);
@@ -101,7 +102,13 @@ export function codeCheck(draft: CvDraft, bank: BankV2, allowed?: Set<string>): 
     if (hidden.length)
       add({ code: "not-public", at, claims: hidden, message: `Not a Claim a CV may print (public_cv, or identity and contact): ${hidden.join(", ")}.` });
     const outside = allowed ? isClaim.filter((id) => !allowed.has(id) && eligible.has(id)) : [];
-    if (outside.length) add({ code: "not-in-fit", at, claims: outside, message: `Outside this job's fit: ${outside.join(", ")}.` });
+    if (outside.length)
+      add({
+        code: "not-in-fit",
+        at,
+        claims: outside,
+        message: `Outside this job's fit: ${outside.join(", ")}. Add it to this CV on purpose (claim add, on the user's say-so) or delete the line.`,
+      });
     return isClaim.map((id) => eligible.get(id)).filter((c): c is Claim => !!c);
   };
 

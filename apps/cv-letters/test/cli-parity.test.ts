@@ -13,11 +13,11 @@ import { deps, withServer } from "./helpers.ts";
 const SRC = join(import.meta.dirname, "..", "src");
 const api = readFileSync(join(SRC, "api.ts"), "utf8");
 
-/** The routes commands stand for, with sample ids in place of :job, :setup, :n and :learn. */
+/** The routes commands stand for, with sample ids in place of :job, :setup, :n, :learn and :claim. */
 const routes = [...COMMANDS.flatMap((c) => c.routes.map((r) => ({ command: c.name, route: r }))), ...JOBS_COMMANDS.flatMap((c) => c.routes.map((r) => ({ command: c.name, route: r })))].map(
   ({ command, route }) => {
     const [method, path] = route.split(" ") as [string, string];
-    const sample = path.replace(":job", "JOB-ACME-LEAD").replace(":setup", "SETUP-GENERIC").replace(":n", "1").replace(":learn", "L-abc123");
+    const sample = path.replace(":job", "JOB-ACME-LEAD").replace(":setup", "SETUP-GENERIC").replace(":n", "1").replace(":learn", "L-abc123").replace(":claim", "CLM-GO-01");
     return { command, method, path: sample };
   },
 );
@@ -62,7 +62,7 @@ test("the jobs commands the table names exist in npm run jobs", () => {
   for (const c of JOBS_COMMANDS) expect(jobsCli).toContain(`npm run ${c.name.replace(" ", " -- ")} `);
 });
 
-test("only approve, sent and learn accept/decline are the user's, and each one writes", () => {
-  expect(COMMANDS.filter((c) => c.user).map((c) => c.name)).toEqual(["approve", "sent", "letter approve", "letter sent", "learn accept", "learn decline"]);
+test("only claim add, approve, sent and learn accept/decline are the user's, and each one writes", () => {
+  expect(COMMANDS.filter((c) => c.user).map((c) => c.name)).toEqual(["claim add", "approve", "sent", "letter approve", "letter sent", "learn accept", "learn decline"]);
   expect(COMMANDS.filter((c) => c.user && !c.writes)).toEqual([]);
 });

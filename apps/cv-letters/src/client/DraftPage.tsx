@@ -14,6 +14,10 @@ import { api, CV_BASE } from "./api.ts";
  * 1.6) renders an approved revision to DOCX and PDF with a template; mark sent
  * keeps the files that went out. A generic CV (/cv/<SETUP-id>/draft) works the
  * same way, from its setup's Claims instead of a job's fit.
+ *
+ * "Claims beyond the fit" lets you add an approved bank Claim the fit left out
+ * to this CV on purpose (stored in the draft, not the fit), and keep a Claim
+ * the draft already cites that a new fit no longer picks.
  */
 
 /** The API path of a job's or a generic setup's CV. */
@@ -83,7 +87,8 @@ function ClaimChip({ claim, id, onRemove }: { claim?: DraftClaim; id: string; on
     <span className="cv-chip" title={title}>
       <code>{id}</code>
       {claim && !claim.approved && !claim.missing && <Badge tone="warn">not approved</Badge>}
-      {claim && (claim.missing || !claim.allowed) && <Badge tone="bad">not allowed</Badge>}
+      {claim?.added && <Badge tone="info">added</Badge>}
+      {claim?.kept ? <Badge tone="warn">not in fit</Badge> : claim && (claim.missing || !claim.allowed) && <Badge tone="bad">not allowed</Badge>}
       {onRemove && (
         <button type="button" className="cv-chip-x" onClick={onRemove} aria-label={`Stop citing ${id}`}>
           ×
@@ -298,6 +303,82 @@ export function DraftEditor({ view, edit, dirty, onChange }: { view: DraftView; 
       </Section>
       {TAIL_SECTIONS.map(lines)}
     </>
+  );
+}
+
+/**
+ * Claims beyond the job's fit: the ones you added to this CV on purpose, the
+ * ones the draft cites that the latest fit left out, and a picker to add an
+ * approved bank Claim. Each click is your decision; it makes a new revision.
+ */
+export function ExtraClaims(props: {
+  view: DraftView;
+  disabled: boolean;
+  onAdd: (id: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const { view, disabled } = props;
+  const added = view.draft.added ?? [];
+  const kept = Object.values(view.claims).filter((c) => c.kept).map((c) => c.id);
+  const generic = !!view.draft.setup;
+  const [pick, setPick] = useState("");
+  return (
+    <Section title={generic ? "Claims beyond the setup" : "Claims beyond the fit"}>
+      <p className="cv-muted">
+        {generic ? "The setup" : "The fit"} picks the Claims this CV may cite. Add an approved bank Claim it left out to this CV only; the{" "}
+        {generic ? "setup" : "fit"} file does not change, and a new fit check keeps it.
+      </p>
+      {kept.length > 0 && (
+        <Message tone="warn">
+          The latest fit no longer picks {kept.join(", ")}, but this draft cites {kept.length === 1 ? "it" : "them"}. Saving keeps{" "}
+          {kept.length === 1 ? "it" : "them"}; the review flags {kept.length === 1 ? "it" : "them"} until you keep {kept.length === 1 ? "it" : "them"} here or
+          delete the lines.
+        </Message>
+      )}
+      <ul className="cv-lines">
+        {kept.map((id) => (
+          <li key={`kept-${id}`} className="cv-line-meta">
+            <ClaimChip id={id} claim={view.claims[id]} />
+            <span className="cv-muted">{view.claims[id]?.text}</span>
+            <Button size="sm" onClick={() => props.onAdd(id)} disabled={disabled}>
+              Keep in this CV
+            </Button>
+          </li>
+        ))}
+        {added.map((id) => (
+          <li key={`added-${id}`} className="cv-line-meta">
+            <ClaimChip id={id} claim={view.claims[id]} />
+            <span className="cv-muted">{view.claims[id]?.text}</span>
+            <Button size="sm" variant="ghost" onClick={() => props.onRemove(id)} disabled={disabled}>
+              Take back
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {view.addable.length > 0 && (
+        <div className="cv-line-meta">
+          <select className="cv-select cv-select--sm" value={pick} aria-label="A bank Claim to add" onChange={(e) => setPick(e.target.value)} disabled={disabled}>
+            <option value="">Add an approved bank Claim to this CV…</option>
+            {view.addable.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.id}: {c.text.slice(0, 90)}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            onClick={() => {
+              props.onAdd(pick);
+              setPick("");
+            }}
+            disabled={disabled || !pick}
+          >
+            Add to this CV
+          </Button>
+        </div>
+      )}
+      {disabled && <p className="cv-muted">Save or discard your changes first.</p>}
+    </Section>
   );
 }
 
@@ -569,6 +650,19 @@ export function DraftPage({ id }: { id: string }) {
     if (replace && !window.confirm("Draft again from the latest fit? Your edits to this draft are lost.")) return;
     run(`${base}/draft`, { method: "POST", body: JSON.stringify({ relocation, replace }) });
   };
+  // Adding or taking back a Claim is your click: a new revision, reviewed when you ask.
+  const changeClaim = (claim: string, method: "POST" | "DELETE", done: string) => {
+    if (!view) return;
+    setBusy(true);
+    setError(undefined);
+    setSaved(undefined);
+    api<DraftView>(`${base}/claims/${claim}`, { method, body: JSON.stringify({ revision: view.draft.revision }) })
+      .then((v) => {
+        show(v);
+        setSaved(done);
+      }, (e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
   const save = () =>
     view && edit && run(`${base}/draft`, { method: "PUT", body: JSON.stringify({ revision: view.draft.revision, draft: edit }) }, "Saved.");
 
@@ -670,7 +764,7 @@ export function DraftPage({ id }: { id: string }) {
       {saved && !dirty && <Message>{saved}</Message>}
       {stale && (
         <Message tone="warn">
-          The fit was checked again on {view.fitChecked}. Lines citing Claims it no longer allows are marked; Draft again uses the new list (and drops your edits).
+          The fit was checked again on {view.fitChecked}. Claims this draft cites that it no longer picks are kept and marked "not in fit" (see Claims beyond the fit); Draft again uses the new list (and drops your edits).
         </Message>
       )}
       <ReviewStatus
@@ -689,6 +783,12 @@ export function DraftPage({ id }: { id: string }) {
         onSend={(application) => lifecycle("sent", { application })}
       />
       {dirty ? <p className="cv-muted">Unsaved changes. Saving checks and reviews them again.</p> : <IssueSummary issues={view.issues} />}
+      <ExtraClaims
+        view={view}
+        disabled={busy || dirty}
+        onAdd={(id) => changeClaim(id, "POST", `Added ${id} to this CV. Add a line from it, then review again.`)}
+        onRemove={(id) => changeClaim(id, "DELETE", `Took ${id} back.`)}
+      />
       {edit && (
         <DraftEditor
           view={view}

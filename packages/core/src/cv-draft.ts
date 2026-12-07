@@ -13,6 +13,7 @@ import { fitClaims, type Fit, type JobRequirement } from "./jobs.ts";
  * Every line keeps the Claims it cites.
  *
  *   cvs/CV-<job>.md   frontmatter: job, fit (the check it was drafted from),
+ *                     added (Claims the user added to this CV on purpose),
  *                     relocation, revision, created, edited.
  *                     Body: the CV as Markdown; each line ends with the ids it
  *                     cites in an HTML comment, `text <!-- CLM-A CLM-B -->`.
@@ -20,6 +21,13 @@ import { fitClaims, type Fit, type JobRequirement } from "./jobs.ts";
  * Which Claim goes where follows Career Tracker's `create-cv-for-jd` with a
  * confirmed fit matrix and default placements, so both cite the same entities
  * for the same Claim list (checked in 1.4, before Career Tracker's CV commands retired).
+ *
+ * The fit model is not stable, so two things keep a draft usable across fits:
+ * the user may add an approved, CV-eligible Claim to one draft on purpose
+ * (`added`, never by editing the fit), and a Claim a saved draft already cites
+ * that a new fit left out is kept with a warning (`not-in-fit`) instead of
+ * refused. The review's code check still flags it until the user adds it or
+ * deletes the line, so nothing outside the fit is approved by accident.
  */
 
 export type DraftLine = {
@@ -47,6 +55,11 @@ export type CvDraft = {
   setup: string;
   /** Date of the fit check it was drafted from; "" for a generic CV. */
   fit: string;
+  /**
+   * Claims the user added to this draft on purpose, beyond its fit or setup
+   * (approved and CV-eligible when added). They stay allowed whatever a new fit picks.
+   */
+  added?: string[];
   /**
    * The line under your name ("Staff Unity Engineer") and the one under it
    * ("Unity/C# · Performance · …"): how you position yourself, not a fact, so
@@ -232,6 +245,8 @@ export function buildDraft(options: {
   relocation?: boolean;
   headline?: string;
   descriptor?: string;
+  /** Claims the user added on purpose: kept, and placed after the fit's or setup's. */
+  added?: string[];
 } & (
   | { fit: Fit; requirements?: JobRequirement[] }
   /** A generic CV (roadmap 1.7): its setup's Claims, in the setup's order. */
@@ -242,8 +257,11 @@ export function buildDraft(options: {
   const eligible = cvEligible(bank);
   const roles = rolesByStart(bank);
 
-  const ordered =
-    "fit" in options ? orderedLines(options.fit, options.requirements).flatMap((l) => l.claims) : options.setup.claims;
+  const added = [...new Set(options.added ?? [])];
+  const ordered = [
+    ...("fit" in options ? orderedLines(options.fit, options.requirements).flatMap((l) => l.claims) : options.setup.claims),
+    ...added,
+  ];
   const placed: Record<Placement, string[]> = { header: [], summary: [], skills: [], role: [] };
   for (const id of ordered) {
     const c = eligible.get(id);
@@ -288,6 +306,7 @@ export function buildDraft(options: {
     job: "fit" in options ? options.fit.job : "",
     setup: "fit" in options ? "" : options.setup.id,
     fit: "fit" in options ? options.fit.checked : "",
+    ...(added.length ? { added } : {}),
     headline: options.headline ?? "",
     descriptor: options.descriptor ?? "",
     relocation,
@@ -301,6 +320,16 @@ export function buildDraft(options: {
     education: education.map(line),
     languages: languages.map(line),
   };
+}
+
+/**
+ * Claims a saved draft cites that it may keep citing although `allowed` lacks
+ * them: still CV-eligible in the bank (a Claim gone from the bank or hidden is
+ * never kept).
+ */
+export function keptClaims(draft: CvDraft, bank: BankV2, allowed: Set<string>): Set<string> {
+  const eligible = cvEligible(bank);
+  return new Set(draftClaims(draft).filter((id) => !allowed.has(id) && eligible.has(id)));
 }
 
 /** Every id a draft cites, Role ids excluded. */
@@ -317,6 +346,11 @@ export function draftClaims(draft: CvDraft): string[] {
 export type DraftIssueCode =
   /** Cites a Claim the job's fit does not allow (error: saving is refused). */
   | "not-allowed"
+  /**
+   * Cites a Claim the saved draft already cited that the job's fit no longer
+   * picks (warning: saving keeps it; the review flags it until it is added or deleted).
+   */
+  | "not-in-fit"
   /** The line cites no Claim (warning). */
   | "no-claim"
   /** A cited Claim's wordings are not approved, or changed since (warning, as the commit hook). */
@@ -342,14 +376,26 @@ export function wordingApproved(c: Claim): boolean {
 /**
  * What a draft's lines cite, checked against the fit and the bank. Code never
  * judges wording itself: a line in your own words is only noted, for review.
+ * `kept`: Claims the saved draft already cites (`keptClaims`); outside `allowed`
+ * they are a warning, not an error, so a new fit can't make the draft unsavable.
  */
-export function checkDraft(draft: CvDraft, bank: BankV2, allowed: Set<string>): DraftIssue[] {
+export function checkDraft(draft: CvDraft, bank: BankV2, allowed: Set<string>, kept: Set<string> = new Set()): DraftIssue[] {
   const eligible = cvEligible(bank);
   const issues: DraftIssue[] = [];
   const checkLine = (at: string, l: DraftLine, owned = true) => {
-    const bad = l.claims.filter((id) => !allowed.has(id));
+    const outside = l.claims.filter((id) => !allowed.has(id));
+    const keep = outside.filter((id) => kept.has(id));
+    const bad = outside.filter((id) => !kept.has(id));
     if (bad.length)
       issues.push({ code: "not-allowed", level: "error", at, claims: bad, message: `Not a Claim this job's fit allows: ${bad.join(", ")}.` });
+    if (keep.length)
+      issues.push({
+        code: "not-in-fit",
+        level: "warning",
+        at,
+        claims: keep,
+        message: `The latest fit no longer picks ${keep.join(", ")}; the draft keeps it. Add it to this CV on purpose (claim add) or delete the line: the review flags it until then.`,
+      });
     if (!l.claims.length) issues.push({ code: "no-claim", level: "warning", at, message: "This line cites no Claim." });
     const cited = l.claims.map((id) => eligible.get(id)).filter((c): c is Claim => !!c);
     const unapproved = cited.filter((c) => !wordingApproved(c)).map((c) => c.id);
@@ -441,7 +487,7 @@ export function markdownToDraft(meta: Omit<CvDraft, LineSection | "roles">, body
   return draft;
 }
 
-const CV_ORDER = ["job", "setup", "fit", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
+const CV_ORDER = ["job", "setup", "fit", "added", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
 
 export function draftToEntity(draft: CvDraft): EntityFile {
   const fields: Fields = {};
@@ -449,6 +495,7 @@ export function draftToEntity(draft: CvDraft): EntityFile {
   if (draft.job) fields.job = draft.job;
   if (draft.setup) fields.setup = draft.setup;
   if (draft.fit) fields.fit = draft.fit;
+  if (draft.added?.length) fields.added = draft.added;
   fields.relocation = String(draft.relocation);
   if (draft.headline) fields.headline = draft.headline;
   if (draft.descriptor) fields.descriptor = draft.descriptor;
@@ -461,6 +508,11 @@ export const str = (fields: Fields, key: string): string => {
   return typeof v === "string" ? v : "";
 };
 
+const list = (fields: Fields, key: string): string[] => {
+  const v = fields[key];
+  return Array.isArray(v) ? v : typeof v === "string" && v ? [v] : [];
+};
+
 export function entityToDraft(entity: EntityFile): CvDraft {
   const f = entity.fields;
   return markdownToDraft(
@@ -469,6 +521,7 @@ export function entityToDraft(entity: EntityFile): CvDraft {
       job: str(f, "job"),
       setup: str(f, "setup"),
       fit: str(f, "fit"),
+      ...(list(f, "added").length ? { added: list(f, "added") } : {}),
       headline: str(f, "headline"),
       descriptor: str(f, "descriptor"),
       relocation: str(f, "relocation") === "true",

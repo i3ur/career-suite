@@ -74,6 +74,10 @@ export type DraftClaim = {
   allowed: boolean;
   /** Cited by the draft but no longer an eligible Claim in the bank. */
   missing?: boolean;
+  /** The user added it to this draft on purpose (beyond the fit). */
+  added?: true;
+  /** Cited by the saved draft, but the latest fit no longer picks it: kept with a warning. */
+  kept?: true;
 };
 
 export type DraftView = {
@@ -83,6 +87,8 @@ export type DraftView = {
   claims: Record<string, DraftClaim>;
   /** Allowed Claims no line cites yet. */
   unused: string[];
+  /** Approved, CV-eligible bank Claims outside the allowed list: what the user may add to this draft. */
+  addable: { id: string; text: string }[];
   /** Date of the job's latest fit check; newer than draft.fit means the fit changed. "" for a generic CV. */
   fitChecked: string;
   /** The job's title and company, or the generic setup's title. */

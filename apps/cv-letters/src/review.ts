@@ -31,7 +31,7 @@ export async function reviewSavedDraft(target: string, body: { model?: unknown }
   if (body.model !== undefined && !isModelId(body.model)) throw new GapError(`Unknown model ${String(body.model)}.`, 400);
   const model: ModelId = (body.model as ModelId | undefined) ?? reviewModel();
   const bank = deps.readBank();
-  const code = codeCheck(draft, bank, sourceClaims(source, bank, draft.relocation));
+  const code = codeCheck(draft, bank, sourceClaims(source, bank, draft));
   const judged = await (deps.judge ?? judgeDraft)(draft, bank, model);
   const review: CvReview = {
     id: cvReviewId(target),
