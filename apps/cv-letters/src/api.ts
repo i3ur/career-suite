@@ -2,7 +2,7 @@ import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { cvsDir, lettersDir, motivationsDir, readDraft, readFit, readGaps, readJob, readJobs, readLetter, readSetups, v2 } from "@career/core";
 import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
-import { createDraft, loadDraft, saveDraft } from "./draft.ts";
+import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
 import { approveDraft, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
 import {
@@ -35,6 +35,8 @@ import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
  *   GET  /api/cv/jobs/<id>/draft      → DraftView: the job's CV draft with its checks
  *   POST /api/cv/jobs/<id>/draft {relocation?, replace?} → DraftView: a new draft from the fit (writes cvs/)
  *   PUT  /api/cv/jobs/<id>/draft {revision, draft: DraftEdit} → DraftView after saving the edits
+ *   POST /api/cv/jobs/<id>/claims/<CLM-id> {revision?} → DraftView after adding a bank Claim to this draft on purpose (the user's say-so)
+ *   DELETE /api/cv/jobs/<id>/claims/<CLM-id> {revision?} → DraftView after taking an added Claim back
  *   POST /api/cv/jobs/<id>/review {model?} → DraftView after reviewing the saved draft (writes cvs/REVIEW-<job>.md)
  *   GET  /api/cv/templates            → TemplatesResponse: the renderer's CV templates
  *   POST /api/cv/jobs/<id>/export {template?, revision?} → DraftView after exporting (writes cvs/CV-<job>.docx, .pdf, EXPORT-<job>.md)
@@ -201,7 +203,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       return true;
     }
     // A generic CV's draft, review and export answer under /setups/<SETUP-id>/ as a job's do under /jobs/<JOB-id>/.
-    path = path.replace(/^\/api\/cv\/setups\/(SETUP-[A-Z0-9-]+)\/(draft|review|export)/, "/api/cv/jobs/$1/$2");
+    path = path.replace(/^\/api\/cv\/setups\/(SETUP-[A-Z0-9-]+)\/(draft|review|export|claims)/, "/api/cv/jobs/$1/$2");
     const draftPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/draft$/);
     if (draftPath) {
       const id = draftPath[1]!;
@@ -211,6 +213,14 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
         else send(res, 404, { error: `${id} has no draft yet.` });
       } else if (req.method === "POST") send(res, 201, createDraft(id, await readJson(req), deps));
       else if (req.method === "PUT") send(res, 200, saveDraft(id, await readJson(req), deps));
+      else send(res, 405, { error: `${req.method} is not allowed here.` });
+      return true;
+    }
+    const claimPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/claims\/(CLM-[A-Z0-9-]+)$/);
+    if (claimPath) {
+      const [, id, claim] = claimPath as unknown as [string, string, string];
+      if (req.method === "POST") send(res, 200, addDraftClaim(id, claim, await readJson(req), deps));
+      else if (req.method === "DELETE") send(res, 200, removeDraftClaim(id, claim, await readJson(req), deps));
       else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }

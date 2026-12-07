@@ -72,7 +72,7 @@ export function approveDraft(target: string, body: { revision?: unknown; accept?
     );
   const source = draftSource(target, deps);
   const bank = deps.readBank();
-  const errors = checkDraft(draft, bank, sourceClaims(source, bank, draft.relocation)).filter((i) => i.level === "error");
+  const errors = checkDraft(draft, bank, sourceClaims(source, bank, draft)).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(`Fix the draft first: ${errors.map((e) => e.message).join(" ")}`, 409);
 
   const version: CvVersion = {

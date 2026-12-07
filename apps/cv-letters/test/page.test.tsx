@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { CvApp, draftJobFromPath, FitTable, jobIdFromPath, SetupTable } from "../src/client/CvApp.tsx";
-import { applicationSlug, ApprovalStatus, canApprove, DraftEditor, ExportStatus, ReviewStatus, toEdit, Versions } from "../src/client/DraftPage.tsx";
+import { applicationSlug, ApprovalStatus, canApprove, DraftEditor, ExportStatus, ExtraClaims, ReviewStatus, toEdit, Versions } from "../src/client/DraftPage.tsx";
 import type { DraftView, FitView } from "../src/view.ts";
 
 describe("CV page", () => {
@@ -44,7 +44,7 @@ describe("CV page", () => {
         "CLM-GO-01": { id: "CLM-GO-01", text: "Wrote Go services", wordings: ["Wrote Go services"], approved: false, allowed: true },
         "CLM-K8S-01": { id: "CLM-K8S-01", text: "Ran Kubernetes", wordings: [], approved: true, allowed: true },
       },
-      unused: ["CLM-K8S-01"],
+      unused: ["CLM-K8S-01"], addable: [],
       fitChecked: "2026-11-17",
       title: "Lead · Acme",
       versions: [],
@@ -64,7 +64,7 @@ describe("CV page", () => {
       },
       issues: [],
       claims: {},
-      unused: [],
+      unused: [], addable: [],
       fitChecked: "2026-11-17",
       title: "Lead · Acme",
       versions: [],
@@ -93,7 +93,7 @@ describe("CV page", () => {
       },
       issues: [],
       claims: {},
-      unused: [],
+      unused: [], addable: [],
       fitChecked: "2026-11-17",
       title: "Lead · Acme",
       versions: [],
@@ -118,7 +118,7 @@ describe("CV page", () => {
       id: "REVIEW-GENERIC-UNITY", cv: "CV-GENERIC-UNITY", revision: 3, checked: "2026-11-18", result: "blocked" as const, judged: 1, code: [],
       judge: [{ at: "summary.0", text: "Led Go work", reason: "Adds 'led'." }],
     };
-    const view: DraftView = { draft, issues: [], claims: {}, unused: [], fitChecked: "", title: "Unity", review, versions: [] };
+    const view: DraftView = { draft, issues: [], claims: {}, unused: [], addable: [], fitChecked: "", title: "Unity", review, versions: [] };
     expect(canApprove(view, [])).toBe(false);
     expect(canApprove(view, ["summary.0"])).toBe(true);
     expect(canApprove({ ...view, review: { ...review, code: [{ code: "number", at: "summary.0", message: "x" }] } }, ["summary.0"])).toBe(false);
@@ -162,4 +162,29 @@ test("learn page (roadmap 1.9): routed at /cv/learn and linked from /cv", async 
   expect(renderToStaticMarkup(<CvApp pathname="/cv" />)).toContain("/cv/learn");
   expect(proposalOrigin({ group: "cv-app", sources: ["CV-X", "CV-Y"] })).toBe("CVs sent from this app: CV-X, CV-Y");
   expect(proposalOrigin({ group: "unity-staff", sources: ["acme-games"] })).toBe("Career Tracker's unity-staff CVs: acme-games");
+});
+
+test("Claims beyond the fit: added and kept Claims, and the bank Claims to add", () => {
+  const view: DraftView = {
+    draft: {
+      id: "CV-ACME", job: "JOB-ACME", setup: "", fit: "2026-11-17", added: ["CLM-EMBED-01"], headline: "", descriptor: "", relocation: false, revision: 3, created: "2026-11-17", edited: "2026-12-01",
+      header: [], summary: [], skills: [], education: [], languages: [],
+      roles: [{ role: "ROLE-ACME", heading: "Acme — Lead", dates: "2020–Present", claims: [], bullets: [{ text: "Wrote Go", claims: ["CLM-GO-01"] }] }],
+    },
+    issues: [],
+    claims: {
+      "CLM-GO-01": { id: "CLM-GO-01", text: "Wrote Go services", wordings: ["Wrote Go services"], approved: true, allowed: false, kept: true },
+      "CLM-EMBED-01": { id: "CLM-EMBED-01", text: "Embedded with a partner", wordings: [], approved: true, allowed: true, added: true },
+    },
+    unused: ["CLM-EMBED-01"],
+    addable: [{ id: "CLM-NINTENDO-01", text: "Worked with a console maker" }],
+    fitChecked: "2026-12-01",
+    title: "Lead · Acme",
+    versions: [],
+  };
+  const html = renderToStaticMarkup(<ExtraClaims view={view} disabled={false} onAdd={() => {}} onRemove={() => {}} />);
+  for (const text of ["Claims beyond the fit", "not in fit", "Keep in this CV", "added", "Take back", "CLM-NINTENDO-01: Worked with a console maker", "Add to this CV"])
+    expect(html).toContain(text);
+  expect(html).not.toContain("not allowed");
+  expect(renderToStaticMarkup(<ExtraClaims view={view} disabled onAdd={() => {}} onRemove={() => {}} />)).toContain("Save or discard your changes first.");
 });

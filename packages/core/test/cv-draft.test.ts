@@ -7,6 +7,7 @@ import {
   buildDraft,
   checkDraft,
   draftClaims,
+  keptClaims,
   readDraft,
   writeDraft,
   type CvDraft,
@@ -146,5 +147,41 @@ describe("checkDraft", () => {
       ["wording-not-approved", `role.${ROLE}.1`],
     ]);
     expect(checkDraft(draft(), bank, allowedClaims(bank, fit, false)).map((i) => i.code)).toEqual(["wording-not-approved"]);
+  });
+});
+
+describe("Claims beyond the fit", () => {
+  // A re-run of the fit that drops K8S (cited by the draft) and picks nothing new.
+  const refit: Fit = { ...fit, checked: "2026-12-01", lines: fit.lines.map((l) => ({ ...l, claims: l.claims.filter((id) => id !== "CLM-ACME-K8S-01") })) };
+
+  test("a Claim the saved draft cites that a new fit dropped is kept with a warning, not refused", () => {
+    const d = draft();
+    const allowed = allowedClaims(bank, refit, false);
+    expect(allowed.has("CLM-ACME-K8S-01")).toBe(false);
+    const kept = keptClaims(d, bank, allowed);
+    expect([...kept]).toEqual(["CLM-ACME-K8S-01"]);
+    expect(checkDraft(d, bank, allowed).filter((i) => i.level === "error").map((i) => [i.code, i.claims])).toEqual([["not-allowed", ["CLM-ACME-K8S-01"]]]);
+    const issues = checkDraft(d, bank, allowed, kept);
+    expect(issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(issues.find((i) => i.code === "not-in-fit")).toMatchObject({ level: "warning", at: `role.${ROLE}.2`, claims: ["CLM-ACME-K8S-01"] });
+  });
+
+  test("a hidden Claim is never kept", () => {
+    const d = draft();
+    d.roles[0]!.bullets.push({ text: "Secret", claims: ["CLM-PRIVATE-01"] });
+    expect([...keptClaims(d, bank, allowedClaims(bank, fit, false))]).toEqual([]);
+  });
+
+  test("added Claims are placed when drafting and round-trip through the draft file", () => {
+    const d = buildDraft({ bank, fit: refit, requirements, today: "2026-12-01", added: ["CLM-ACME-K8S-01"] });
+    expect(d.added).toEqual(["CLM-ACME-K8S-01"]);
+    expect(d.roles[0]!.bullets.map((b) => b.claims[0])).toContain("CLM-ACME-K8S-01");
+    const dir = mkdtempSync(join(tmpdir(), "cvs-"));
+    const text = readFileSync(writeDraft(d, dir), "utf8");
+    expect(text).toContain("fit: 2026-12-01\nadded:\n  - CLM-ACME-K8S-01\nrelocation: false\n");
+    expect(readDraft("JOB-ACME-LEAD", dir)).toEqual(d);
+    // No added Claims: no field.
+    expect(readFileSync(writeDraft(draft(), dir), "utf8")).not.toContain("added");
+    expect(readDraft("JOB-ACME-LEAD", dir)!.added).toBeUndefined();
   });
 });

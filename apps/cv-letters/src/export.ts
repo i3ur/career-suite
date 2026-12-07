@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   checkDraft,
+  keptClaims,
   cvExportId,
   EXPORT_FORMATS,
   exportFileName,
@@ -109,7 +110,9 @@ export async function exportSavedDraft(target: string, body: { template?: unknow
     throw new GapError(`Approve revision ${draft.revision} first: export renders only an approved revision.`, 409);
   const source = draftSource(target, deps);
   const bank = deps.readBank();
-  const errors = checkDraft(draft, bank, sourceClaims(source, bank, draft.relocation)).filter((i) => i.level === "error");
+  // The revision is approved: a Claim a later fit left out doesn't stop its export.
+  const allowed = sourceClaims(source, bank, draft);
+  const errors = checkDraft(draft, bank, allowed, keptClaims(draft, bank, allowed)).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(`Fix the draft before exporting: ${errors.map((e) => e.message).join(" ")}`, 409);
 
   const { templates, default: fallback } = await deps.renderer.templates().catch((e: Error) => {

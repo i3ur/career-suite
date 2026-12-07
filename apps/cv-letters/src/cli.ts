@@ -5,7 +5,7 @@ import { GapError } from "@career/gap-checker";
 import { defaultCvDeps, listJobs, listSetups, loadJobView, type CvDeps } from "./api.ts";
 import { PART_NAMES, PARTS } from "./critique.ts";
 import { runCritique, type CritiqueOptions } from "./critique-run.ts";
-import { createDraft, loadDraft, saveDraft } from "./draft.ts";
+import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft } from "./export.ts";
 import { decideLearn, listLearn } from "./learn.ts";
 import {
@@ -32,9 +32,9 @@ import type { DraftEdit, DraftView, LearnResponse, LetterEdit, LetterView } from
  * route in api.ts, so the gates and messages are the app's. --json prints one
  * JSON value: the same one the page gets, plus `next` on draft and letter views.
  *
- * approve, sent and learn accept/decline are the user's own decisions. They
- * need --confirmed-by-user, and an agent passes it only after the user said
- * so in chat for that revision.
+ * approve, sent, claim add and learn accept/decline are the user's own
+ * decisions. They need --confirmed-by-user, and an agent passes it only after
+ * the user said so in chat for that revision (or Claim, or proposal).
  */
 
 type Values = {
@@ -139,6 +139,8 @@ export function letterEdit(view: LetterView): { revision: number; letter: Letter
 function draftResult(view: DraftView, done?: string) {
   const next = draftNext(view);
   const errors = view.issues.filter((i) => i.level === "error").length;
+  const kept = Object.values(view.claims).filter((c) => c.kept).map((c) => c.id);
+  const added = view.draft.added ?? [];
   return {
     json: { ...view, next },
     text: [
@@ -146,6 +148,8 @@ function draftResult(view: DraftView, done?: string) {
       `${view.draft.id}  ${view.title}  revision ${view.draft.revision}${view.draft.edited ? `, edited ${view.draft.edited}` : ""}`,
       ...(view.fitChecked && view.fitChecked > view.draft.fit ? [`The fit was checked again on ${view.fitChecked}, after this draft (${view.draft.fit}).`] : []),
       `${view.issues.length} issues (${errors} errors), ${view.unused.length} allowed Claims unused.`,
+      ...(added.length ? [`Added to this CV on purpose: ${added.join(", ")}.`] : []),
+      ...(kept.length ? [`Kept, but the latest fit no longer picks them: ${kept.join(", ")}. Add each on the user's say-so (claim add) or delete its lines.`] : []),
       `Next: ${next.step}. ${next.reason}`,
     ],
   };
@@ -251,6 +255,23 @@ export const COMMANDS: Command[] = [
     routes: both("PUT", "draft"),
     writes: true,
     run: ({ args, values, deps }) => draftResult(saveDraft(args[0]!, readEdit(values), deps), "Saved."),
+  },
+  {
+    name: "claim add",
+    args: "<JOB-id | SETUP-id> <CLM-id> [--revision N] --confirmed-by-user",
+    about: "let this draft cite an approved, CV-eligible bank Claim its fit left out (the user's decision)",
+    routes: both("POST", "claims/:claim"),
+    writes: true,
+    user: true,
+    run: ({ args, values, deps }) => draftResult(addDraftClaim(args[0]!, args[1], { revision: revision(values) }, deps), `Added ${args[1]} to this CV.`),
+  },
+  {
+    name: "claim remove",
+    args: "<JOB-id | SETUP-id> <CLM-id> [--revision N]",
+    about: "take back a Claim added with claim add (lines citing it stay, with a warning)",
+    routes: both("DELETE", "claims/:claim"),
+    writes: true,
+    run: ({ args, values, deps }) => draftResult(removeDraftClaim(args[0]!, args[1], { revision: revision(values) }, deps), `Took ${args[1]} back.`),
   },
   {
     name: "review",
@@ -515,7 +536,7 @@ export function usage(): string {
     "Usage: npm run cv -- <command> [--json]",
     ...COMMANDS.map((c) => `  ${c.name.padEnd(width)}  ${c.args}${c.args ? "  " : ""}${c.about}`),
     "Every command takes --json. A job and its fit come from npm run jobs -- save / check.",
-    "approve, sent and learn accept/decline are the user's decisions: run them only after the user says so in chat, with --confirmed-by-user.",
+    "approve, sent, claim add and learn accept/decline are the user's decisions: run them only after the user says so in chat, with --confirmed-by-user.",
   ].join("\n");
 }
 
