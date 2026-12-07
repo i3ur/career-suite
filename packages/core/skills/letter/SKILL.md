@@ -99,7 +99,7 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
     - It fails with `status: 409`: show `error`. A changed letter: run `letter show` again and go back to step 11. A code finding or an open judge flag: back to step 9.
 13. **Export.** Run `cv letter export <JOB-id> --json`. It takes up to a minute or two (the renderer starts LibreOffice).
     - It fails: show `error` word for word. "The CV renderer isn't set up": the user runs `uv sync` in `tools/cv-render` of career-suite. "Approve revision N first": back to step 3. Status 422 is the renderer's own check: show the reasons and ask the user what to do.
-14. **Give the files.** Run `cv letter file <JOB-id> pdf --json` and `cv letter file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. Ask the user to open the PDF and look at it. Check that `export.revision` is `letter.revision`; if not, export again (step 13).
+14. **Give the files.** Run `cv letter file <JOB-id> pdf --json` and `cv letter file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. The export also copies both files into the job's application folder (`export.application`, `export.copied`), as for a CV; give those links too. Ask the user to open the PDF and look at it. Check that `export.revision` is `letter.revision`; if not, export again (step 13).
 15. **Next.** The user submits the application, with the CV and the letter, on the employer's site. Never do it yourself. When the user says it was sent: `mark-sent`. Do not run `letter sent` from this skill.
 
 ## Rules

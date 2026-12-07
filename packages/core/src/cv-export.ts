@@ -10,7 +10,9 @@ import { cvsDir, draftToMarkdown, targetSlug, type CvDraft } from "./cv-draft.ts
  *
  *   cvs/CV-<job>.docx, cvs/CV-<job>.pdf   the files
  *   cvs/EXPORT-<job>.md                   kind cv-export: cv, revision (of the
- *                                         draft it rendered), template, exported
+ *                                         draft it rendered), template, exported,
+ *                                         and the copies it put in the job's
+ *                                         application folder (application, copied)
  *
  * An export of an older revision is out of date.
  */
@@ -21,6 +23,10 @@ export type CvExport = {
   revision: number;
   template: string;
   exported: string;
+  /** The applications/ folder the export copied its files into, if any. */
+  application?: string;
+  /** The file names it wrote there. */
+  copied?: string[];
 };
 
 export type ExportFormat = "docx" | "pdf";
@@ -78,7 +84,7 @@ export function exportFileName(
   return `${[...parts, kind].join("_")}.${format}`;
 }
 
-const ORDER = ["cv", "revision", "template", "exported"] as const;
+const ORDER = ["cv", "revision", "template", "exported", "application", "copied"] as const;
 
 const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
 
@@ -86,7 +92,13 @@ export function exportToEntity(e: CvExport): EntityFile {
   return {
     id: e.id,
     kind: e.cv.startsWith("LETTER-") ? "letter-export" : "cv-export",
-    fields: { cv: e.cv, revision: String(e.revision), template: e.template, exported: e.exported },
+    fields: {
+      cv: e.cv,
+      revision: String(e.revision),
+      template: e.template,
+      exported: e.exported,
+      ...(e.application ? { application: e.application, copied: e.copied ?? [] } : {}),
+    },
     body: `${e.cv} revision ${e.revision}, exported ${e.exported} with the ${e.template} template as ${e.cv}.docx and ${e.cv}.pdf.`,
   };
 }
@@ -99,6 +111,7 @@ export function entityToExport(entity: EntityFile): CvExport {
     revision: Number(text(f.revision)) || 0,
     template: text(f.template),
     exported: text(f.exported),
+    ...(text(f.application) ? { application: text(f.application), copied: Array.isArray(f.copied) ? f.copied : [] } : {}),
   };
 }
 

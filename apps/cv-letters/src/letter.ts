@@ -29,7 +29,6 @@ import {
   readMotivations,
   readReview,
   readSkillRules,
-  resolveDataRoot,
   targetSlug,
   wordingApproved,
   writeExport,
@@ -51,6 +50,7 @@ import {
 import { GapError, generateStructured, isModelId, type ModelId } from "@career/gap-checker";
 import { z } from "zod";
 import type { DraftDeps } from "./draft.ts";
+import { applicationFolder, applicationsRoot, copyToApplication } from "./application.ts";
 import { RenderError, type Renderer } from "./export.ts";
 import { JUDGE_INSTRUCTIONS, type JudgeResult } from "./judge.ts";
 import { listApplications, type SentDeps } from "./lifecycle.ts";
@@ -456,6 +456,7 @@ export async function exportLetter(jobId: string, body: { revision?: unknown }, 
   if (!letter) throw new GapError("This job has no letter yet.", 404);
   if (body.revision !== undefined && body.revision !== letter.revision) throw new GapError("The letter changed since this page loaded it. Reload to see it.", 409);
   if (!readLetterVersion(letter.id, letter.revision, dir)) throw new GapError(`Approve revision ${letter.revision} first: export renders only an approved revision.`, 409);
+  const before = readExport(jobId, dir);
   const work = mkdtempSync(join(dir, ".export-"));
   try {
     const input = join(work, `${letter.id}.md`);
@@ -472,6 +473,16 @@ export async function exportLetter(jobId: string, body: { revision?: unknown }, 
     rmSync(work, { recursive: true, force: true });
   }
   const record: CvExport = { id: `EXPORT-${targetSlug(jobId)}`, cv: letter.id, revision: letter.revision, template: "letter", exported: deps.today() };
+  // The letter also goes into the job's application folder, under the name it is sent with.
+  const job = readJob(jobId, deps.jobsDir());
+  const folder = job && applicationFolder(job, deps);
+  if (job && folder) {
+    const lastSent = before && readLetterVersion(letter.id, before.revision, dir)?.sent;
+    const owned = before?.application === folder && !lastSent ? (before.copied ?? []) : [];
+    const files = EXPORT_FORMATS.map((f) => ({ from: exportPath(letter, f, dir), name: fileName(letter, job, f) }));
+    record.application = folder;
+    record.copied = copyToApplication(files, join(applicationsRoot(deps), folder), owned, letter.revision);
+  }
   writeExport(record, dir);
   return record;
 }
@@ -529,9 +540,6 @@ export function markLetterSent(jobId: string, body: { revision?: unknown; applic
   return sent;
 }
 
-function applicationsRoot(deps: LetterDeps): string {
-  return deps.applicationsDir?.() ?? join(resolveDataRoot(), "applications");
-}
 
 export function letterVersionDownload(jobId: string, revision: number, format: "docx" | "pdf", deps: LetterDeps): { path: string; name: string } {
   const dir = deps.lettersDir();

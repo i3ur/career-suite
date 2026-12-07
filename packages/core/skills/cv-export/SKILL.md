@@ -61,7 +61,8 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
    - It takes up to a minute or two (the renderer starts LibreOffice).
    - It fails: show `error` word for word. "The CV renderer isn't set up": the user runs `uv sync` in `tools/cv-render` of career-suite. "Approve revision N first": go back to step 2. Status 422 is the renderer's own check (layout, words, fonts): show the reasons and ask the user what to do.
    - Exported: the output says `Exported revision N with <template>`, and `export.revision` is `draft.revision`.
-7. **Give the files.** Run `cv file <JOB-id> pdf --json` and `cv file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. Ask the user to open the PDF and look at it.
+   - A job CV is also copied into its application folder: `export.application` and `export.copied` name the folder and files (`applications/<folder>/<name>`). A name with `_rN` means a file of that name was already there (a sent CV, or one the user made), and the export kept it. No folder found: the output says so; nothing is copied, and that is fine.
+7. **Give the files.** Run `cv file <JOB-id> pdf --json` and `cv file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. When the export copied the files, also give the copies in `applications/<folder>/` as links: they already have that name. Ask the user to open the PDF and look at it.
    - The files are the last export. Check that `export.revision` (in `draft show --json`) is `draft.revision`; if not, the files are an older revision: export again (step 6).
 8. **Next.**
    - A cover letter, if the job needs one: step 9 of `apply`, the `letter` skill.
