@@ -12,6 +12,7 @@ import {
   claimText,
   cvEligible,
   draftClaims,
+  keptClaims,
   LINE_SECTIONS,
   readDraft,
   readExport,
@@ -34,8 +35,10 @@ import type { DraftClaim, DraftEdit, DraftView } from "./view.ts";
 /**
  * A CV draft (roadmap 1.4): built from the Claims its job's fit allows, or for
  * a generic CV (roadmap 1.7) from its setup's Claims, then edited on the page.
- * Saving checks every line's Claims against that list; a Claim outside it is
- * refused, the rest is shown as advice.
+ * Saving checks every line's Claims against that list, plus the Claims the
+ * user added to this draft on purpose (`added`). A Claim outside both is
+ * refused, unless the saved draft already cites it (a new fit left it out):
+ * then it is kept with a warning. The rest is shown as advice.
  */
 
 export type DraftDeps = {
@@ -49,8 +52,19 @@ export type DraftDeps = {
 /** What a draft is checked against: its job's fit, or its generic setup. */
 export type DraftSource = { job: Job; fit: Fit; setup?: undefined } | { setup: CvSetup; job?: undefined; fit?: undefined };
 
-export function sourceClaims(source: DraftSource, bank: v2.BankV2, relocation: boolean): Set<string> {
-  return source.setup ? allowedFrom(bank, source.setup.claims, relocation) : allowedClaims(bank, source.fit, relocation);
+/** What a draft may cite: its fit's or setup's Claims, the fixed CV parts, and the Claims the user added to it. */
+export function sourceClaims(source: DraftSource, bank: v2.BankV2, draft: Pick<CvDraft, "relocation" | "added">): Set<string> {
+  const base = source.setup ? allowedFrom(bank, source.setup.claims, draft.relocation) : allowedClaims(bank, source.fit, draft.relocation);
+  for (const id of allowedFrom(bank, draft.added ?? [], draft.relocation)) base.add(id);
+  return base;
+}
+
+/** Approved, CV-eligible Claims a draft may not cite yet: what the user can add to it. */
+function addableClaims(bank: v2.BankV2, allowed: Set<string>, cited: Set<string>): { id: string; text: string }[] {
+  return [...cvEligible(bank).values()]
+    .filter((c) => !allowed.has(c.id) && !cited.has(c.id) && wordingApproved(c))
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((c) => ({ id: c.id, text: claimText(c) }));
 }
 
 /** The job's fit or the setup a draft for `target` (JOB-… or SETUP-…) is checked against. */
@@ -85,22 +99,33 @@ export function draftView(
   exported?: CvExport,
   versions: CvVersion[] = [],
 ): DraftView {
-  const allowed = sourceClaims(source, bank, draft.relocation);
+  const allowed = sourceClaims(source, bank, draft);
+  const kept = keptClaims(draft, bank, allowed);
+  const added = new Set(draft.added ?? []);
   const eligible = cvEligible(bank);
   const cited = draftClaims(draft);
   const claims: Record<string, DraftClaim> = {};
   for (const id of new Set([...allowed, ...cited])) {
     const c = eligible.get(id);
     claims[id] = c
-      ? { id, text: claimText(c), wordings: c.wording ?? [], approved: wordingApproved(c), allowed: allowed.has(id) }
+      ? {
+          id,
+          text: claimText(c),
+          wordings: c.wording ?? [],
+          approved: wordingApproved(c),
+          allowed: allowed.has(id),
+          ...(added.has(id) ? { added: true as const } : {}),
+          ...(kept.has(id) ? { kept: true as const } : {}),
+        }
       : { id, text: "", wordings: [], approved: false, allowed: false, missing: true };
   }
   const citedSet = new Set(cited);
   return {
     draft,
-    issues: checkDraft(draft, bank, allowed),
+    issues: checkDraft(draft, bank, allowed, kept),
     claims,
     unused: [...allowed].filter((id) => !citedSet.has(id)),
+    addable: addableClaims(bank, allowed, citedSet),
     fitChecked: source.fit?.checked ?? "",
     title: source.setup ? source.setup.title : `${source.job.title}${source.job.company ? ` · ${source.job.company}` : ""}`,
     ...(review ? { review } : {}),
@@ -127,9 +152,11 @@ export function createDraft(target: string, body: { relocation?: unknown; replac
   const lead = source.setup ?? defaultSetup(deps.cvsDir());
   const headline = old?.headline || lead?.headline || "";
   const descriptor = old?.descriptor || lead?.descriptor || "";
+  // Claims the user added on purpose survive drafting again.
+  const added = old?.added ?? [];
   const draft = source.setup
-    ? buildDraft({ bank, setup: source.setup, relocation, today, headline, descriptor })
-    : buildDraft({ bank, fit: source.fit, requirements: source.job.requirements, relocation, today, headline, descriptor });
+    ? buildDraft({ bank, setup: source.setup, relocation, today, headline, descriptor, added })
+    : buildDraft({ bank, fit: source.fit, requirements: source.job.requirements, relocation, today, headline, descriptor, added });
   if (old) {
     draft.revision = old.revision + 1;
     draft.created = old.created;
@@ -159,12 +186,6 @@ function cleanLines(value: unknown, where: string): DraftLine[] {
   return value.map((l, i) => cleanLine(l, `${where} line ${i + 1}`));
 }
 
-/**
- * Saves the page's edits. Lines may change, move, go or come from an unused
- * Claim; the Roles, their headings and dates stay as drafted. Refused when the
- * draft changed since the page loaded it or a line cites a Claim the fit
- * doesn't allow.
- */
 const MAX_HEADLINE = 160;
 
 function cleanHeadline(value: unknown, where: string): string {
@@ -174,6 +195,12 @@ function cleanHeadline(value: unknown, where: string): string {
   return text;
 }
 
+/**
+ * Saves the page's edits. Lines may change, move, go or come from an unused
+ * Claim; the Roles, their headings and dates stay as drafted. Refused when the
+ * draft changed since the page loaded it or a line cites a Claim the fit
+ * doesn't allow, the user didn't add, and the saved draft didn't cite already.
+ */
 export function saveDraft(target: string, body: { revision?: unknown; draft?: unknown }, deps: DraftDeps): DraftView {
   const { source, bank } = inputs(target, deps);
   const old = readDraft(target, deps.cvsDir());
@@ -189,8 +216,64 @@ export function saveDraft(target: string, body: { revision?: unknown; draft?: un
   next.roles = old.roles.map((r) => ({ ...r, bullets: cleanLines(bullets[r.role] ?? [], r.heading) }));
   if (!next.header.length) throw new GapError("The header needs at least your name.", 400);
 
-  const errors = checkDraft(next, bank, sourceClaims(source, bank, next.relocation)).filter((i) => i.level === "error");
-  if (errors.length) throw new GapError(errors.map((e) => e.message.replace("this job's fit", source.setup ? "this setup" : "this job's fit")).join(" "), 400);
+  const allowed = sourceClaims(source, bank, next);
+  // A Claim the saved draft cites stays citable when a new fit leaves it out: a warning, not a refusal.
+  const errors = checkDraft(next, bank, allowed, keptClaims(old, bank, allowed)).filter((i) => i.level === "error");
+  if (errors.length)
+    throw new GapError(
+      errors.map((e) => e.message.replace("this job's fit allows", source.setup ? "this setup allows" : "this job's fit allows or you added")).join(" ") +
+        " Add a Claim to this CV first (claim add) if the user wants it.",
+      400,
+    );
+  writeDraft(next, deps.cvsDir());
+  const x = extras(target, next, deps);
+  return draftView(next, source, bank, x.review, x.exported, x.versions);
+}
+
+const CLAIM_ID = /^CLM-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+
+function claimChange(target: string, claim: unknown, body: { revision?: unknown }, deps: DraftDeps) {
+  if (typeof claim !== "string" || !CLAIM_ID.test(claim)) throw new GapError("Say which Claim: an id like CLM-….", 400);
+  const old = readDraft(target, deps.cvsDir());
+  if (!old) throw new GapError("This CV has no draft yet.", 404);
+  if (body.revision !== undefined && body.revision !== old.revision)
+    throw new GapError("The draft changed since this page loaded it. Reload to see it.", 409);
+  return { claim, old, ...inputs(target, deps) };
+}
+
+/**
+ * Adds a bank Claim to one draft on purpose, on the user's say-so: from then on
+ * the draft may cite it whatever its fit picks. The Claim must be CV-eligible
+ * and its wordings approved. Stored in the draft (`added`), never in the fit.
+ * A new revision, so the review must run again; adding no line yet.
+ */
+export function addDraftClaim(target: string, claim: unknown, body: { revision?: unknown }, deps: DraftDeps): DraftView {
+  const { claim: id, old, source, bank } = claimChange(target, claim, body, deps);
+  const entity = bank.get(id);
+  if (!entity || entity.kind !== "claim") throw new GapError(`No Claim ${id} in the bank.`, 404);
+  const c = cvEligible(bank).get(id);
+  if (!c) throw new GapError(`${id} may not print on a CV (public_cv, or identity and contact).`, 400);
+  if (!wordingApproved(c)) throw new GapError(`${id}'s wording is not approved (or changed since). Use the bank-wording skill, then bank approve.`, 400);
+  if (old.added?.includes(id)) {
+    const x = extras(target, old, deps);
+    return draftView(old, source, bank, x.review, x.exported, x.versions);
+  }
+  const next: CvDraft = { ...old, added: [...(old.added ?? []), id], revision: old.revision + 1, edited: deps.today() };
+  writeDraft(next, deps.cvsDir());
+  const x = extras(target, next, deps);
+  return draftView(next, source, bank, x.review, x.exported, x.versions);
+}
+
+/**
+ * Takes back a Claim the user added. Lines that cite it stay (kept, with a
+ * warning) until they are deleted; the review flags them if the fit lacks it.
+ */
+export function removeDraftClaim(target: string, claim: unknown, body: { revision?: unknown }, deps: DraftDeps): DraftView {
+  const { claim: id, old, source, bank } = claimChange(target, claim, body, deps);
+  if (!old.added?.includes(id)) throw new GapError(`${id} was not added to this CV.`, 404);
+  const rest = old.added.filter((x) => x !== id);
+  const { added: _added, ...base } = old;
+  const next: CvDraft = { ...base, ...(rest.length ? { added: rest } : {}), revision: old.revision + 1, edited: deps.today() };
   writeDraft(next, deps.cvsDir());
   const x = extras(target, next, deps);
   return draftView(next, source, bank, x.review, x.exported, x.versions);
