@@ -304,7 +304,7 @@ export const COMMANDS: Command[] = [
     writes: true,
     run: async ({ args, values, deps }) => {
       const r = await exportSavedDraft(args[0]!, { template: values.template, revision: revision(values) }, deps);
-      return draftResult(mustDraft(args[0]!, deps), `Exported revision ${r.revision} with ${r.template}.`);
+      return draftResult(mustDraft(args[0]!, deps), `Exported revision ${r.revision} with ${r.template}.${copiedNote(r)}`);
     },
   },
   {
@@ -438,7 +438,7 @@ export const COMMANDS: Command[] = [
     writes: true,
     run: async ({ args, values, deps }) => {
       const r = await exportLetter(args[0]!, { revision: revision(values) }, deps);
-      return letterResult(letterView(args[0]!, deps), `Exported revision ${r.revision}.`);
+      return letterResult(letterView(args[0]!, deps), `Exported revision ${r.revision}.${copiedNote(r)}`);
     },
   },
   {
@@ -604,4 +604,9 @@ export async function runCv(argv: string[], deps: CvCliDeps = defaultCvDeps, io:
 // Run as a script, not when a test imports it.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = await runCv(process.argv.slice(2));
+}
+
+/** Where an export put its copies, for the command's message. */
+function copiedNote(r: { application?: string; copied?: string[] }): string {
+  return r.application ? ` Copied to applications/${r.application}/: ${(r.copied ?? []).join(", ")}.` : " Not copied to an application folder (none found).";
 }

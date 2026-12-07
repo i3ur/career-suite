@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readSetups, readVersion, v2, writeFit, writeJob, writeJobGaps, writeSetup, type Fit, type Job } from "@career/core";
+import { readExport, readSetups, readVersion, v2, writeFit, writeJob, writeJobGaps, writeSetup, type Fit, type Job } from "@career/core";
 import { describe, expect, test } from "vitest";
 import type { CvDeps } from "../src/api.ts";
 import { RenderError, type RenderRequest } from "../src/export.ts";
@@ -292,7 +292,12 @@ test("approve, mark sent and versions: a judge flag you accept, the files that w
 
     // Sent needs the export of that revision.
     expect(await error(await call("sent", "POST", { revision: 3 }))).toEqual([409, "Export revision 3 first: marking it sent keeps the files you sent."]);
+    // Export copies both files into the job's application folder, under the names they are sent with.
+    const folder = join(d.applicationsDir!(), "acme");
+    writeFileSync(join(folder, "Ada_Example_Acme_Lead_CV.docx"), "made by hand");
     await call("export", "POST", {});
+    expect(readExport(job.id, d.cvsDir())).toMatchObject({ application: "acme", copied: ["Ada_Example_Acme_Lead_CV_r3.docx", "Ada_Example_Acme_Lead_CV.pdf"] });
+    expect(readFileSync(join(folder, "Ada_Example_Acme_Lead_CV.docx"), "utf8")).toBe("made by hand");
     expect((await call("sent", "POST", { revision: 3, application: "nope" })).status).toBe(400);
     const sent = (await (await call("sent", "POST", { revision: 3, application: "acme" })).json()) as DraftView;
     expect(sent.versions[0]).toMatchObject({ sent: "2026-11-18", template: "ats", application: "acme" });
@@ -303,7 +308,6 @@ test("approve, mark sent and versions: a judge flag you accept, the files that w
     // The renderer printed the headline under the name.
     expect(sentPdf).toContain("# Ada Example <!-- CLM-PROFILE-NAME-01 -->\n**Go Lead**\n");
     // Career Tracker's dashboard finds it through the accepted pointer.
-    const folder = join(d.applicationsDir!(), "acme");
     expect(readFileSync(join(folder, "accepted"), "utf8")).toBe(
       "kind: cv-accepted\nrevision: 3\ndraft: ../../cvs/versions/CV-ACME-LEAD-r3.md\ncv: Ada_Example_Acme_Lead_CV.pdf\n",
     );
@@ -316,6 +320,23 @@ test("approve, mark sent and versions: a judge flag you accept, the files that w
     await call("export", "POST", {});
     expect(await (await call("versions/3/pdf", "GET")).text()).toBe(sentPdf);
     expect((await call("versions/4/pdf", "GET")).status).toBe(404);
+    // ...in the application folder too: revision 4's copies get their own names.
+    expect(readFileSync(join(folder, "Ada_Example_Acme_Lead_CV.pdf"), "utf8")).toBe(sentPdf);
+    expect(readExport(job.id, d.cvsDir())?.copied).toEqual(["Ada_Example_Acme_Lead_CV_r4.docx", "Ada_Example_Acme_Lead_CV_r4.pdf"]);
+    // An export of a revision not sent replaces its own copies.
+    await save(4, "Wrote Go services, again");
+    await call("review", "POST", {});
+    await call("approve", "POST", { revision: 5 });
+    await call("export", "POST", {});
+    expect(readExport(job.id, d.cvsDir())?.copied).toEqual(["Ada_Example_Acme_Lead_CV_r5.docx", "Ada_Example_Acme_Lead_CV_r5.pdf"]);
+    expect(readdirSync(folder).sort()).toEqual([
+      "Ada_Example_Acme_Lead_CV.docx",
+      "Ada_Example_Acme_Lead_CV.pdf",
+      "Ada_Example_Acme_Lead_CV_r3.docx",
+      "Ada_Example_Acme_Lead_CV_r5.docx",
+      "Ada_Example_Acme_Lead_CV_r5.pdf",
+      "accepted",
+    ]);
     const apps = (await (await fetch(`${url}/api/cv/applications`)).json()) as { applications: string[] };
     expect(apps.applications).toEqual(["acme"]);
   });

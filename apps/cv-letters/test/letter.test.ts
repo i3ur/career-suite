@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { courtesyLine, letterCodeCheck, readLetterVersion, writeFit, writeJob, type LetterDraft, type Motivation } from "@career/core";
+import { courtesyLine, letterCodeCheck, readExport, readLetterVersion, writeFit, writeJob, type LetterDraft, type Motivation } from "@career/core";
 import { expect, test } from "vitest";
 import type { CvDeps } from "../src/api.ts";
 import { LETTER_JUDGE_INSTRUCTIONS, letterLinesToJudge, writerPrompt } from "../src/letter.ts";
@@ -160,6 +160,9 @@ test("letter: motivation, agent draft, edit, review, approve, export and sent", 
     expect(await error(await call("letter/sent", "POST", { revision: 2 }))).toEqual([409, "Export revision 2 first: marking it sent keeps the files you sent."]);
     const exported = (await (await call("letter/export", "POST", { revision: 2 })).json()) as LetterView;
     expect(exported.export).toMatchObject({ id: "EXPORT-ACME-LEAD", cv: "LETTER-ACME-LEAD", revision: 2, template: "letter" });
+    // Export puts both files into the job's application folder too.
+    const folder = join(d.applicationsDir!(), "acme");
+    expect(readExport(job.id, d.lettersDir())).toMatchObject({ application: "acme", copied: ["Ada_Example_Acme_Lead_Letter.docx", "Ada_Example_Acme_Lead_Letter.pdf"] });
     const pdf = await call("letter/export/pdf", "GET");
     expect(pdf.headers.get("content-disposition")).toBe('attachment; filename="Ada_Example_Acme_Lead_Letter.pdf"');
     // The renderer gets the letter without its sources.
@@ -169,7 +172,6 @@ test("letter: motivation, agent draft, edit, review, approve, export and sent", 
 
     const sent = (await (await call("letter/sent", "POST", { revision: 2, application: "acme" })).json()) as LetterView;
     expect(sent.versions[0]).toMatchObject({ sent: "2026-11-18", application: "acme" });
-    const folder = join(d.applicationsDir!(), "acme");
     expect(readFileSync(join(folder, "Ada_Example_Acme_Lead_Letter.pdf"), "utf8")).toBe(text);
     // The CV's accepted pointer is not the letter's to write.
     expect(existsSync(join(folder, "accepted"))).toBe(false);

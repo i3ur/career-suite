@@ -20,13 +20,16 @@ import {
 } from "@career/core";
 import { GapError } from "@career/gap-checker";
 import { draftSource, sourceClaims, type DraftDeps, type DraftSource } from "./draft.ts";
+import { applicationFolder, applicationsRoot, copyToApplication, type ApplicationDeps } from "./application.ts";
 import type { TemplatesResponse } from "./view.ts";
 
 /**
  * Export (roadmap 1.6): a job's saved draft to DOCX and PDF through the Python
  * renderer in tools/cv-render, which is Career Tracker's renderer moved here
  * (same layout, same layout QA, same PDF word and font checks). The files go
- * to cvs/CV-<job>.docx and .pdf, replaced together or not at all.
+ * to cvs/CV-<job>.docx and .pdf, replaced together or not at all. A job's CV
+ * is also copied into its application folder (applications/<folder>/, see
+ * application.ts) under the name it is sent with.
  *
  * Export needs the draft's current revision approved (roadmap 1.7), as
  * Career Tracker's render did, and refuses a draft whose own checks fail.
@@ -99,7 +102,7 @@ function parseJson(text: string | undefined): Record<string, unknown> | undefine
   }
 }
 
-export type ExportDeps = DraftDeps & { renderer: Renderer };
+export type ExportDeps = DraftDeps & ApplicationDeps & { renderer: Renderer };
 
 export async function exportSavedDraft(target: string, body: { template?: unknown; revision?: unknown }, deps: ExportDeps): Promise<CvExport> {
   const draft = readDraft(target, deps.cvsDir());
@@ -122,6 +125,7 @@ export async function exportSavedDraft(target: string, body: { template?: unknow
   if (typeof template !== "string" || !templates.some((t) => t.id === template)) throw new GapError(`Unknown template ${String(template)}.`, 400);
 
   const dir = deps.cvsDir();
+  const before = readExport(target, dir);
   // Render beside the final files, then move both in: a failed export leaves the last one whole.
   const work = mkdtempSync(join(dir, ".export-"));
   try {
@@ -139,6 +143,15 @@ export async function exportSavedDraft(target: string, body: { template?: unknow
     rmSync(work, { recursive: true, force: true });
   }
   const record: CvExport = { id: cvExportId(target), cv: draft.id, revision: draft.revision, template, exported: deps.today() };
+  // A job CV also goes into its application folder, under the name it is sent with.
+  const folder = source.job && applicationFolder(source.job, deps);
+  if (folder) {
+    const lastSent = before && readVersion(draft.id, before.revision, dir)?.sent;
+    const owned = before?.application === folder && !lastSent ? (before.copied ?? []) : [];
+    const files = EXPORT_FORMATS.map((f) => ({ from: exportPath(draft, f, dir), name: exportFileName(draft, fileTitle(source), f) }));
+    record.application = folder;
+    record.copied = copyToApplication(files, join(applicationsRoot(deps), folder), owned, draft.revision);
+  }
   writeExport(record, dir);
   return record;
 }
