@@ -1,7 +1,7 @@
 # Agent notes
 
 - README describes each product, its folder and its commands. TypeScript runs directly (tsx, vitest): imports use `.ts` extensions and there is no build step.
-- Run `npm run check` after code changes (typecheck, tests, and cv-render's Python tests, which need `uv`). There is no CI.
+- Run `npm run check` after code changes (typecheck, tests, and the Python tests of cv-render and Applications, which need `uv`). There is no CI.
 - Commit and push only on the user's go-ahead.
 - The user is not a native English speaker: write to them in plain, short sentences, and ask about facts, not English wording.
 - Approvals belong to the user: wordings, CVs, letters and what was sent. Pass `--confirmed-by-user` (`approve`, `sent`, `claim add`, `learn accept|decline`) only after the user says yes in chat to that revision, Claim or proposal. The `approved` field is written by code only.
@@ -9,7 +9,7 @@
 - Change the data folder through the CLIs: `npm run bank` for the bank, `npm run cv -- draft|letter|motivation save` for CVs, letters and motivations. A hook blocks Edit/Write on those files; Bash writes get past it, so write them with the CLI only.
 - Skills live in `packages/core/skills/<name>/` (`.claude/skills` links there); edit them there. A skill's `rules.md` is also a model prompt read by code: changing it fails a hash test, whose comment says what to check before you put in the new hash.
 - UI: React served by Vite (`npm start`). Use `@career/ui` components and `--ck-*` colour tokens; move a component into `@career/ui` once a second app needs it. UI tests render static markup with `react-dom/server`.
-- `packages/core`, `apps/cv-letters`, `apps/self-education`, `services/gap-checker` and `tools/cv-render` have their own `AGENTS.md`: read it before changing code there.
+- `packages/core`, `apps/applications`, `apps/cv-letters`, `apps/self-education`, `services/gap-checker` and `tools/cv-render` have their own `AGENTS.md`: read it before changing code there.
 
 ## Agent skills
 
