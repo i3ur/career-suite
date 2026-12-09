@@ -48,7 +48,7 @@ Run `npm run --silent bank -- stats --json`. When `byKind.claim` is 0, the bank 
 - **Step 1a**: the link cannot be read and the user has no text: stop. A JD file for this job exists already: skip to 1b with it.
 - **Step 2**: go on only when the user says the requirement list is right.
 - **Step 3**: the user says no: stop. The gaps are already in the learning list (`gaps/` in the data folder); `job-fit` says this. The user is not sure: answer questions, then ask again. Never decide for the user.
-- **Step 4**: skip when the user has no real story behind a gap, or wants to apply as is. Never write a Claim from a guess; only from facts the user tells you. `bank-claim` says when a story is not real evidence. After new Claims: step 5 for the new printed Claims (they have no wording yet), then `job-fit` again before step 6.
+- **Step 4**: skip when the user has no real story behind a gap, or wants to apply as is. Never write a Claim from a guess; only from facts the user tells you. `bank-claim` says when a story is not real evidence. After new or merged Claims: step 5 for each printed Claim that has no approved wording now, then `job-fit` again before step 6.
 - **Step 5**: skip when no Claim the CV will use is missing a wording or has a changed one. Otherwise the CV cannot use those Claims.
 - **Step 7**: the critique (`cv-critique`) runs only on the user's yes. After a review with no code finding, `cv-edit` asks: "Do you want to run a critique?" The user can also ask for it at any time.
 - **Step 9**: skip when the user says no letter is needed. `letter` asks; never skip it on your own. The motivation is the user's words: never invent a reason.
