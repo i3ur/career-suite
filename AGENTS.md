@@ -24,3 +24,13 @@
 - Review judge: its system prompt is `packages/core/skills/cv-draft/rules.md` ("## Judge instructions"), read by `apps/cv-letters/src/judge.ts`; the letter judge is derived from it in `letter.ts`. `apps/cv-letters/test/judge-rules.test.ts` holds the hashes of both prompts, so a change there needs new hashes. After changing the prompt, `judge.ts` or the code check, run `npm run cv:review-eval`.
 - Letter writer: its system prompt is `packages/core/skills/letter/rules.md` ("## Writer instructions"), read by `apps/cv-letters/src/letter.ts`; its hash is in `apps/cv-letters/test/judge-rules.test.ts`, so a change there needs a new hash (draft a few letters with it first). The motivation is the user's words: skills never add a reason to it.
 - Draft hook: `.claude/settings.json` runs `apps/cv-letters/src/draft-guard.ts` before Edit/Write/MultiEdit/NotebookEdit and blocks files in the data folder's `cvs/`, letters folder and `motivations/`. CV, letter and motivation changes go through `npm run cv -- draft save` / `letter save` / `motivation save`. Bash writes are not caught: never write those files from Bash.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (`i3ur/career-suite`), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
