@@ -38,11 +38,21 @@ One gap at a time, all steps for one gap before the next.
    - `level`: skill Claims only, and only from facts: learning (tried it), working (used it in real work), strong (used it a lot, others relied on it), expert (others learned from the user). Never higher than the facts.
    - `topic`: a short id part in capitals, like `CHAT-BOT`.
    - The note: `title` (one line), `source: gap` (or `conversation` when it is not from a gap), and `body`: the date, the job and requirement line, then the user's words, quoted as they said them, questions and answers. Never polish the user's words in the note.
-6. **Show, then write.** Show the statement, type, links, visibility, role_tags, level (if any) and the note body. Ask: "Do I add this to the bank?" On a yes, write the input JSON in your scratchpad (below), run `bank new claim --from <file> --dry-run`, check the ids and text, then run it without `--dry-run`. If the command lists problems, fix the input and run again; it writes nothing while there is a problem. Then run `bank check` and show the result.
-7. **Hand off.**
-   - A `public_cv` or `application_only` Claim has no wording yet, so a CV cannot use it: go to `bank-wording` for the new Claim ids. The user approves each wording there.
+6. **Show, then ask.** Show the statement, type, links, visibility, role_tags, level (if any) and the note body. Ask: "Do I add this to the bank?"
+7. **Look for a match.** On a yes, before you write anything, compare the draft with the bank's Claims of the same Role or project (grep `<data folder>/bank/claims` for the Role id and the key words; `bank show <id>`). X is a match when it tells of the same work and the draft is:
+   - **extendable**: X plus more (a number, scope, result or tool X lacks). Suggest: extend X, its statement gets the new facts.
+   - **similar**: the same fact in other words, or each tells part of it. Suggest: rephrase X's statement to cover both.
+   Show X's id and statement, what the draft adds, the suggested action and X's new statement, then ask: "Merge into X like this?" The user may approve, change it, or choose to add a new Claim instead.
+   Done: no match, the user's yes to a merge, or the user's choice of a new Claim.
+8. **Write.**
+   - **A new Claim:** write the input JSON in your scratchpad (below), run `bank new claim --from <file> --dry-run`, check the ids and text, then run it without `--dry-run`. If the command lists problems, fix the input and run again; it writes nothing while there is a problem.
+   - **A merge:** write the note as `<data folder>/bank/notes/UCN-<today>-<topic>.md` (`kind: note`, `date`, `title`, `source`, and the body as in step 5), put X's new statement in X's file, and add the note id to X's `evidence`. Run `npm run bank -- fmt`.
+   Then run `bank check` and show the result.
+9. **Hand off.**
+   - `bank-wording` for the new Claim, or for X: its statement changed, so its wordings need the user's approval again. A `public_cv` or `application_only` Claim has no wording yet, so a CV cannot use it until then.
    - Then check the fit again: `job-fit` (it runs `jobs check`). Show the line you worked on, before and after.
-   - Then the next gap, or the CV (`cv-draft`).
+   - **Update the CV.** If this job has a draft (`npm run --silent cv -- draft show <JOB-id> --json` is not `404`), say what happened (added as new <CLM-id>; merged into X; X rephrased) and ask: "Update the CV for this job?" Yes: `cv-edit`, for this job's CV only. A merge changes the lines that cite X; a new Claim the fit does not pick needs `claim add` there. Other CVs that cite X stay as they are.
+   - Then the next gap, or the CV (`cv-draft`) when the job has no draft.
 
 ## Input file for `bank new claim`
 
@@ -69,6 +79,6 @@ The command picks the ids (`CLM-<Role employer, SKILL, PROFILE, APP or prefix>-<
 ## Rules
 
 - Never write a Claim from a guess, from the job posting, or from what "people in that role usually do". Only from facts the user told you in this conversation.
-- New Claims only. To add a fact to an existing Claim, edit its file the way `bank-wording` says (statement, a new note in `evidence`), then `npm run bank -- fmt` and `bank check`.
+- Change an existing Claim only through a merge the user approved (step 7): its statement and `evidence`, nothing else.
 - Never write `wording` or `approved` here. Never close a gap file (`status: closed` is the user's choice).
 - Do not commit in the data folder unless the user asks.
