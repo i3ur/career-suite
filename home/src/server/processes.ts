@@ -1,14 +1,14 @@
 /**
- * Starts, stops and finds the tools you use today, so the home screen is the
+ * Starts, stops and finds the tools in this repo, so the home screen is the
  * one place that shows what runs. A tool the home screen starts gets a pid file
  * and a log in career-suite/.run/; it runs in its own process group, so Stop
- * ends the whole tree (make → uv → python, pnpm → next).
+ * ends the whole tree (npm → tsx → node).
  */
 import { execFile, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { SUITE_ROOT } from "@career/core";
 import { commandLine, TOOLS, type Tool, type ToolStatus } from "../products.ts";
 
@@ -145,7 +145,7 @@ export class ProcessManager {
     if (await this.#probe(tool.host, tool.port)) throw new ToolError(`${tool.name} is already running on port ${tool.port}`);
     const previous = this.#readPid(tool.id);
     if (previous && isAlive(previous.pid)) throw new ToolError(`${tool.name} is already starting (pid ${previous.pid})`);
-    const cwd = expandHome(tool.cwd);
+    const cwd = resolve(SUITE_ROOT, expandHome(tool.cwd));
     if (!existsSync(cwd)) throw new ToolError(`${tool.name}: folder not found: ${cwd}`);
 
     mkdirSync(this.runDir, { recursive: true });

@@ -43,7 +43,7 @@ export type Rule = {
   strong?: string;
   /** Only for jobs at senior level or above; otherwise not scored. */
   senior?: boolean;
-  /** A recommendation only: reported, but left out of the score (the owner, 2026-11-18, for R3). */
+  /** A recommendation only: reported, but left out of the score (the owner's call, 2026-11-18, for R3). */
   advice?: boolean;
 };
 

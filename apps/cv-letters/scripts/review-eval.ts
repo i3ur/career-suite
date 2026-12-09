@@ -1,7 +1,7 @@
 /**
  * Roadmap 1.5's check: the new review against Career Tracker's verdicts eval
  * (`evals/verdicts.toml`, agreed in roadmap 0.9). Each case edits Career
- * Tracker's frozen Acme draft (or, with `fit_case`, a fresh Career Tracker
+ * Tracker's frozen draft (the one `*_CV.md` in `evals/fixtures/applications/`) (or, with `fit_case`, a fresh Career Tracker
  * draft from that fit fixture against the real bank), turns it into this
  * app's draft (each line cites its anchor's Evidence Map Claims) and runs the
  * code check, then the faithfulness judge. `checker` says which part owns the
@@ -14,7 +14,7 @@
  * Gap Checker). Writes nothing in the data folder. Not part of `npm run check`.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -131,7 +131,16 @@ export function fromTracker(text: string, bank: v2.BankV2): CvDraft {
 const fixtureBank = v2.readBankV2(join(evals, "fixtures", "bank"));
 const realBankDir = join(resolveDataRoot(), "bank");
 let realBank: v2.BankV2 | undefined;
-const fixtureDraft = readFileSync(join(evals, "fixtures", "applications", "acme", "Ada_Example_Acme_Senior_Software_Engineer_CV.md"), "utf8");
+const fixtureDraft = readFileSync(frozenDraftPath(join(evals, "fixtures", "applications")), "utf8");
+
+/** The one frozen CV draft (`<company>/*_CV.md`) under the eval's applications fixtures. */
+function frozenDraftPath(dir: string): string {
+  const found = readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .flatMap((d) => readdirSync(join(dir, d.name)).filter((f) => f.endsWith("_CV.md")).map((f) => join(dir, d.name, f)));
+  if (found.length !== 1) throw new Error(`expected one *_CV.md under ${dir}, found ${found.length}`);
+  return found[0]!;
+}
 const created = new Map<string, string>();
 
 class Skip extends Error {}

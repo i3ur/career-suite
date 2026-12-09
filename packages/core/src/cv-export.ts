@@ -63,7 +63,8 @@ export function withHeadline(draft: Pick<CvDraft, "headline" | "descriptor">, ma
 
 /**
  * The name a downloaded file gets, after Career Tracker's
- * `Ada_Example_<Company>_<Title>_CV.pdf`: name, company and job title with
+ * `<First>_<Last>_<Company>_<Title>_CV.pdf`, the name from the draft's first
+ * header line (the bank's identity): name, company and job title with
  * every run of other characters turned into one underscore.
  */
 export function exportFileName(

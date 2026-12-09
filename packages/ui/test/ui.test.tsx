@@ -12,11 +12,11 @@ describe("Button", () => {
 
   it("is a link when it has an href", () => {
     const out = html(
-      <Button href="http://127.0.0.1:8765/" variant="primary" external>
+      <Button href="http://127.0.0.1:4310/" variant="primary" external>
         Open
       </Button>,
     );
-    expect(out).toContain('<a class="ck-button ck-button--primary ck-button--md" href="http://127.0.0.1:8765/"');
+    expect(out).toContain('<a class="ck-button ck-button--primary ck-button--md" href="http://127.0.0.1:4310/"');
     expect(out).toContain('target="_blank"');
   });
 

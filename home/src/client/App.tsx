@@ -179,7 +179,7 @@ export function App() {
     <AppShell nav={cvNav("home")}>
       <Page
         title="Home"
-        description="Every career product in one place. New apps replace the old tools one at a time."
+        description="Every career product in one place."
         actions={
           <Button onClick={refresh} size="sm">
             Refresh
@@ -192,10 +192,10 @@ export function App() {
             <ProductCard key={product.id} product={product} data={data} controls={controls} />
           ))}
         </Grid>
-        <Section title="Tools in use today">
+        <Section title="Tools">
           {actionError && <Message tone="bad">{actionError}</Message>}
           <Table
-            caption="Tools in use today"
+            caption="Tools"
             columns={[
               {
                 key: "name",

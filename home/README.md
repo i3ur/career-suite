@@ -17,8 +17,6 @@ The page can also start, stop and show the log of tools that run on their own po
 - `npm run status` shows what runs, with pids.
 - Stop on the page, or `npm run stop -- <tool>`, also stops a tool you started yourself. It finds it through `lsof` on the tool's port.
 
-Some tools in `src/products.ts` live in the author's private repos. They will be removed from this list.
-
 ## API
 
 - `GET /api/summary`: `{ bank, tools }`.
