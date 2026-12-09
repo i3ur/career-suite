@@ -8,7 +8,8 @@ import { fixedPrompt, instructions } from "../src/report.ts";
 // The fixed-list hash is of the prompt as it was when it lived in report.ts
 // (2026-11-18); the system prompt hash is from 2026-11-19 (optional and
 // either/or requirement lines). A change to rules.md fails here on purpose:
-// check a few saved jobs again and compare their fits, then put the new hash here.
+// check a few saved jobs again and compare their fits, run Gap Checker's eval
+// (`pnpm eval` in ~/work/gap-checker), then put the new hash here.
 const SYSTEM_PROMPT_SHA256 = "c93561dea4a76c203b6b02ceddcd94d6c1f37fcb01af7bf0cbf90c384e6871c3";
 const FIXED_PROMPT_SHA256 = "94b99aadf8039bc3378a67eaeab98431a548b4cd9ca420a098470fb33c256d68";
 
