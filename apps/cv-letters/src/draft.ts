@@ -1,4 +1,5 @@
 import {
+  agentAllowed,
   allowedClaims,
   allowedFrom,
   buildDraft,
@@ -22,6 +23,7 @@ import {
   readFit,
   readReview,
   readJob,
+  skeletonDraft,
   type Job,
   wordingApproved,
   writeDraft,
@@ -44,6 +46,10 @@ import type { DraftClaim, DraftEdit, DraftView } from "./view.ts";
  * user added to this draft on purpose (`added`). A Claim outside both is
  * refused, unless the saved draft already cites it (a new fit left it out):
  * then it is kept with a warning. The rest is shown as advice.
+ *
+ * A job CV whose lines the agent picks (`draft new --skeleton`, the cv-draft
+ * skill) is marked `selection: "agent"` and may cite any CV-eligible Claim:
+ * no `claim add`, no `not-in-fit`, no unused or addable lists.
  */
 
 export type DraftDeps = {
@@ -59,8 +65,12 @@ export type DraftDeps = {
 /** What a draft is checked against: its job's fit, or its generic setup. */
 export type DraftSource = { job: Job; fit: Fit; setup?: undefined } | { setup: CvSetup; job?: undefined; fit?: undefined };
 
-/** What a draft may cite: its fit's or setup's Claims, the fixed CV parts, and the Claims the user added to it. */
-export function sourceClaims(source: DraftSource, bank: v2.BankV2, draft: Pick<CvDraft, "relocation" | "added">): Set<string> {
+/**
+ * What a draft may cite: its fit's or setup's Claims, the fixed CV parts, and
+ * the Claims the user added to it; any CV-eligible Claim for a job CV the agent picked.
+ */
+export function sourceClaims(source: DraftSource, bank: v2.BankV2, draft: Pick<CvDraft, "relocation" | "added" | "selection">): Set<string> {
+  if (!source.setup && draft.selection === "agent") return agentAllowed(bank, draft.relocation);
   const base = source.setup ? allowedFrom(bank, source.setup.claims, draft.relocation) : allowedClaims(bank, source.fit, draft.relocation);
   for (const id of allowedFrom(bank, draft.added ?? [], draft.relocation)) base.add(id);
   return base;
@@ -129,13 +139,15 @@ export function draftView(
       : { id, text: "", wordings: [], approved: false, allowed: false, missing: true };
   }
   const citedSet = new Set(cited);
+  const agent = draft.selection === "agent";
   return {
     draft,
     issues: checkDraft(draft, bank, allowed, kept),
     claims,
     ...(draft.condensed?.length ? { earlier: earlierRolesText(draft) } : {}),
-    unused: [...allowed].filter((id) => !citedSet.has(id)),
-    addable: addableClaims(bank, allowed, citedSet),
+    // The agent picked from the whole bank: everything not cited would be "unused".
+    unused: agent ? [] : [...allowed].filter((id) => !citedSet.has(id)),
+    addable: agent ? [] : addableClaims(bank, allowed, citedSet),
     fitChecked: source.fit?.checked ?? "",
     title: source.setup ? source.setup.title : `${source.job.title}${source.job.company ? ` · ${source.job.company}` : ""}`,
     ...(review ? { review } : {}),
@@ -167,12 +179,20 @@ async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefi
  * A new draft from the job's fit or the setup. For a job CV the summary
  * writer then writes the headline, descriptor and Summary (a model call); a
  * generic CV keeps its setup's headline and the Summary Claims it lists.
+ * `skeleton`: a job CV with the fixed parts only, for the agent to fill
+ * (`selection: "agent"`); no model call, the Summary comes after the lines.
  */
-export async function createDraft(target: string, body: { relocation?: unknown; replace?: unknown; model?: unknown }, deps: DraftDeps): Promise<DraftView> {
+export async function createDraft(
+  target: string,
+  body: { relocation?: unknown; replace?: unknown; model?: unknown; skeleton?: unknown },
+  deps: DraftDeps,
+): Promise<DraftView> {
   const { source, bank } = inputs(target, deps);
   const old = readDraft(target, deps.cvsDir());
   if (old && body.replace !== true) throw new GapError("This CV already has a draft. Draft again only to replace it and lose your edits.", 409);
-  const model = source.setup ? undefined : modelOf(body);
+  const skeleton = body.skeleton === true;
+  if (skeleton && source.setup) throw new GapError("A skeleton is for a job CV: a generic CV's lines come from its setup.", 400);
+  const model = source.setup || skeleton ? undefined : modelOf(body);
   const relocation = body.relocation === true;
   const today = deps.today();
   // A generic CV takes its setup's headline; a job CV's comes from the summary writer (this one stays if it can't use the writer's).
@@ -181,7 +201,9 @@ export async function createDraft(target: string, body: { relocation?: unknown; 
   const descriptor = old?.descriptor || lead?.descriptor || "";
   // Claims the user added on purpose survive drafting again, and so do the condensed Roles still drafted.
   const added = old?.added ?? [];
-  let draft = source.setup
+  let draft = skeleton
+    ? skeletonDraft({ bank, fit: source.fit!, relocation, today, headline, descriptor })
+    : source.setup
     ? buildDraft({ bank, setup: source.setup, relocation, today, headline, descriptor, added })
     : buildDraft({ bank, fit: source.fit, requirements: source.job.requirements, relocation, today, headline, descriptor, added });
   if (old) {
@@ -190,7 +212,7 @@ export async function createDraft(target: string, body: { relocation?: unknown; 
     const condensed = (old.condensed ?? []).filter((id) => draft.roles.some((r) => r.role === id));
     if (condensed.length && !condensedProblem({ roles: draft.roles, condensed })) draft.condensed = condensed;
   }
-  if (!source.setup) draft = await writtenTop(draft, source, bank, model!, deps);
+  if (!source.setup && !skeleton) draft = await writtenTop(draft, source, bank, model!, deps);
   writeDraft(draft, deps.cvsDir());
   const x = extras(target, draft, deps);
   return draftView(draft, source, bank, x.review, x.exported, x.versions);
@@ -308,6 +330,11 @@ export function saveDraft(target: string, body: { revision?: unknown; draft?: un
   const allowed = sourceClaims(source, bank, next);
   // A Claim the saved draft cites stays citable when a new fit leaves it out: a warning, not a refusal.
   const errors = checkDraft(next, bank, allowed, keptClaims(old, bank, allowed)).filter((i) => i.level === "error");
+  if (errors.length && next.selection === "agent" && !source.setup)
+    throw new GapError(
+      errors.map((e) => e.message.replace("Not a Claim this job's fit allows", "Not a Claim this CV may print (CV-eligible; relocation only when asked)")).join(" "),
+      400,
+    );
   if (errors.length)
     throw new GapError(
       errors.map((e) => e.message.replace("this job's fit allows", source.setup ? "this setup allows" : "this job's fit allows or you added")).join(" ") +
@@ -338,6 +365,8 @@ function claimChange(target: string, claim: unknown, body: { revision?: unknown 
  */
 export function addDraftClaim(target: string, claim: unknown, body: { revision?: unknown }, deps: DraftDeps): DraftView {
   const { claim: id, old, source, bank } = claimChange(target, claim, body, deps);
+  if (old.selection === "agent" && !source.setup)
+    throw new GapError("This draft's lines were picked from the whole bank: it may cite any CV-eligible Claim already. Add a line instead.", 400);
   const entity = bank.get(id);
   if (!entity || entity.kind !== "claim") throw new GapError(`No Claim ${id} in the bank.`, 404);
   const c = cvEligible(bank).get(id);

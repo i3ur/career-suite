@@ -76,6 +76,12 @@ export type CvDraft = {
    */
   added?: string[];
   /**
+   * "agent": the agent picked this draft's lines from the whole bank (the
+   * cv-draft skill, from a `--skeleton` draft), so it may cite any CV-eligible
+   * Claim (`agentAllowed`), not only its fit's. Unset: code placed the fit's Claims.
+   */
+  selection?: "agent";
+  /**
    * The oldest Roles (a run at the end of `roles`, none with bullets), printed
    * as one "Earlier roles" line of titles, employers and years instead of a
    * heading each. Chosen per draft; the Roles stay in `roles` and are checked.
@@ -239,6 +245,15 @@ export function allowedClaims(bank: BankV2, fit: Fit, relocation: boolean): Set<
   return allowedFrom(bank, fitClaims(fit), relocation);
 }
 
+/**
+ * What a draft the agent picked (`selection: "agent"`) may cite: every
+ * CV-eligible Claim, the relocation line only when asked. Wording approval is
+ * warned per line (`wording-not-approved`), as for a fit's Claims.
+ */
+export function agentAllowed(bank: BankV2, relocation: boolean): Set<string> {
+  return allowedFrom(bank, [...cvEligible(bank).keys()].filter((id) => relocation || id !== RELOCATION), relocation);
+}
+
 /** The same for any Claim list: a job's fit Claims or a generic CV's setup Claims. */
 export function allowedFrom(bank: BankV2, claims: Iterable<string>, relocation: boolean): Set<string> {
   const eligible = cvEligible(bank);
@@ -361,6 +376,16 @@ export function buildDraft(options: {
     education: education.map(line),
     languages: languages.map(line),
   };
+}
+
+/**
+ * A job CV's skeleton for the agent to fill (the cv-draft skill): the fixed
+ * parts only (header, education, languages, every Role's heading and dates),
+ * no Summary, skills or bullets. Marked `selection: "agent"`.
+ */
+export function skeletonDraft(options: { bank: BankV2; fit: Fit; today: string; relocation?: boolean; headline?: string; descriptor?: string }): CvDraft {
+  const { fit, ...rest } = options;
+  return { ...buildDraft({ ...rest, fit: { ...fit, lines: [] } }), selection: "agent" };
 }
 
 /**
@@ -630,7 +655,7 @@ export function markdownToDraft(meta: Omit<CvDraft, LineSection | "roles">, body
   return draft;
 }
 
-const CV_ORDER = ["job", "setup", "fit", "added", "condensed", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
+const CV_ORDER = ["job", "setup", "fit", "selection", "added", "condensed", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
 
 export function draftToEntity(draft: CvDraft): EntityFile {
   const fields: Fields = {};
@@ -638,6 +663,7 @@ export function draftToEntity(draft: CvDraft): EntityFile {
   if (draft.job) fields.job = draft.job;
   if (draft.setup) fields.setup = draft.setup;
   if (draft.fit) fields.fit = draft.fit;
+  if (draft.selection) fields.selection = draft.selection;
   if (draft.added?.length) fields.added = draft.added;
   if (draft.condensed?.length) fields.condensed = draft.condensed;
   fields.relocation = String(draft.relocation);
@@ -665,6 +691,7 @@ export function entityToDraft(entity: EntityFile): CvDraft {
       job: str(f, "job"),
       setup: str(f, "setup"),
       fit: str(f, "fit"),
+      ...(str(f, "selection") === "agent" ? { selection: "agent" as const } : {}),
       ...(list(f, "added").length ? { added: list(f, "added") } : {}),
       ...(list(f, "condensed").length ? { condensed: list(f, "condensed") } : {}),
       headline: str(f, "headline"),
