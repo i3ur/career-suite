@@ -29,7 +29,8 @@
     "cv:review-eval": "tsx apps/cv-letters/scripts/review-eval.ts",
     "cv:critique": "tsx apps/cv-letters/scripts/critique.ts",
     "cv:critique-eval": "tsx apps/cv-letters/scripts/critique-eval.ts",
-    "cv-render:test": "cd tools/cv-render && uv run --quiet python -m unittest discover -s tests"
+    "cv-render:test": "cd tools/cv-render && uv run --quiet python -m unittest discover -s tests",
+    "learn": "tsx apps/self-education/src/cli/index.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

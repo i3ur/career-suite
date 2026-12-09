@@ -10,7 +10,7 @@ Chrome popup  --HTTP-->  learn serve (127.0.0.1:7878)  -->  library/<type>/<id>.
 
 A browser extension can't write files in your repo, so it talks to the local server. For each ticked tab the popup sends `POST /api/items` with the tab's URL and title. The server runs the same code as `learn add`: it creates the item (`on-shelf`, your priority, your tags) and refuses URLs already in the library. Then run `learn build` (or open the web app) to see the new items.
 
-When the popup opens it asks `GET /api/health`. If that fails, saving is disabled and you get the "copy URLs" fallback: paste the URLs into `inbox/inbox.md` and run `/intake`.
+When the popup opens it asks `GET /api/health`. If that fails, saving is disabled and you get the "copy URLs" fallback: paste the URLs into `inbox/inbox.md` and run `/learn-intake`.
 
 ## Install
 
@@ -29,7 +29,7 @@ Click the toolbar icon.
 - Pick a **priority** (default `someday`) and optional comma-separated **tags**, then **Save**.
 - Each row shows the result: `saved: <id>`, `already in library: <id>` (409), or `error: <message>`.
 
-**Server down?** The popup says "Start the server with `learn serve`" and offers **Copy URLs for inbox/inbox.md**: it copies the ticked URLs, one per line. Paste them into `inbox/inbox.md` and run `/intake` later.
+**Server down?** The popup says "Start the server with `learn serve`" and offers **Copy URLs for inbox/inbox.md**: it copies the ticked URLs, one per line. Paste them into `inbox/inbox.md` and run `/learn-intake` later.
 
 **Options** (⚙ in the popup): server URL, default `http://127.0.0.1:7878`. For another host or port, also add it to `host_permissions` in `manifest.json`.
 

@@ -67,7 +67,7 @@ describe("extension api calls", () => {
     const f = vi.fn().mockResolvedValue(res(201, { meta: { id: "new-id" } }));
     const r = await saveTab("http://s", { url: "https://a.com", title: "A" }, { priority: "next", tags: ["t"] }, f);
     expect(r).toEqual({ kind: "saved", id: "new-id" });
-    const [url, init] = f.mock.calls[0];
+    const [url, init] = f.mock.calls[0]!;
     expect(url).toBe("http://s/api/items");
     expect(init.method).toBe("POST");
     expect(init.headers["Content-Type"]).toBe("application/json");

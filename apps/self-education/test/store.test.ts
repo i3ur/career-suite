@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ItemError, localDate, parseItem, slugify } from "../src/core/store.ts";
 import { tempStore } from "./helpers.ts";
 
-const frontmatter = (text: string) => parse(/^---\n([\s\S]*?)\n---/.exec(text)![1]);
+const frontmatter = (text: string) => parse(/^---\n([\s\S]*?)\n---/.exec(text)![1]!);
 
 describe("Store.save", () => {
   it("writes library/<type>/<id>.md with only non-default fields plus the always-written ones", () => {
@@ -84,7 +84,7 @@ describe("Store.loadAll", () => {
     const { items, errors } = store.loadAll();
     expect(items).toEqual([]);
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toMatch(/does not match folder "video"/);
+    expect(errors[0]!.message).toMatch(/does not match folder "video"/);
   });
 
   it("returns nothing for an empty root", () => {

@@ -1,9 +1,11 @@
 ---
-name: intake
-description: Add new material to the library. Use when the user says /intake, drops files into inbox/ or books/, adds URLs to inbox/inbox.md, or asks to process/catalogue new books or links.
+name: learn-intake
+description: Add new material to the library. Use when the user says /learn-intake, drops files into inbox/ or books/, adds URLs to inbox/inbox.md, or asks to process/catalogue new books or links.
 ---
 
-# /intake
+# /learn-intake
+
+Work in `apps/self-education/` of career-suite: run every command and read every path below from that folder.
 
 Turn unprocessed files and URLs into library items. Never touch binaries except moving an inbox file, and only with the user's consent.
 

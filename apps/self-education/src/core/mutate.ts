@@ -37,7 +37,7 @@ export function renameItem(store: Store, oldId: string, newId: string): Item {
   if (items.some((i) => i.meta.id === newId)) throw new ItemError(`id "${newId}" is already taken`);
 
   const parsed = ItemSchema.safeParse({ ...item.meta, id: newId });
-  if (!parsed.success) throw new ItemError(`invalid id "${newId}": ${parsed.error.issues[0].message}`);
+  if (!parsed.success) throw new ItemError(`invalid id "${newId}": ${parsed.error.issues[0]?.message}`);
   const saved = store.save(parsed.data, item.notes);
   rmSync(join(store.root, item.path));
 

@@ -72,7 +72,7 @@ export interface AddOptions {
   extra?: Partial<ItemInput>;
 }
 
-/** Creates an item from a URL or a file inside the repo. Richer metadata comes later via /intake. */
+/** Creates an item from a URL or a file inside the repo. Richer metadata comes later via /learn-intake. */
 export async function addSource(store: Store, source: string, opts: AddOptions = {}): Promise<Item> {
   const items = store.items();
   let input: ItemInput;
