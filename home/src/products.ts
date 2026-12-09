@@ -83,7 +83,8 @@ export const PRODUCTS: readonly Product[] = [
     name: "Evidence Bank",
     description: "Your confirmed facts: Claims, Roles, Projects and Stories, and the questions waiting for review.",
     phase: "Phase 3",
-    todayNote: "Today: Career Tracker's bank skills in Claude Code",
+    todayNote: "Now: browse Claims and their links, edit wordings, delete. Other entities: the bank skills in Claude Code",
+    href: "/bank",
   },
   {
     id: "cv-letters",

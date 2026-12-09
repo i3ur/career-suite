@@ -3,11 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Evidence Bank app (placeholder until phase 3)",
+  "description": "Evidence Bank app: browse Claims and their links, edit statements and wordings, delete Claims",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./client": "./src/client/BankApp.tsx",
+    "./bank.css": "./src/client/bank.css"
   },
   "dependencies": {
-    "@career/core": "*"
+    "@career/core": "*",
+    "@career/ui": "*",
+    "react": "^19.3.0"
   }
 }

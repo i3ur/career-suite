@@ -1,0 +1,253 @@
+/* Evidence Bank styles. Anything a second app needs moves into @career/ui. */
+.eb-muted {
+  color: var(--ck-muted);
+  font-size: 13px;
+}
+.eb-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .eb-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.eb-list {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 140px);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  overflow: hidden;
+}
+.eb-filters {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--ck-border);
+}
+.eb-filters p {
+  margin: 0;
+}
+.eb-filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.eb-input {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ck-text);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  padding: 6px 8px;
+  min-width: 0;
+}
+textarea.eb-input {
+  font-size: 14px;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+}
+.eb-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+.eb-items a {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ck-border);
+  color: var(--ck-text);
+  text-decoration: none;
+}
+.eb-items a:hover {
+  background: var(--ck-surface-2);
+}
+.eb-items a[aria-current="true"] {
+  background: var(--ck-info-bg);
+  box-shadow: inset 3px 0 0 var(--ck-accent);
+}
+.eb-item-id {
+  font-family: var(--ck-mono);
+  font-size: 11px;
+  color: var(--ck-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.eb-item-text {
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.eb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ck-muted);
+}
+.eb-dot--changed {
+  background: var(--ck-warn);
+}
+.eb-detail {
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  padding: 16px 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.eb-detail h2 {
+  margin: 0 0 6px;
+  font-family: var(--ck-mono);
+  font-size: 16px;
+}
+.eb-detail h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ck-muted);
+}
+.eb-detail h4 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+.eb-detail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.eb-badges,
+.eb-actions,
+.eb-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.eb-statement {
+  margin: 0;
+  font-size: 16px;
+  max-width: 75ch;
+}
+.eb-wordings {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  max-width: 75ch;
+}
+.eb-tag {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ck-surface-2);
+  color: var(--ck-muted);
+}
+.eb-connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px 20px;
+  border-top: 1px solid var(--ck-border);
+  padding-top: 14px;
+}
+.eb-connections ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.eb-link {
+  font-size: 13px;
+}
+.eb-link a,
+.eb-link summary,
+.eb-link > span {
+  display: inline;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.eb-link a:hover code,
+.eb-link summary:hover code {
+  text-decoration: underline;
+}
+.eb-link code {
+  color: var(--ck-accent);
+  font-size: 12px;
+  margin-right: 6px;
+}
+.eb-link--missing code {
+  color: var(--ck-bad);
+}
+.eb-link-label {
+  color: var(--ck-text);
+}
+.eb-field {
+  font-size: 11px;
+  color: var(--ck-muted);
+  border: 1px solid var(--ck-border);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 6px;
+}
+.eb-body {
+  white-space: pre-wrap;
+  font-family: var(--ck-font);
+  font-size: 13px;
+  background: var(--ck-surface-2);
+  border-radius: var(--ck-radius);
+  padding: 8px 10px;
+  margin: 6px 0 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+.eb-editor {
+  display: grid;
+  gap: 12px;
+}
+.eb-editor label,
+.eb-editor-wordings {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.eb-wording-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: start;
+}
+.eb-delete {
+  display: grid;
+  gap: 10px;
+}
+.eb-delete p {
+  margin: 0;
+}
+.eb-usage {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  max-height: 180px;
+  overflow: auto;
+}
+.eb-meta {
+  margin: 0;
+}
