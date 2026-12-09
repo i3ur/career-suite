@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Save to library</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="modes" role="tablist">
+      <button id="mode-tab" class="mode active" role="tab">This tab</button>
+      <button id="mode-window" class="mode" role="tab">All tabs in window</button>
+    </div>
+    <a id="open-options" href="#" title="Options">⚙</a>
+  </header>
+
+  <div id="offline" class="banner" hidden>
+    Server not reachable. Start the server with <code>learn serve</code>.
+  </div>
+
+  <div id="tabs"></div>
+  <div id="empty" class="muted" hidden>Nothing to save here.</div>
+
+  <div class="form">
+    <label>Priority
+      <select id="priority">
+        <option>today</option><option>next</option><option selected>someday</option><option>note</option>
+      </select>
+    </label>
+    <label class="grow">Tags
+      <input id="tags" type="text" placeholder="comma, separated">
+    </label>
+  </div>
+
+  <div class="actions">
+    <button id="save" class="primary">Save</button>
+    <button id="copy" hidden>Copy URLs for inbox/inbox.md</button>
+    <span id="status" class="muted"></span>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
