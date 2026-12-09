@@ -94,7 +94,16 @@ test("an existing fit and gaps on disk show up unchanged", async () => {
 });
 
 test("draft: built from the fit, edited, and checked on save", async () => {
-  const d = deps();
+  const d: CvDeps = {
+    ...deps(),
+    // The summary writer: one sentence, one citation the Summary may not use (no such Claim).
+    summaryWriter: async () => ({
+      headline: "Go Lead",
+      descriptor: "Go · AWS",
+      summary: [{ text: "Go engineer who writes services.", cites: ["CLM-GO-01", "CLM-NOPE-01"] }],
+      model: "fake",
+    }),
+  };
   writeJob(job, d.jobsDir());
   await withServer(d, async (url) => {
     const call = (method: string, body?: unknown) =>
@@ -115,10 +124,11 @@ test("draft: built from the fit, edited, and checked on save", async () => {
         { text: "Took an AWS course.", claims: ["CLM-AWS-01"] },
       ]],
     ]);
-    // No Summary Claim in the fit: the Summary leads with the first two bullets.
-    expect(view.draft.summary.map((l) => l.claims)).toEqual([["CLM-GO-01"], ["CLM-AWS-01"]]);
+    // The summary writer's headline, descriptor and Summary; the citation it may not use is dropped.
+    expect([view.draft.headline, view.draft.descriptor]).toEqual(["Go Lead", "Go · AWS"]);
+    expect(view.draft.summary).toEqual([{ text: "Go engineer who writes services.", claims: ["CLM-GO-01"] }]);
     expect(view.issues.map((i) => [i.code, i.at])).toEqual([
-      ["wording-not-approved", "summary.1"],
+      ["edited", "summary.0"],
       ["wording-not-approved", "role.ROLE-ACME-2020.1"],
     ]);
     expect(view.unused).toEqual([]);
@@ -146,7 +156,7 @@ test("draft: built from the fit, edited, and checked on save", async () => {
     expect((await call("PUT", { revision: 2, draft: edit([{ text: "x <!-- y -->", claims: [] }]) })).status).toBe(400);
 
     const replaced = (await (await call("POST", { replace: true })).json()) as DraftView;
-    expect([replaced.draft.revision, replaced.draft.summary.length]).toEqual([3, 2]);
+    expect([replaced.draft.revision, replaced.draft.summary.length]).toEqual([3, 1]);
   });
 });
 

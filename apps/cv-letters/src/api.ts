@@ -2,7 +2,7 @@ import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { cvsDir, lettersDir, motivationsDir, readDraft, readFit, readGaps, readJob, readJobs, readLetter, readSetups, v2 } from "@career/core";
 import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
-import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, saveDraft } from "./draft.ts";
+import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
 import { approveDraft, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
 import {
@@ -211,8 +211,14 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
         const view = loadDraft(id, deps);
         if (view) send(res, 200, view);
         else send(res, 404, { error: `${id} has no draft yet.` });
-      } else if (req.method === "POST") send(res, 201, createDraft(id, await readJson(req), deps));
+      } else if (req.method === "POST") send(res, 201, await createDraft(id, await readJson(req), deps));
       else if (req.method === "PUT") send(res, 200, saveDraft(id, await readJson(req), deps));
+      else send(res, 405, { error: `${req.method} is not allowed here.` });
+      return true;
+    }
+    const summaryPath = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/draft\/summary$/);
+    if (summaryPath) {
+      if (req.method === "POST") send(res, 200, await rewriteSummary(summaryPath[1]!, await readJson(req), deps));
       else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }

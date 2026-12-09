@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Fields, type Value } from "./bank-v2/file.ts";
 import type { BankV2, Claim, Role } from "./bank-v2/read.ts";
-import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, projectHeading, targetSlug, type CvDraft, type DraftLine, type DraftProject } from "./cv-draft.ts";
+import { citableIn, cvEligible, cvsDir, summaryCitable, formatRoleDate, LINE_SECTIONS, projectHeading, targetSlug, type CvDraft, type DraftLine, type DraftProject } from "./cv-draft.ts";
 
 /**
  * Review of a CV draft (roadmap 1.5), part one: the code check. It checks only
@@ -14,7 +14,8 @@ import { cvEligible, cvsDir, formatRoleDate, LINE_SECTIONS, projectHeading, targ
  *   - every cited id exists and is a Claim
  *   - every cited Claim may print on a CV (public_cv; identity and contact
  *     Claims may also be application_only)
- *   - no Claim outside the job's fit (when the draft has a fit)
+ *   - no Claim outside the job's fit (when the draft has a fit); a Summary line
+ *     may also cite any approved, CV-eligible Claim (`summaryCitable`)
  *   - role headings match the Role's employer and title, dates its dates
  *   - every number in a line appears in a cited Claim ("5" and "five" match)
  *   - a project's name and dates count as a line citing its lines' Claims
@@ -105,6 +106,7 @@ export function codeCheck(draft: CvDraft, bank: BankV2, allowed?: Set<string>): 
   const findings: ReviewFinding[] = [];
   const add = (f: ReviewFinding) => findings.push(f);
 
+  const summary = summaryCitable(bank);
   const checkCites = (at: string, claims: string[]): Claim[] => {
     const unknown = claims.filter((id) => !bank.get(id));
     if (unknown.length) add({ code: "unknown-id", at, claims: unknown, message: `No such id in the bank: ${unknown.join(", ")}.` });
@@ -114,7 +116,8 @@ export function codeCheck(draft: CvDraft, bank: BankV2, allowed?: Set<string>): 
     const hidden = isClaim.filter((id) => !eligible.has(id));
     if (hidden.length)
       add({ code: "not-public", at, claims: hidden, message: `Not a Claim a CV may print (public_cv, or identity and contact): ${hidden.join(", ")}.` });
-    const outside = allowed ? isClaim.filter((id) => !allowed.has(id) && eligible.has(id)) : [];
+    const may = allowed && citableIn(at.split(".")[0]!, allowed, summary);
+    const outside = may ? isClaim.filter((id) => !may.has(id) && eligible.has(id)) : [];
     if (outside.length)
       add({
         code: "not-in-fit",

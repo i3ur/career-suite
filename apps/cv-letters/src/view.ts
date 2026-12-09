@@ -72,6 +72,8 @@ export type DraftClaim = {
   approved: boolean;
   /** The job's fit (or the fixed CV parts) allows it. */
   allowed: boolean;
+  /** A Summary line may cite it whatever the fit picks (approved and CV-eligible). */
+  summary?: true;
   /** Cited by the draft but no longer an eligible Claim in the bank. */
   missing?: boolean;
   /** The user added it to this draft on purpose (beyond the fit). */

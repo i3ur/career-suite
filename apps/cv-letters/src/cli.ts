@@ -5,7 +5,7 @@ import { GapError } from "@career/gap-checker";
 import { defaultCvDeps, listJobs, listSetups, loadJobView, type CvDeps } from "./api.ts";
 import { PART_NAMES, PARTS } from "./critique.ts";
 import { runCritique, type CritiqueOptions } from "./critique-run.ts";
-import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, saveDraft } from "./draft.ts";
+import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft } from "./export.ts";
 import { decideLearn, listLearn } from "./learn.ts";
 import {
@@ -244,11 +244,21 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "draft new",
-    args: "<JOB-id | SETUP-id> [--relocation] [--replace]",
-    about: "a new draft from the job's fit or the setup (--replace drops the old draft and its edits)",
+    args: "<JOB-id | SETUP-id> [--relocation] [--replace] [--model M]",
+    about: "a new draft from the job's fit or the setup; for a job the summary writer writes the headline and Summary (model call; --replace drops the old draft and its edits)",
     routes: both("POST", "draft"),
     writes: true,
-    run: ({ args, values, deps }) => draftResult(createDraft(args[0]!, { relocation: values.relocation, replace: values.replace }, deps), "Drafted."),
+    run: async ({ args, values, deps }) =>
+      draftResult(await createDraft(args[0]!, { relocation: values.relocation, replace: values.replace, model: values.model }, deps), "Drafted."),
+  },
+  {
+    name: "draft summary",
+    args: "<JOB-id> [--revision N] [--model M]",
+    about: "write the job CV's headline, descriptor and Summary again from the posting, fit and bank (model call); a new revision",
+    routes: ["POST /api/cv/jobs/:job/draft/summary"],
+    writes: true,
+    run: async ({ args, values, deps }) =>
+      draftResult(await rewriteSummary(args[0]!, { revision: revision(values), model: values.model }, deps), "Summary written."),
   },
   {
     name: "draft save",
