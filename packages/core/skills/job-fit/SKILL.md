@@ -9,27 +9,9 @@ Show how the bank covers each requirement of a saved job, then give a short verd
 
 The ratings come from a separate model call in code (`jobs check`), not from you. Do not rate lines yourself, and do not change a verdict. If you think a verdict is wrong, say so and say why; the fix is a new Claim (`bank-claim`) or a fixed requirement line (`job-reqs`), then a new check.
 
-The user is not a native English speaker. Use plain, short sentences.
+Run commands from career-suite: `npm run --silent jobs|bank -- <command>`; with no command, each prints its usage.
 
-Run all commands from career-suite:
-
-```
-npm run --silent jobs -- show <JOB-id> --json
-npm run --silent jobs -- check <JOB-id> --json
-npm run --silent jobs -- gaps <JOB-id> --json
-npm run --silent bank -- show <CLM-ID>
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 

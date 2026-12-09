@@ -7,31 +7,9 @@ description: Ask the user to approve a job's reviewed CV draft, save that revisi
 
 Ask the user to approve the reviewed CV draft, save the approved revision, and export it as PDF and DOCX. Approval is the user's decision. You only ask, and run `approve` after the user's yes in chat.
 
-The user is not a native English speaker. Use plain, short sentences.
+Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
 
-Run all commands from career-suite:
-
-```
-npm run --silent jobs -- list --json
-npm run --silent cv -- draft show <JOB-id> --json
-npm run --silent cv -- approve <JOB-id> --revision N [--accept AT,…] --confirmed-by-user --json
-npm run --silent cv -- templates --json
-npm run --silent cv -- export <JOB-id> [--template T] --json
-npm run --silent cv -- file <JOB-id> pdf --json
-npm run --silent cv -- file <JOB-id> docx --json
-npm run --silent cv -- version-file <JOB-id> <N> pdf --json
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills do this check too; once it is `ok` here, they can skip it.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 

@@ -3,6 +3,7 @@
 - README describes each product, its folder and its commands. TypeScript runs directly (tsx, vitest): imports use `.ts` extensions and there is no build step.
 - Run `npm run check` after code changes (typecheck, tests, and cv-render's Python tests, which need `uv`). There is no CI.
 - Commit and push only on the user's go-ahead.
+- The user is not a native English speaker: write to them in plain, short sentences, and ask about facts, not English wording.
 - Approvals belong to the user: wordings, CVs, letters and what was sent. Pass `--confirmed-by-user` (`approve`, `sent`, `claim add`, `learn accept|decline`) only after the user says yes in chat to that revision, Claim or proposal. The `approved` field is written by code only.
 - Personal data lives in the data folder (`CAREER_DATA` or `.career-data`; `npm run --silent data-root` prints it), read at run time only. Tests use the synthetic bank in `packages/core/test/fixtures/sample-bank`.
 - Change the data folder through the CLIs: `npm run bank` for the bank, `npm run cv -- draft|letter|motivation save` for CVs, letters and motivations. A hook blocks Edit/Write on those files; Bash writes get past it, so write them with the CLI only.

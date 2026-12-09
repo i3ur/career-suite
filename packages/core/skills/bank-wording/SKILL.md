@@ -7,25 +7,11 @@ description: Write and approve Claim wordings in the Evidence Bank. Use when the
 
 Turn a Claim's `statement` into `wording` lines the user approves, then stamp the Claim with `bank approve`. The pre-commit hook in career-data blocks a commit while a printed Claim has no wording (`wording-missing`) or its statement or wordings changed since the last approval (`wording-changed`). Code never judges the words: the user's approval is the check.
 
-The user is not a native English speaker. Explain every choice of word in plain, short sentences. Never ask them which English verb fits: ask about facts, and choose the verb yourself.
+Explain each choice of word to the user. Ask them about facts, and choose the English verb yourself.
 
-Run the commands from career-suite. They find the data folder (career-data) themselves. To get its path, run `npm run --silent data-root`; below, `<data folder>` means that path. Read and edit the bank files in `<data folder>/bank`.
+Run commands from career-suite: `npm run --silent bank -- <command>`; with no command, it prints its usage. Read and edit the bank files in `<data folder>/bank`, where `<data folder>` is the path `npm run --silent data-root` prints.
 
-```
-npm run --silent bank -- check --strict --json
-npm run --silent bank -- approve <CLM-ID>...
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 
