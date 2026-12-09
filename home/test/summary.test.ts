@@ -47,14 +47,11 @@ describe("tool status", () => {
   it("checks every tool and finds the pid of one started elsewhere", async () => {
     const manager = new ProcessManager({
       runDir: join(tmpdir(), "no-such-run-dir"),
-      probe: async (_host, port) => port === 8765,
+      probe: async (_host, port) => port === 4310,
       findPid: async () => 4242,
     });
     expect(await manager.statuses()).toEqual([
-      { id: "career-tracker", running: true, pid: 4242, managed: false },
-      { id: "gap-checker", running: false, managed: false },
-      { id: "gap-service", running: false, managed: false },
-      { id: "self-education", running: false, managed: false },
+      { id: "gap-service", running: true, pid: 4242, managed: false },
     ]);
   });
 });

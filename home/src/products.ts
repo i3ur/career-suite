@@ -1,9 +1,9 @@
 /**
- * The products the home screen lists, and the tools you use today until each
- * product is built. Shared by the page and the server, so it holds data only.
+ * The products the home screen lists, and the tools in this repo it can start.
+ * Shared by the page and the server, so it holds data only.
  */
 
-export type ToolId = "career-tracker" | "self-education" | "gap-checker" | "gap-service";
+export type ToolId = "gap-service";
 
 export interface Tool {
   id: ToolId;
@@ -12,7 +12,7 @@ export interface Tool {
   host: string;
   port: number;
   url: string;
-  /** Its repo folder; `~` is your home folder. */
+  /** The folder it runs in, relative to the career-suite folder. */
   cwd: string;
   /** The command that runs it in the foreground, as the home screen starts it. */
   command: readonly string[];
@@ -20,46 +20,19 @@ export interface Tool {
 
 export const TOOLS: readonly Tool[] = [
   {
-    id: "career-tracker",
-    name: "Career Tracker",
-    host: "127.0.0.1",
-    port: 8765,
-    url: "http://127.0.0.1:8765/",
-    cwd: "~/work/career-tracker",
-    command: ["make", "scan", "serve"],
-  },
-  {
-    id: "gap-checker",
-    name: "Gap Checker",
-    host: "localhost",
-    port: 3000,
-    url: "http://localhost:3000/",
-    cwd: "~/work/gap-checker",
-    command: ["pnpm", "dev"],
-  },
-  {
-    // Gap Checker's page calls this service for every report (roadmap 1.1).
+    // The Gap Checker service (services/gap-checker): job fit checks over HTTP.
     id: "gap-service",
     name: "Gap Checker service",
     host: "127.0.0.1",
     port: 4310,
     url: "http://127.0.0.1:4310/health",
-    cwd: "~/work/career-suite",
+    cwd: ".",
     command: ["npm", "run", "gap"],
-  },
-  {
-    id: "self-education",
-    name: "Self Education",
-    host: "127.0.0.1",
-    port: 7878,
-    url: "http://127.0.0.1:7878/",
-    cwd: "~/work/self-education",
-    command: ["npm", "run", "learn", "--", "serve"],
   },
 ];
 
 /** The same command as a line for a terminal. */
-export const commandLine = (tool: Tool): string => `cd ${tool.cwd} && ${tool.command.join(" ")}`;
+export const commandLine = (tool: Tool): string => (tool.cwd === "." ? "" : `cd ${tool.cwd} && `) + tool.command.join(" ");
 
 export type ProductId = "evidence-bank" | "cv-letters" | "applications" | "self-education" | "gap-checker";
 
@@ -91,7 +64,6 @@ export const PRODUCTS: readonly Product[] = [
     name: "CV and Letters",
     description: "A CV and cover letter for a job, built only from Claims that match it. Now: save a job and see its fit.",
     phase: "Phase 1",
-    todayNote: "Drafting today: Career Tracker's CV and letter skills in Claude Code",
     href: "/cv",
   },
   {
@@ -99,21 +71,19 @@ export const PRODUCTS: readonly Product[] = [
     name: "Gap Checker",
     description: "Paste a job posting, get a cited gap report against your evidence.",
     phase: "Phase 1",
-    today: "gap-checker",
+    today: "gap-service",
   },
   {
     id: "applications",
     name: "Applications",
     description: "Saved jobs, stages, interview prep and the outcome report.",
     phase: "Phase 2",
-    today: "career-tracker",
   },
   {
     id: "self-education",
     name: "Self Education",
     description: "Your learning library and the gaps you're closing.",
     phase: "Phase 4",
-    today: "self-education",
   },
 ];
 

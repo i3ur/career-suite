@@ -1,7 +1,7 @@
 /**
  * npm run status          what runs: the home screen and each tool, with pid and log
  * npm run stop            stop the home screen and every tool it started
- * npm run stop -- <tool>  stop one tool, even one started elsewhere (career-tracker, gap-checker, gap-service, self-education)
+ * npm run stop -- <tool>  stop one tool, even one started elsewhere (gap-service)
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";

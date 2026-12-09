@@ -12,8 +12,8 @@ test("the application folder: the one with the job's description file, else the 
   expect(applicationFolder(job, deps)).toBeUndefined();
   mkdirSync(join(root, "harbor-lane-interactive"));
   expect(applicationFolder(job, deps)).toBe("harbor-lane-interactive");
-  mkdirSync(join(root, "thi", "job"), { recursive: true });
-  writeFileSync(join(root, "thi", "job", "Lead at Harbor Lane Interactive.md"), "posting");
-  expect(applicationFolder(job, deps)).toBe("thi");
+  mkdirSync(join(root, "hli", "job"), { recursive: true });
+  writeFileSync(join(root, "hli", "job", "Lead at Harbor Lane Interactive.md"), "posting");
+  expect(applicationFolder(job, deps)).toBe("hli");
   expect(applicationFolder(job, { applicationsDir: () => join(root, "none") })).toBeUndefined();
 });
