@@ -8,3 +8,4 @@ coverage/
 .run/
 .venv/
 __pycache__/
+.lavish/
