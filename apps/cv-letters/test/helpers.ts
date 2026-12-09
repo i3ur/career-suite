@@ -99,6 +99,13 @@ export function deps(): CvDeps {
     readBank: () => bankV2,
     today: () => "2026-11-18",
     renderer: fakeRenderer([]),
+    // Keeps what the draft builder made: tests of the writer pass their own fake.
+    summaryWriter: async ({ draft }) => ({
+      headline: draft.headline,
+      descriptor: draft.descriptor,
+      summary: draft.summary.map((l) => ({ text: l.text, cites: l.claims })),
+      model: "fake",
+    }),
     // Flags every line in your own words that says "led".
     judge: async (draft, b) => {
       const lines = linesToJudge(draft, b);

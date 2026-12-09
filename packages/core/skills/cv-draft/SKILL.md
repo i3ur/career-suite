@@ -5,7 +5,7 @@ description: Make the CV draft for a saved job from its fit, run the review, and
 
 # Make the CV
 
-Make a CV draft for one saved job, run the review, and show the result. The draft is made by code from the job's fit and the bank (`draft new`, no model call), not by you. Do not write CV lines yourself.
+Make a CV draft for one saved job, run the review, and show the result. The draft is made by `draft new`, not by you: code places the fit's Claims, then the summary writer (one model call) writes the headline, descriptor and Professional Summary from the posting, the fit and every approved Claim. Do not write CV lines yourself.
 
 The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
 
@@ -16,6 +16,7 @@ npm run --silent jobs -- list --json
 npm run --silent jobs -- show <JOB-id> --json
 npm run --silent cv -- draft show <JOB-id> --json
 npm run --silent cv -- draft new <JOB-id> [--relocation] [--replace] --json
+npm run --silent cv -- draft summary <JOB-id> [--revision N] --json
 npm run --silent cv -- review <JOB-id> --json
 ```
 
@@ -40,7 +41,7 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
    - It fails with `status: 404` ("has no draft yet"): go to step 4.
    - A draft exists: show it short (step 7: headline, revision, `next.step`). If `fitChecked` is newer than `draft.fit`, say that the fit was checked again after this draft. Ask: go on with this draft (then hand over to `cv-edit`), or make a new one? A new one drops the old draft and all its edits. Make it only after the user's yes, with `--replace`.
 4. **Ask about relocation.** Every time, before `draft new`, ask: "Should this CV say that you will relocate for this job?" Yes → add `--relocation`. Do not decide this from the posting.
-5. **Make the draft.** Run `cv draft new <JOB-id> [--relocation] [--replace] --json`. It is quick; code makes it from the fit's allowed Claims.
+5. **Make the draft.** Say first that it takes about a minute (one Opus call for the Summary). Run `cv draft new <JOB-id> [--relocation] [--replace] --json`. Code places the fit's allowed Claims; the summary writer writes the headline, descriptor and Summary. A Summary sentence may cite any approved, CV-eligible Claim, not only the fit's; the review judge checks each one. The writer's prompt is `rules.md` in this folder ("## Summary writer instructions").
 6. **Run the review.** Say first that it takes about a minute (one Opus call). Run `cv review <JOB-id> --json`. It runs the code check and the faithfulness judge on the saved draft. The judge's prompt is `rules.md` in this folder.
 7. **Show the result.** From the `review` output (the same view as `draft show`, with `next`):
    - A link to the CV file: a Markdown link with the absolute path `<data folder>/cvs/<draft.id>.md` (for example `cvs/CV-<job id without JOB->.md`; take the name from `draft.id`).
@@ -54,6 +55,7 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
 8. **Hand over.**
    - A cited Claim with a missing or changed wording (issue code `wording-not-approved`, or `claims[<id>].approved: false`): `bank-wording`, then `cv-edit` or a new review.
    - The user wants changes, or `next.step` is `fix`: `cv-edit`.
+   - The user wants only a new headline and Summary: `cv draft summary <JOB-id> --revision <draft.revision> --json` writes them again as a new revision (other lines stay), then run the review again. It drops the user's own edits to the headline, descriptor and Summary: ask first if they edited them.
    - The user is happy and `next.step` is `approve`: `cv-export`. Approval is the user's; that skill asks for it.
    - A critique only when the user asks for one: `cv-critique`.
 

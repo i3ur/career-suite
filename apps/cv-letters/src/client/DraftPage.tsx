@@ -91,14 +91,19 @@ function shownAt(view: DraftView, at: string): Shown[] {
   ];
 }
 
-function ClaimChip({ claim, id, onRemove }: { claim?: DraftClaim; id: string; onRemove?: () => void }) {
+function ClaimChip({ claim, id, onRemove, inSummary }: { claim?: DraftClaim; id: string; onRemove?: () => void; inSummary?: boolean }) {
   const title = claim?.missing ? "Not an eligible Claim in the bank now" : claim?.wordings.join("\n") || claim?.text;
   return (
     <span className="cv-chip" title={title}>
       <code>{id}</code>
       {claim && !claim.approved && !claim.missing && <Badge tone="warn">not approved</Badge>}
       {claim?.added && <Badge tone="info">added</Badge>}
-      {claim?.kept ? <Badge tone="warn">not in fit</Badge> : claim && (claim.missing || !claim.allowed) && <Badge tone="bad">not allowed</Badge>}
+      {/* A Summary line may cite any approved, CV-eligible Claim, whatever the fit picks. */}
+      {claim?.kept ? (
+        <Badge tone="warn">not in fit</Badge>
+      ) : (
+        claim && (claim.missing || (!claim.allowed && !(inSummary && claim.summary))) && <Badge tone="bad">not allowed</Badge>
+      )}
       {onRemove && (
         <button type="button" className="cv-chip-x" onClick={onRemove} aria-label={`Stop citing ${id}`}>
           ×
@@ -134,6 +139,7 @@ function LineEditor(props: {
   claims: Record<string, DraftClaim>;
   issues: Shown[];
   citable: string[];
+  inSummary?: boolean;
   first: boolean;
   last: boolean;
   onChange: (line: DraftLine) => void;
@@ -169,7 +175,13 @@ function LineEditor(props: {
       <div className="cv-line-meta">
         {line.claims.length ? (
           line.claims.map((id) => (
-            <ClaimChip key={id} id={id} claim={claims[id]} onRemove={() => onChange({ ...line, claims: line.claims.filter((c) => c !== id) })} />
+            <ClaimChip
+              key={id}
+              id={id}
+              claim={claims[id]}
+              inSummary={props.inSummary}
+              onRemove={() => onChange({ ...line, claims: line.claims.filter((c) => c !== id) })}
+            />
           ))
         ) : (
           <span className="cv-muted">Cites no Claim</span>
@@ -239,6 +251,7 @@ function LinesEditor(props: {
               // Issues name saved positions: shown until you change something.
               issues={props.dirty ? [] : shownAt(view, atOf(where, i))}
               citable={props.citable.filter((id) => !line.claims.includes(id))}
+              inSummary={"key" in where && where.key === "summary"}
               first={i === 0}
               last={i === lines.length - 1}
               onChange={(l) => set(i, l)}
@@ -278,13 +291,22 @@ export function DraftEditor({ view, edit, dirty, onChange }: { view: DraftView; 
         ));
   const lines = (s: { key: LineKey; title: string }) => (
     <Section key={s.key} title={s.title}>
-      <LinesEditor {...common} lines={edit[s.key]} where={{ key: s.key }} onChange={(l) => onChange({ ...edit, [s.key]: l })} />
+      <LinesEditor
+        {...common}
+        citable={s.key === "summary" ? [...new Set([...allowed, ...Object.values(view.claims).filter((c) => c.summary).map((c) => c.id)])] : allowed}
+        lines={edit[s.key]}
+        where={{ key: s.key }}
+        onChange={(l) => onChange({ ...edit, [s.key]: l })}
+      />
     </Section>
   );
   return (
     <>
       <Section title="Headline">
-        <p className="cv-muted">The two lines under your name. They say how you position yourself, so they cite no Claim; the review doesn't check them.</p>
+        <p className="cv-muted">
+          The two lines under your name. They say how you position yourself, so they cite no Claim; the review doesn't check them. For a job CV the
+          summary writer proposes them with the Summary.
+        </p>
         <div className="cv-intake-row">
           <label>
             <span>Headline</span>
@@ -723,6 +745,11 @@ export function DraftPage({ id }: { id: string }) {
     if (replace && !window.confirm("Draft again from the latest fit? Your edits to this draft are lost.")) return;
     run(`${base}/draft`, { method: "POST", body: JSON.stringify({ relocation, replace }) });
   };
+  const rewrite = () => {
+    if (!view) return;
+    if (!window.confirm("Write the headline, descriptor and Summary again? Your edits to them are lost; the rest stays.")) return;
+    run(`${base}/draft/summary`, { method: "POST", body: JSON.stringify({ revision: view.draft.revision }) }, "Summary written.");
+  };
   // Adding or taking back a Claim is your click: a new revision, reviewed when you ask.
   const changeClaim = (claim: string, method: "POST" | "DELETE", done: string) => {
     if (!view) return;
@@ -757,7 +784,7 @@ export function DraftPage({ id }: { id: string }) {
           title="No draft yet"
           action={
             <Button variant="primary" onClick={() => create(false)} disabled={busy || (!generic && !job?.fit)}>
-              {busy ? "Drafting…" : "Draft CV"}
+              {busy ? (generic ? "Drafting…" : "Drafting and writing the Summary…") : "Draft CV"}
             </Button>
           }
         >
@@ -771,7 +798,8 @@ export function DraftPage({ id }: { id: string }) {
           ) : (
             <p>
               Builds the CV from the Claims this job's fit allows, each in its first approved wording, and saves it in cvs/. Name,
-              contact, education, languages and each role's title and dates are always in.
+              contact, education, languages and each role's title and dates are always in. Then the summary writer (a model call) writes the
+              headline, descriptor and Summary from the posting, the fit and every approved Claim.
             </p>
           )}
           <label className="cv-check">
@@ -798,6 +826,11 @@ export function DraftPage({ id }: { id: string }) {
           <Button variant="ghost" onClick={() => create(true)} disabled={busy}>
             Draft again
           </Button>
+          {!generic && (
+            <Button variant="ghost" onClick={rewrite} disabled={busy || dirty}>
+              {busy ? "Working…" : "Rewrite summary"}
+            </Button>
+          )}
           <Button onClick={review} disabled={busy || reviewing || dirty}>
             {reviewing ? "Reviewing…" : "Review"}
           </Button>

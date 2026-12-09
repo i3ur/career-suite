@@ -179,6 +179,22 @@ export function cvEligible(bank: BankV2): Map<string, Claim> {
   return out;
 }
 
+/**
+ * Claims a Summary line may cite whatever the fit picks: every CV-eligible
+ * Claim with approved wordings, except the fixed profile parts (name, contact,
+ * education, languages). The Summary sums up the whole career, so it may draw
+ * on Summary and tenure Claims a requirement-by-requirement fit never matches;
+ * the review judge checks each sentence against what it cites.
+ */
+export function summaryCitable(bank: BankV2): Set<string> {
+  return new Set([...cvEligible(bank).values()].filter((c) => !isProfile(c) && wordingApproved(c)).map((c) => c.id));
+}
+
+/** What a line in `section` may cite: `allowed`, plus `summaryCitable` for a Summary line. */
+export function citableIn(section: string, allowed: Set<string>, summary: Set<string>): Set<string> {
+  return section === "summary" ? new Set([...allowed, ...summary]) : allowed;
+}
+
 function profileClaims(eligible: Map<string, Claim>, relocation: boolean): Claim[] {
   return [...eligible.values()].filter((c) => isProfile(c) && (relocation || c.id !== RELOCATION));
 }
@@ -308,8 +324,8 @@ export function buildDraft(options: {
     const role = roleOf(c, roles)!;
     perRole.set(role, [...(perRole.get(role) ?? []), c]);
   }
-  // No Summary Claim serves a requirement: lead with the strongest bullets.
-  const summaryClaims = summary.length ? summary : placed.role.slice(0, 2).map(get);
+  // Only the Summary Claims the fit or setup picks; a job CV's Summary is written by the summary writer (cv-letters summary.ts).
+  const summaryClaims = summary;
 
   const draftRoles: DraftRole[] = [];
   for (const r of roles) {
@@ -350,11 +366,17 @@ export function buildDraft(options: {
 /**
  * Claims a saved draft cites that it may keep citing although `allowed` lacks
  * them: still CV-eligible in the bank (a Claim gone from the bank or hidden is
- * never kept).
+ * never kept). A Summary citation the Summary rule allows (`summaryCitable`)
+ * keeps nothing: it would let other lines cite that Claim too.
  */
 export function keptClaims(draft: CvDraft, bank: BankV2, allowed: Set<string>): Set<string> {
   const eligible = cvEligible(bank);
-  return new Set(draftClaims(draft).filter((id) => !allowed.has(id) && eligible.has(id)));
+  const summary = summaryCitable(bank);
+  const inSummary = new Set(draft.summary.flatMap((l) => l.claims));
+  const elsewhere = new Set(draftClaims({ ...draft, summary: [] }));
+  return new Set(
+    draftClaims(draft).filter((id) => !allowed.has(id) && eligible.has(id) && (elsewhere.has(id) || (inSummary.has(id) && !summary.has(id)))),
+  );
 }
 
 /** Every id a draft cites, Role ids excluded. */
@@ -410,8 +432,10 @@ export function wordingApproved(c: Claim): boolean {
 export function checkDraft(draft: CvDraft, bank: BankV2, allowed: Set<string>, kept: Set<string> = new Set()): DraftIssue[] {
   const eligible = cvEligible(bank);
   const issues: DraftIssue[] = [];
+  const summary = summaryCitable(bank);
   const checkLine = (at: string, l: DraftLine, owned = true) => {
-    const outside = l.claims.filter((id) => !allowed.has(id));
+    const may = citableIn(at.split(".")[0]!, allowed, summary);
+    const outside = l.claims.filter((id) => !may.has(id));
     const keep = outside.filter((id) => kept.has(id));
     const bad = outside.filter((id) => !kept.has(id));
     if (bad.length)

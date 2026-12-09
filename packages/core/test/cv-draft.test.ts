@@ -115,10 +115,10 @@ describe("buildDraft", () => {
     expect(draft(true).header.map((l) => l.text)).toEqual(["Ada Example", "Berlin, Germany", "Open to relocation", "ada@example.com"]);
   });
 
-  test("with no Summary Claim, the Summary leads with the first two bullets", () => {
+  test("with no Summary Claim in the fit, the Summary is empty: it never copies bullets (the summary writer fills it)", () => {
     const noSummary: Fit = { ...fit, lines: fit.lines.map((l) => ({ ...l, claims: l.claims.filter((id) => id !== "CLM-SUMMARY-LEAD-01") })) };
     const d = buildDraft({ bank, fit: noSummary, requirements, today: "2026-11-17" });
-    expect(d.summary.map((l) => l.claims[0])).toEqual(["CLM-ACME-TEAM-01", "CLM-ACME-GO-01"]);
+    expect(d.summary).toEqual([]);
   });
 });
 
