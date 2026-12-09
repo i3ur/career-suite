@@ -15,6 +15,7 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 
 ## Steps
 
+0. **Is the bank empty?** Run `npm run --silent bank -- stats --json`. When `byKind.claim` is 0, do not run the check: every line would be a gap. Say "Your bank is empty, so I cannot check the fit yet" and go to `bank-intake`. Come back here when the bank has Claims with approved wordings.
 1. **Get the fit.** Run `jobs show <JOB-id> --json`.
    - No `fit`, or `fit.stale: true` (the list changed after the check), or the user asks for a new check (for example after adding Claims): run `jobs check <JOB-id> --json`. It takes a minute or two; say so first. Its output has the same `job` and `fit`, and `gaps` (which gap files it wrote or removed).
    - A fresh fit from `job-reqs` in this conversation, with no fixed lines after it (`fit.stale: false`): use it, do not check again.

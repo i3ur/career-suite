@@ -124,3 +124,34 @@ describe("bank new claim", () => {
     expect(existsSync(join(dir, result.note.file))).toBe(false);
   });
 });
+
+describe("bank new role", () => {
+  const role = (over: Partial<v2.NewRoleInput> = {}): v2.NewRoleInput => ({
+    employer: "Globex Corp.",
+    title: "Backend Engineer",
+    start: "2023-04",
+    end: "present",
+    location: "Berlin",
+    ...over,
+  });
+
+  it("writes a Role with an id from the employer and start year, in a bank that passes check", () => {
+    const dir = copySample();
+    const result = v2.newRole(dir, role(), { today: TODAY });
+    expect(result.role.id).toBe("ROLE-GLOBEXCORP-2023");
+    expect(readFileSync(join(dir, "roles", "ROLE-GLOBEXCORP-2023.md"), "utf8")).toBe(result.text);
+    expect(v2.checkBank(dir, { today: TODAY }).issues.filter((i) => i.level === "error")).toEqual([]);
+    // A Claim can link it and take its employer as the id prefix.
+    const claim = v2.newClaim(dir, input({ topic: "TITLE" }, { links: [result.role.id] }), { today: TODAY, dryRun: true });
+    expect(claim.claim.id).toBe("CLM-GLOBEXCORP-TITLE-01");
+  });
+
+  it("refuses a second Role with the same id unless a key tells them apart, and bad dates; writes nothing", () => {
+    const dir = copySample();
+    v2.newRole(dir, role(), { today: TODAY });
+    expect(problemsOf(() => v2.newRole(dir, role(), { today: TODAY }))[0]).toMatch(/ROLE-GLOBEXCORP-2023 exists already/);
+    expect(v2.newRole(dir, role({ key: "GLOBEXLABS" }), { today: TODAY, dryRun: true }).role.id).toBe("ROLE-GLOBEXLABS-2023");
+    expect(problemsOf(() => v2.newRole(dir, role({ start: "spring", employer: "Initech" }), { today: TODAY })).join("\n")).toMatch(/start/);
+    expect(existsSync(join(dir, "roles", "ROLE-INITECH-.md"))).toBe(false);
+  });
+});

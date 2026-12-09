@@ -147,3 +147,55 @@ export function newClaim(bankDir: string, input: NewClaimInput, options: { today
     written: !options.dryRun,
   };
 }
+
+/**
+ * `bank new role`: one new Role, from what the user told the agent (the
+ * bank-intake skill). Code picks the id, `ROLE-<EMPLOYER>-<start year>`, and
+ * stamps `checked`. A Role has no note and no wording.
+ */
+export interface NewRoleInput {
+  employer: string;
+  title: string;
+  /** YYYY, YYYY-MM or YYYY-MM-DD. */
+  start: string;
+  /** Same shape, or `present`. */
+  end: string;
+  location?: string;
+  cv_note?: string;
+  /** Id part instead of the employer's name (capital letters and digits only), when two Roles share an employer and a start year. */
+  key?: string;
+}
+
+export interface NewRoleResult {
+  role: EntityFile & { file: string };
+  text: string;
+  written: boolean;
+}
+
+const ROLE_KEY = /^[A-Z0-9]+$/;
+
+export function newRole(bankDir: string, input: NewRoleInput, options: { today?: string; dryRun?: boolean } = {}): NewRoleResult {
+  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const bank = readBankV2(bankDir);
+  const problems: string[] = [];
+  const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+  const employer = text(input.employer);
+  const key = input.key ?? employer.normalize("NFKD").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  if (!ROLE_KEY.test(key)) problems.push("key: capital letters and digits only; give `key` when the employer's name has none");
+  const year = /^\d{4}/.exec(text(input.start))?.[0];
+  const fields: Fields = { employer, title: text(input.title), start: text(input.start), end: text(input.end) };
+  for (const field of ["location", "cv_note"] as const) if (text(input[field])) fields[field] = text(input[field]);
+  fields.checked = today;
+  const id = `ROLE-${key}-${year ?? ""}`;
+  if (bank.get(id) || existsSync(join(bank.dir, entityPath({ id, kind: "role" })))) {
+    problems.push(`${id} exists already; give \`key\` to tell the two Roles apart`);
+  }
+  for (const message of validate("role", { id, kind: "role", ...fields })) problems.push(message);
+  if (problems.length > 0) throw new NewClaimError(problems);
+
+  const role = { id, kind: "role", fields, body: "" };
+  const written = serializeEntity(role);
+  if (!options.dryRun) writeEntity(bank.dir, role);
+  return { role: { ...role, file: entityPath(role) }, text: written, written: !options.dryRun };
+}

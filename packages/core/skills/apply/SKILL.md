@@ -20,10 +20,15 @@ Run `npm run --silent data-root -- --json` and read `state`:
 
 Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills point here when the state is not `ok`.
 
+## An empty bank
+
+Run `npm run --silent bank -- stats --json`. When `byKind.claim` is 0, the bank is empty and no fit can be checked. Say so in one line and go to `bank-intake`: the user gives a CV, resume or text about themselves, or you interview them. Save the job first if the user gave one (step 1a). After intake and `bank-wording`, go on with step 1b.
+
 ## The steps
 
 | # | The user | You | Skill |
 | --- | --- | --- | --- |
+| 0 | Gives a CV, resume or text about themselves, or answers questions (only when the bank is empty or new facts are needed) | Read it, interview for what is missing, write Roles and Claims | `bank-intake`, then `bank-wording` |
 | 1a | Gives an opening (link or text) | Write the job description file, give its link | `job-create-jd` |
 | 1b | — | Save the job, make its requirement list, give the job file's link (original posting and list found, apart) | `job-reqs` |
 | 2 | Checks the list, fixes wrong lines | Fix the list; then check the fit: strong / partial / gap per line | `job-reqs`, then `job-fit` |
