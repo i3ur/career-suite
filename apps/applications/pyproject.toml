@@ -1,0 +1,9 @@
+[project]
+name = "applications"
+version = "0.1.0"
+description = "Applications tracker: saved jobs, stages, interview prep and the outcome report"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false

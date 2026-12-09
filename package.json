@@ -19,7 +19,7 @@
     "stop": "tsx home/src/server/cli.ts stop",
     "gap": "tsx services/gap-checker/src/main.ts",
     "jobs": "tsx services/gap-checker/src/cli.ts",
-    "check": "npm run typecheck && npm test && npm run cv-render:test",
+    "check": "npm run typecheck && npm test && npm run cv-render:test && npm run applications:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bank": "tsx packages/core/src/cli.ts",
@@ -30,7 +30,12 @@
     "cv:critique": "tsx apps/cv-letters/scripts/critique.ts",
     "cv:critique-eval": "tsx apps/cv-letters/scripts/critique-eval.ts",
     "cv-render:test": "cd tools/cv-render && uv run --quiet python -m unittest discover -s tests",
-    "learn": "tsx apps/self-education/src/cli/index.ts"
+    "learn": "tsx apps/self-education/src/cli/index.ts",
+    "applications": "cd apps/applications && uv run --quiet python tools/update_applications_tracker.py && uv run --quiet python tools/serve_tracker.py --port 8765 --open",
+    "applications:scan": "cd apps/applications && uv run --quiet python tools/update_applications_tracker.py",
+    "applications:report": "cd apps/applications && uv run --quiet python tools/report.py",
+    "applications:prep": "cd apps/applications && uv run --quiet python tools/interview_prep_pack.py",
+    "applications:test": "cd apps/applications && uv run --quiet python -m unittest discover -s tests"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
