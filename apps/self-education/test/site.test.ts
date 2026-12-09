@@ -8,7 +8,7 @@ import { tempStore } from "./helpers.ts";
 function embedded(html: string) {
   const m = /<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
   expect(m).not.toBeNull();
-  return JSON.parse(m![1]);
+  return JSON.parse(m![1]!);
 }
 
 describe("buildSite", () => {

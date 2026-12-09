@@ -1,27 +1,20 @@
 {
-  "name": "self-education",
+  "name": "@career/self-education",
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "Self Education app: a tracker of books, links, videos, podcasts, courses and projects to learn from, with the `learn` CLI, a dashboard and a Chrome extension",
   "bin": {
     "learn": "./bin/learn"
   },
   "scripts": {
     "learn": "tsx src/cli/index.ts",
     "build": "tsx src/cli/index.ts build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
     "schema": "tsx src/cli/index.ts schema > library/schema.json"
   },
   "dependencies": {
     "commander": "^15.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.5",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.4"
   }
 }

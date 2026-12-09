@@ -5,8 +5,9 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Store } from "../src/core/store.ts";
 
-const TSX = resolve("node_modules/.bin/tsx");
-const CLI = resolve("src/cli/index.ts");
+// tsx is installed in the career-suite root.
+const TSX = resolve(import.meta.dirname, "../../../node_modules/.bin/tsx");
+const CLI = resolve(import.meta.dirname, "../src/cli/index.ts");
 
 let root: string;
 beforeEach(() => {

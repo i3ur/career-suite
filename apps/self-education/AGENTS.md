@@ -1,4 +1,4 @@
-# self-education
+# Self Education (apps/self-education)
 
 Personal tracker for things I want to learn from: books (local PDFs), links, videos, podcasts, courses, projects. Markdown files with YAML frontmatter are the source of truth; a TypeScript core + CLI (`learn`) reads and writes them, and `learn build` generates a static dashboard.
 
@@ -17,12 +17,12 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 
 ## Where things live
 
-- `library/` — items. When `CAREER_DATA` (or a gitignored `.career-data` file holding the path) is set, items live in the shared data folder instead, `~/work/career-data/library/`; `books/`, `inbox/` and `site/` stay here and `file:` paths stay relative to this repo. `library` in this repo is a gitignored link to that folder
+- `library/` — items. When `CAREER_DATA` (or the gitignored `.career-data` file in the career-suite root) is set, items live in the shared data folder instead, `~/work/career-data/library/`; `books/`, `inbox/` and `site/` stay here and `file:` paths stay relative to this app folder. `library` here is a gitignored link to that folder
 - `books/` — PDF binaries, gitignored; items point at them via `file:`
 - `inbox/` — drop zone for new files (gitignored); `inbox/inbox.md` holds URLs to process
 - `site/` — generated dashboard, gitignored
 - `src/core` shared logic, `src/cli` the CLI, `src/site` dashboard builder, `src/server` local web app + JSON API (`learn serve`; `/api` contract is relied on by the Chrome extension, don't change shapes), `tools/pdf_meta.py` PDF metadata (`uv run -q tools/pdf_meta.py FILE...`)
-- `.claude/skills/` — `/intake`, `/triage`, `/next`
+- `.claude/skills/` — `/learn-intake`, `/learn-triage`, `/learn-next`
 
 ## Rules
 
@@ -30,6 +30,7 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 - Never rename, move or delete binaries in `books/`; ids and titles are independent of file names.
 - `LEARN_ROOT=/some/copy ./bin/learn ...` runs the CLI against a scratch copy of the repo layout; use it for experiments.
 - Don't commit unless asked.
+- Run `npm run check` from the career-suite root after code changes; `npm run learn -- <command>` there is the same as `./bin/learn` here.
 
 ## Commands
 

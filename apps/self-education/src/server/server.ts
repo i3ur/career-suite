@@ -215,13 +215,13 @@ export function createApp(store: Store, opts: ServerOptions = {}) {
     }
     const m = /^\/api\/items\/([^/]+)$/.exec(path);
     if (m) {
-      const id = decodeURIComponent(m[1]);
+      const id = decodeURIComponent(m[1]!);
       if (method === "GET") return send(res, 200, toJson(getItem(id)));
       if (method === "PATCH") return send(res, 200, toJson(await patch(req, id)));
       throw new HttpError(405, "method not allowed");
     }
     const f = /^\/files\/([^/]+)$/.exec(path);
-    if (f && method === "GET") return serveFile(res, decodeURIComponent(f[1]));
+    if (f && method === "GET") return serveFile(res, decodeURIComponent(f[1]!));
     throw new HttpError(404, "not found");
   }
 

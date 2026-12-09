@@ -14,12 +14,12 @@ export class ItemError extends Error {}
 export function parseItem(text: string, path: string): Item {
   const m = FRONTMATTER.exec(text.replace(/\r\n/g, "\n"));
   if (!m) throw new ItemError(`${path}: missing YAML frontmatter`);
-  const result = ItemSchema.safeParse(parse(m[1]) ?? {});
+  const result = ItemSchema.safeParse(parse(m[1]!) ?? {});
   if (!result.success) {
     const issues = result.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
     throw new ItemError(`${path}: invalid item\n  ${issues.join("\n  ")}`);
   }
-  return { meta: result.data, notes: m[2].trim(), path };
+  return { meta: result.data, notes: m[2]!.trim(), path };
 }
 
 // Defaults zod fills in for optional fields, used to keep them out of files.
@@ -75,7 +75,7 @@ export class Store {
   /**
    * The store the CLI and server use:
    * - LEARN_ROOT: a scratch copy holding everything (library/, books/, ...);
-   * - else the shared data folder (CAREER_DATA, or a `.career-data` file in this repo) holds library/,
+   * - else the shared data folder (CAREER_DATA, or a `.career-data` file in the career-suite root) holds library/,
    *   while books/, inbox/ and site/ stay in this repo;
    * - else everything in this repo.
    */

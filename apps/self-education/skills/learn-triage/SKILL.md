@@ -1,9 +1,11 @@
 ---
-name: triage
-description: Decide priorities for the backlog. Use when the user says /triage, wants to sort or prioritise someday items, clean up the shelf, or review stale started items.
+name: learn-triage
+description: Decide priorities for the backlog. Use when the user says /learn-triage, wants to sort or prioritise someday items, clean up the shelf, or review stale started items.
 ---
 
-# /triage
+# /learn-triage
+
+Work in `apps/self-education/` of career-suite: run every command and read every path below from that folder.
 
 Walk the backlog and set priorities; the user decides every item.
 

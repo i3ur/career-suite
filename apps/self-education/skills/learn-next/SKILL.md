@@ -1,9 +1,11 @@
 ---
-name: next
-description: Recommend what to study next. Use when the user says /next, asks what to read/learn now, or wants a suggestion from the library.
+name: learn-next
+description: Recommend what to study next. Use when the user says /learn-next, asks what to read/learn now, or wants a suggestion from the library.
 ---
 
-# /next
+# /learn-next
+
+Work in `apps/self-education/` of career-suite: run every command and read every path below from that folder.
 
 1. Run `./bin/learn next`. It lists open items marked `today`, then `next`.
 2. If it has results (add `-l` for dates and summaries; `./bin/learn show <id>` for the full item): recommend one, preferring items already `started`, then `today`, then `next`; give a one-sentence reason (goal, recency, fits recent topics from `./bin/learn stats`). Mention the runners-up briefly.
