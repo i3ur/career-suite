@@ -62,6 +62,38 @@ API: `GET /api/summary` (`{ bank, tools }`), `POST /api/tools/<id>/start|stop` (
 
 `npm start`, then CV and Letters on the home screen (`/cv`). Roadmap 1.3: job intake and the fit view; 1.4: draft and edit a job's CV; 1.5 review; 1.6 export; 1.7 approve, mark sent, versions and generic CVs; 1.8 cover letters and motivations; 1.9 learn from sent CVs; 1.10 on-demand critique.
 
+### How a CV is made
+
+A CV is picked, not written: every line is an approved wording of the Claims it cites, word for word. Code and models check it; only you approve it. A fact that is not in the bank becomes a Claim first, from your own words (`bank-claim`).
+
+```
+job posting ─► requirements ─► fit (strong / partial / gap)
+                                    │
+Evidence Bank ─► approved wordings ─┤
+                                    ▼
+ 1 skeleton ─► 2 pick lines ─► 3 summary writer ─► 4 review (code check + judge)
+                                                       │            ▲
+                                                       │   5 edit ──┘  (each save = new revision)
+                                                       ▼
+            6 you approve ─► 7 export PDF + DOCX ─► 8 you send it ─► 9 mark sent ─► later: cv-learn
+```
+
+| # | Step | Who | Command (`npm run cv -- …`) | Skill |
+| --- | --- | --- | --- | --- |
+| 1 | Skeleton: header, education, languages, role headings and dates; `selection: agent` | code | `draft new <JOB> --skeleton [--relocation]` | cv-draft |
+| 2 | Pick lines from the whole bank, guided by the fit (`SELECTION.md`, ADR 0001) | agent | `draft save` | cv-draft |
+| 3 | Headline, descriptor, Professional Summary | model (one Opus call) | `draft summary` | cv-draft |
+| 4 | Review: the code check (any finding blocks) and the judge (flags: fix or accept) | code + model | `review` | cv-draft, cv-edit |
+| 5 | Edit, review again until you are happy; a critique only when you ask | agent, on your words | `draft show --edit`, `draft save` | cv-edit, cv-critique |
+| 6 | Approve this revision and each judge flag | you | `approve --confirmed-by-user` | cv-export |
+| 7 | Export PDF and DOCX, copy to the application folder | code | `export`, `file` | cv-export |
+| 8 | Submit on the employer's site | you | — | — |
+| 9 | Mark sent; later, your hand edits become proposed first wordings | you | `sent`, `learn accept\|decline` | mark-sent, cv-learn |
+
+`draft show --json` returns `next.step`, from the same records the gates check (`apps/cv-letters/src/next.ts`): `review` (no review, or it is for an older revision) → `fix` (code findings) or `approve` (clean, or only judge flags) → `export` → `sent` → `done`. Any save makes a new revision, and the cycle starts again at `review`. A yes for one revision never counts for another.
+
+The bullets below describe the page, where code places the lines from the fit; agent drafts (step 2) and the page share everything from the review on.
+
 - **Job intake** (`/cv`): paste a posting's text, URL or a file path on this Mac; it is saved into `jobs/` like `npm run jobs -- save`. The same posting again opens the job already saved.
 - **Fit view** (`/cv/JOB-…`): Check fit runs Gap Checker on the saved job in the home screen's process (the service on 4310 need not run) and shows every requirement: its verdict, the reasoning, the Claims it cites with their text, and the gap file a gap or partial line wrote. Below it: the Claims a CV for this job may use, every Claim a strong or partial line cites (`fitClaims`).
 - Each check writes `fits/FIT-<job>.md` in the data folder (`@career/core`: `readFit`, `writeFit`), next to `gaps/`. `npm run jobs -- check` and `POST /report {job}` write it too.
