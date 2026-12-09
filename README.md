@@ -87,7 +87,12 @@ npm run --silent data-root -- --json
 npm start
 ```
 
-The bank starts empty. Today you fill it with Claude Code: open it in this folder and ask it to apply for a job, or to add a fact to the bank. The `apply` skill walks you through each step. Each new Claim comes from a story you tell, and you approve its Wording.
+The bank starts empty. There is no demo data: invented facts would show nothing about you. You build your own with Claude Code. Open it in this folder. There are two ways to start, and in both the `bank-intake` skill asks and you confirm every fact:
+
+1. **You have a CV, a resume or any text about yourself.** Say "Build my bank from this CV" and give the file, the link or the text. Claude Code lists what it found, asks about what is missing, and writes your Roles and Claims after you say yes.
+2. **You have a job description.** Say "I want to apply for this job" and give the text, the file or the link. Claude Code sees the bank is empty and interviews you first. It cannot check a fit without your facts.
+
+Then you approve a Wording for each Claim (`bank-wording`). After that the fit, the CV draft and the review work on your data (the `apply` skill, and the page from `npm start`).
 
 ## Repo layout
 

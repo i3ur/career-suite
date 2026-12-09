@@ -8,6 +8,8 @@
  *   approve <CLM-ID>... | --all [--bank DIR] stamp Claims' current wordings as approved
  *   new claim --from FILE [--dry-run] [--bank DIR] [--json]
  *                                            add one Claim and the note it cites (bank-claim skill); no wording, no approval
+ *   new role --from FILE [--dry-run] [--bank DIR] [--json]
+ *                                            add one Role (bank-intake skill); code picks the id
  *   convert --to DIR [--bank DIR] [--plan FILE]
  *                                            convert today's bank into Bank v2 under DIR, with REPORT.md
  *   init <DIR>                               make a new data folder with an empty Bank v2, and git init it
@@ -22,7 +24,7 @@ import { checkBank, summarize } from "./bank-v2/check.ts";
 import { convertBank, type ConversionPlan } from "./bank-v2/convert.ts";
 import { serializeEntity } from "./bank-v2/file.ts";
 import { KINDS } from "./bank-v2/kinds.ts";
-import { newClaim, NewClaimError, type NewClaimInput } from "./bank-v2/new.ts";
+import { newClaim, NewClaimError, newRole, type NewClaimInput, type NewRoleInput } from "./bank-v2/new.ts";
 import { readBankV2 } from "./bank-v2/read.ts";
 import { bankStats, showEntity } from "./bank-v2/stats.ts";
 import { renderReport } from "./bank-v2/report.ts";
@@ -37,6 +39,7 @@ const USAGE = `usage:
   bank fmt [--bank DIR]
   bank approve <CLM-ID>... | --all [--bank DIR]
   bank new claim --from FILE [--dry-run] [--bank DIR] [--json]
+  bank new role --from FILE [--dry-run] [--bank DIR] [--json]
   bank convert --to DIR [--bank DIR] [--plan FILE]
   bank init <DIR>`;
 
@@ -132,6 +135,26 @@ function main(argv: string[]): number {
     }
     console.log(`# ${note.file}\n${texts.note}\n# ${claim.file}\n${texts.claim}`);
     console.log(written ? `bank new claim: wrote ${claim.id} and ${note.id}` : "bank new claim: dry run, nothing written");
+    return 0;
+  }
+  if (command === "new" && rest[0] === "role" && rest.length === 1 && values.from) {
+    const input = JSON.parse(readFileSync(values.from, "utf8")) as NewRoleInput;
+    let result;
+    try {
+      result = newRole(bankDir(), input, { dryRun: values["dry-run"] });
+    } catch (error) {
+      if (!(error instanceof NewClaimError)) throw error;
+      if (values.json) console.log(JSON.stringify({ ok: false, problems: error.problems }, null, 2));
+      else for (const problem of error.problems) console.error(`bank new role: ${problem}`);
+      console.error("bank new role: nothing written");
+      return 1;
+    }
+    if (values.json) {
+      console.log(JSON.stringify({ ok: true, written: result.written, role: { id: result.role.id, file: result.role.file }, text: result.text }, null, 2));
+      return 0;
+    }
+    console.log(`# ${result.role.file}\n${result.text}`);
+    console.log(result.written ? `bank new role: wrote ${result.role.id}` : "bank new role: dry run, nothing written");
     return 0;
   }
   if (command === "convert" && values.to) {
