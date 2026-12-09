@@ -42,6 +42,7 @@ type Values = {
   edit: boolean;
   relocation: boolean;
   replace: boolean;
+  skeleton: boolean;
   "confirmed-by-user": boolean;
   revision?: string;
   file?: string;
@@ -244,12 +245,16 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "draft new",
-    args: "<JOB-id | SETUP-id> [--relocation] [--replace] [--model M]",
-    about: "a new draft from the job's fit or the setup; for a job the summary writer writes the headline and Summary (model call; --replace drops the old draft and its edits)",
+    args: "<JOB-id | SETUP-id> [--relocation] [--replace] [--skeleton] [--model M]",
+    about:
+      "a new draft from the job's fit or the setup; for a job the summary writer writes the headline and Summary (model call; --replace drops the old draft and its edits). --skeleton: a job CV with the fixed parts only, for the agent to fill (cv-draft skill); it may cite any CV-eligible Claim",
     routes: both("POST", "draft"),
     writes: true,
     run: async ({ args, values, deps }) =>
-      draftResult(await createDraft(args[0]!, { relocation: values.relocation, replace: values.replace, model: values.model }, deps), "Drafted."),
+      draftResult(
+        await createDraft(args[0]!, { relocation: values.relocation, replace: values.replace, model: values.model, skeleton: values.skeleton }, deps),
+        values.skeleton ? "Skeleton drafted: pick the lines, then draft summary." : "Drafted.",
+      ),
   },
   {
     name: "draft summary",
@@ -566,6 +571,7 @@ export async function runCv(argv: string[], deps: CvCliDeps = defaultCvDeps, io:
         edit: { type: "boolean", default: false },
         relocation: { type: "boolean", default: false },
         replace: { type: "boolean", default: false },
+        skeleton: { type: "boolean", default: false },
         "confirmed-by-user": { type: "boolean", default: false },
         revision: { type: "string" },
         file: { type: "string" },

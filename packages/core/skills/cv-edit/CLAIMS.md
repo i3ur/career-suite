@@ -1,5 +1,7 @@
 # Claims beyond the fit
 
+This file is for drafts made from the fit by code. A draft with `selection: "agent"` (made by the cv-draft skill) may cite any CV-eligible Claim already: add the line directly; `claim add` refuses it.
+
 The fit check picks the Claims a job's CV may cite, and it can leave out a relevant, approved Claim. The user may add one to this CV on purpose: it is stored in the draft (`added` in its front matter), the fit file stays as it is, and a new fit check keeps it.
 
 ## Add a Claim

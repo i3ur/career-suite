@@ -18,7 +18,7 @@ Run commands from career-suite as `npm run --silent cv -- <command> --json`; `np
 3. **Make the edit file.** `draft show <JOB-id> --edit > <scratch>/edit-<JOB-id>.json`, with `<scratch>` your scratch folder or `mktemp -d`, outside the data folder.
 4. **Change the edit file**, only as the user asked. You may change, move, delete or add lines, and change `headline` and `descriptor`.
    - A line is `{ "text", "claims" }`. A reworded line keeps its Claim ids, and its words come from those Claims: `claims[<id>].wordings` in `draft show --json`, or `bank show <CLM-id>`. An approved wording word for word is the safest line.
-   - A line cites only Claims with `allowed: true`; a Summary line may also cite one with `summary: true`.
+   - A line cites only Claims with `allowed: true`; a Summary line may also cite one with `summary: true`. A draft with `selection: "agent"` lists every CV-eligible Claim as allowed, so it needs no `claim add`.
    - Every role id stays in `roles`: a role left out loses all its bullets. Roles, their headings and dates are fixed.
    - A fact no cited Claim states (a tool, number, employer, title, scope word) needs a new Claim from the user's own words first (`bank-claim`). Say so and leave the line out.
    - A Claim's wording changed for every CV, not only this one, belongs to `bank-wording`.

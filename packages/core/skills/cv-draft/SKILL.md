@@ -1,35 +1,15 @@
 ---
 name: cv-draft
-description: Make the CV draft for a saved job from its fit, run the review, and show the draft and what the review found. Use when the user says "make the CV", "draft a CV for <job>", or after job-fit or bank-wording when the user wants to go on with the application. Step 6 of the apply flow; cv-edit and cv-export come next.
+description: Make the CV draft for a saved job: pick its lines from the bank, guided by the fit, run the review, and show the draft and what the review found. Use when the user says "make the CV", "draft a CV for <job>", or after job-fit or bank-wording when the user wants to go on with the application. Step 6 of the apply flow; cv-edit and cv-export come next.
 ---
 
 # Make the CV
 
-Make a CV draft for one saved job, run the review, and show the result. The draft is made by `draft new`, not by you: code places the fit's Claims, then the summary writer (one model call) writes the headline, descriptor and Professional Summary from the posting, the fit and every approved Claim. Do not write CV lines yourself.
+Make a CV draft for one saved job, run the review, and show the result. Code makes a skeleton (`draft new --skeleton`); you pick its lines from the whole bank, guided by the fit, as approved wordings word for word; then the summary writer (one model call) writes the headline, descriptor and Professional Summary.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
+Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
 
-Run all commands from career-suite:
-
-```
-npm run --silent jobs -- list --json
-npm run --silent jobs -- show <JOB-id> --json
-npm run --silent cv -- draft show <JOB-id> --json
-npm run --silent cv -- draft new <JOB-id> [--relocation] [--replace] --json
-npm run --silent cv -- draft summary <JOB-id> [--revision N] --json
-npm run --silent cv -- review <JOB-id> --json
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills do this check too; once it is `ok` here, they can skip it.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 
@@ -41,7 +21,10 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
    - It fails with `status: 404` ("has no draft yet"): go to step 4.
    - A draft exists: show it short (step 7: headline, revision, `next.step`). If `fitChecked` is newer than `draft.fit`, say that the fit was checked again after this draft. Ask: go on with this draft (then hand over to `cv-edit`), or make a new one? A new one drops the old draft and all its edits. Make it only after the user's yes, with `--replace`.
 4. **Ask about relocation.** Every time, before `draft new`, ask: "Should this CV say that you will relocate for this job?" Yes → add `--relocation`. Do not decide this from the posting.
-5. **Make the draft.** Say first that it takes about a minute (one Opus call for the Summary). Run `cv draft new <JOB-id> [--relocation] [--replace] --json`. Code places the fit's allowed Claims; the summary writer writes the headline, descriptor and Summary. A Summary sentence may cite any approved, CV-eligible Claim, not only the fit's; the review judge checks each one. The writer's prompt is `rules.md` in this folder ("## Summary writer instructions").
+5. **Make the draft.**
+   1. Run `cv draft new <JOB-id> --skeleton [--relocation] [--replace] --json`: the fixed parts only, marked `selection: agent`, so it may cite any CV-eligible Claim.
+   2. Pick the lines: follow [SELECTION.md](SELECTION.md).
+   3. Say it takes about a minute (one Opus call), then run `cv draft summary <JOB-id> --json`: the summary writer writes the headline, descriptor and Summary from the posting, the fit, the bank and your lines. Its prompt is `rules.md` in this folder ("## Summary writer instructions").
 6. **Run the review.** Say first that it takes about a minute (one Opus call). Run `cv review <JOB-id> --json`. It runs the code check and the faithfulness judge on the saved draft. The judge's prompt is `rules.md` in this folder.
 7. **Show the result.** From the `review` output (the same view as `draft show`, with `next`):
    - A link to the CV file: a Markdown link with the absolute path `<data folder>/cvs/<draft.id>.md` (for example `cvs/CV-<job id without JOB->.md`; take the name from `draft.id`).
@@ -49,7 +32,7 @@ Do not go on until the state is `ok`. Never make a data folder or write `.career
    - Code-check findings, `review.code`: each with its `at` (the line) and `message`. Say that they block approval.
    - Judge flags, `review.judge`: each with its `at`, the `text` and the `reason`. Say that the user can fix them, or accept each one when approving.
    - `issues` with `level: "error"`, each with `at` and `message`. Warnings with code `wording-not-approved` too (step 8). Skip notes (`edited`) unless the user asks.
-   - Allowed Claims not used, `unused`: the count; the ids if there are five or fewer.
+   - Claims you added beyond the fit, each with its reason (SELECTION.md step 7), and unapproved Claims you left out.
    - The next step: `next.step` and `next.reason`.
    Check that `review.revision` is the same as `draft.revision`. If not, the review is old: say so.
 8. **Hand over.**
