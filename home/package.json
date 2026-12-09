@@ -7,6 +7,7 @@
   "dependencies": {
     "@career/core": "*",
     "@career/cv-letters": "*",
+    "@career/evidence-bank": "*",
     "@career/ui": "*",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"

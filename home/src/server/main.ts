@@ -1,7 +1,8 @@
 /**
  * `npm start`: serves the home screen at http://127.0.0.1:5170 and opens it.
- * One process: a small JSON API under /api (the CV app's under /api/cv), and
- * Vite for the pages: home at /, CV and Letters at /cv (it reloads
+ * One process: a small JSON API under /api (the CV app's under /api/cv, the
+ * Evidence Bank's under /api/bank), and Vite for the pages: home at /, CV and
+ * Letters at /cv, Evidence Bank at /bank (it reloads
  * the page when you change its code). `npm start` runs it under `tsx watch`,
  * which restarts it when server code changes (SIGTERM): tools it started keep
  * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP) or
@@ -15,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createServer as createViteServer } from "vite";
 import { handleCvApi } from "@career/cv-letters";
+import { handleBankApi } from "@career/evidence-bank";
 import { HOME_PID_FILE, type HomePidFile } from "./home-pid.ts";
 import { ProcessManager, ToolError } from "./processes.ts";
 import { summary } from "./summary.ts";
@@ -49,6 +51,13 @@ async function main(): Promise<void> {
       // Saving a job or running a check writes to the data folder: only from this page.
       if (req.method !== "GET" && req.headers.origin !== origin) return sendJson(res, 403, { error: "requests must come from the home screen" });
       await handleCvApi(req, res, path);
+      return;
+    }
+
+    if (path.startsWith("/api/bank/")) {
+      // Editing or deleting a Claim writes to the bank: only from this page.
+      if (req.method !== "GET" && req.headers.origin !== origin) return sendJson(res, 403, { error: "requests must come from the home screen" });
+      await handleBankApi(req, res, path);
       return;
     }
 
