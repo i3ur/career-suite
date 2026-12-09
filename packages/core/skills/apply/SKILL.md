@@ -7,8 +7,6 @@ description: Walk a job application from "I found an opening" to "I sent it", on
 
 The whole flow, in order. Each step has its own skill; this one says which comes next, and when to stop or skip. Do one step at a time and finish it before the next. Tell the user in one line which step you start.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
-
 Approvals are the user's only: wordings, the CV, the letter, and what was sent. Never approve for the user, and never write an `approved` field by hand. The user submits the application on the employer's site; you never do.
 
 ## First, find the data folder
@@ -20,7 +18,7 @@ Run `npm run --silent data-root -- --json` and read `state`:
 - `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
 - `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
 
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills do this check too; once it is `ok` here, they can skip it.
+Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills point here when the state is not `ok`.
 
 ## The steps
 

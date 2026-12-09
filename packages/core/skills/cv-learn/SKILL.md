@@ -7,28 +7,9 @@ description: Show the wordings the user improved by hand on sent CVs, proposed a
 
 When two or more sent CVs reword the same Claim the same way by hand, code proposes that wording as the Claim's new first wording. Later CVs then start from it. The user decides on each proposal: accept, decline, or later. The bank changes only when the user accepts.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
+Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
 
-Run all commands from career-suite:
-
-```
-npm run --silent cv -- learn --json
-npm run --silent bank -- show <CLM-id>
-npm run --silent cv -- learn accept <L-id> --confirmed-by-user --json
-npm run --silent cv -- learn decline <L-id> --confirmed-by-user --json
-npm run --silent bank -- check
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills do this check too; once it is `ok` here, they can skip it.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## A proposal
 

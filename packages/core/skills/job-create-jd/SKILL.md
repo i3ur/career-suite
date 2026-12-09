@@ -7,22 +7,11 @@ description: Save a job opening (a link or pasted text) as a job description fil
 
 Write the posting, in the employer's words, to one Markdown file in the data folder. Then give the user a link to it. The file is the source for the next step (`job-reqs`) and for later steps (CV, letter, interview prep). Do not summarize it, tailor it, or drop requirements.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
-
 Run commands from career-suite. They find the data folder themselves.
 
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
+
 You get the posting text yourself. You need the employer's exact words, so never use a tool that summarizes or rewrites the page; download the raw page instead. Do not save a job from its link (`jobs save <URL>`): that page reader cannot read the many job pages that need a browser.
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
 
 ## Inputs
 

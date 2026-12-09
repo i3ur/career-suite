@@ -9,28 +9,9 @@ Save the job description file as a job in `jobs/` of the data folder, make its r
 
 The list is made by code, not by you: the job's first check (`jobs check`) reads the posting with the rules in `job-fit/rules.md`. Do not write the first list yourself.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
+Run commands from career-suite: `npm run --silent jobs -- <command>`; with no command, it prints its usage.
 
-Run commands from career-suite. They find the data folder themselves.
-
-```
-npm run --silent jobs -- save <JD file> --title T --company C [--url U] --json
-npm run --silent jobs -- check <JOB-id> --json
-npm run --silent jobs -- show <JOB-id> --json
-npm run --silent jobs -- requirements <JOB-id> --set <file.json> --json
-npm run --silent jobs -- list --json
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 

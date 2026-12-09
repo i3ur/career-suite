@@ -7,39 +7,11 @@ description: Write a cover letter for a saved job: ask the user why they want th
 
 A letter is for a saved job whose fit was checked. It starts from the user's motivation: why they want this job, in their own words. Then the writer (one model call) drafts the letter from the motivation and the Claims the job's fit allows. Every paragraph cites what it uses: the motivation (`MOT-…`) and/or Claims (`CLM-…`). Review, edit, approve and export work as for a CV.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never about English wording.
+Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
 
-Run all commands from career-suite:
-
-```
-npm run --silent jobs -- list --json
-npm run --silent cv -- letter show <JOB-id> --json
-npm run --silent cv -- motivations --json
-npm run --silent cv -- motivation save <JOB-id> --file <scratch>/motivation-<JOB-id>.md --json
-npm run --silent cv -- draft show <JOB-id> --json
-npm run --silent cv -- letter new <JOB-id> [--relocation] [--replace] --json
-npm run --silent cv -- letter review <JOB-id> --json
-npm run --silent cv -- letter show <JOB-id> --edit > <scratch>/letter-<JOB-id>.json
-npm run --silent cv -- letter save <JOB-id> --file <scratch>/letter-<JOB-id>.json --json
-npm run --silent cv -- letter approve <JOB-id> --revision N [--accept AT,…] --confirmed-by-user --json
-npm run --silent cv -- letter export <JOB-id> --json
-npm run --silent cv -- letter file <JOB-id> pdf --json
-npm run --silent cv -- letter file <JOB-id> docx --json
-npm run --silent bank -- show <CLM-id>
-```
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 `<scratch>` is your scratch folder or a temp folder (`mktemp -d`). Never put it in the data folder.
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills do this check too; once it is `ok` here, they can skip it.
 
 ## Steps
 

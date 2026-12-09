@@ -7,25 +7,14 @@ description: Critique a CV the way a recruiter and hiring manager would read it,
 
 An on-demand opinion on how a CV reads for one job (roadmap 1.10). It scores 22 rules in five parts (top, Skills, recent roles, earlier roles, whole CV) from the "CV critique rules" doc, quotes the line behind each score, and names the three fixes that matter most. It never blocks anything: the review on the draft page still owns faithfulness and numbers, and approval stays the user's.
 
-The user is not a native English speaker. Explain in plain, short sentences.
-
 Run the commands from career-suite. They find the data folder (career-data) themselves. To get its path, run `npm run --silent data-root`. Paths like `cvs/…` are inside the data folder.
+
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ```
 npm run --silent cv:critique -- <JOB-… | SETUP-…> [--revision N]
 npm run --silent cv:critique -- <file.md> --posting <posting.md> --out <report.md>
 ```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
 
 ## Steps
 

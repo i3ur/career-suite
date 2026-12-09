@@ -7,29 +7,9 @@ description: Add a Claim and the note it cites to the Evidence Bank from a story
 
 Turn the user's story behind a gap into one new Claim (one fact) and one confirmed note (the user's words). Code picks the ids and writes the files; you ask the facts and draft the statement. A Claim is evidence: write only what the user tells you, never a guess.
 
-The user is not a native English speaker. Use plain, short sentences. Ask about facts, never which English word fits.
+Run commands from career-suite: `npm run --silent jobs|bank -- <command>`; with no command, each prints its usage. Below, `<data folder>` means the path `npm run --silent data-root` prints.
 
-Run the commands from career-suite. To get the data folder path, run `npm run --silent data-root`; below, `<data folder>` means that path.
-
-```
-npm run --silent jobs -- gaps <JOB-id> --json
-npm run --silent jobs -- show <JOB-id> --json
-npm run --silent bank -- show <ID>
-npm run --silent bank -- new claim --from <file.json> --dry-run
-npm run --silent bank -- new claim --from <file.json> --json
-npm run --silent bank -- check
-```
-
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
-- `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 
