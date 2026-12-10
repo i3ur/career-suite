@@ -1,17 +1,17 @@
-# self-education
+# Self Education
 
-A personal library for everything I want to learn from: books, links, videos, podcasts, courses and practice projects. Each item is a small Markdown file in git. The `learn` CLI reads and changes those files, `learn build` turns them into a dashboard page, and Claude skills handle the fiddly parts (cataloguing new material, prioritising, picking what's next).
+A personal library for everything I want to learn from: books, links, videos, podcasts, courses and practice projects. Each item is a small Markdown file in your data folder. The `learn` CLI reads and changes those files, `learn build` turns them into a dashboard page, and Claude skills handle the fiddly parts (cataloguing new material, prioritising, picking what's next).
 
 ## Setup
 
-Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/).
+Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/). Install from the career-suite root, which also sets up the data folder (see the [root README](../../README.md#quick-start)):
 
 ```bash
 npm install
-npm link        # optional: run `learn` from any folder
+npm run learn -- list          # any `learn` command, from the career-suite root
 ```
 
-`npm link` puts a `learn` command on your `PATH`. It always works on this repo's library, whichever folder you run it from (undo with `npm unlink -g self-education`). Without it, run `./bin/learn` from the repo root. Examples below use `learn`.
+For a `learn` command on your `PATH`, run `npm link` in `apps/self-education` (undo with `npm unlink -g @career/self-education`). It always works on the same library, whichever folder you run it from. Without it, run `./bin/learn` from `apps/self-education`. Examples below use `learn`.
 
 ## Core ideas
 
@@ -54,7 +54,7 @@ learn add https://example.com/great-article                  # type and title gu
 learn add https://youtu.be/abc123 -p next --tags ai-agents   # becomes a video
 learn add books/new-book.pdf --id short-id --title "Proper Title"
 ```
-URLs get their page title fetched (use `--no-fetch` offline). Files must be inside the repo, normally in `books/`. Duplicates are refused.
+URLs get their page title fetched (use `--no-fetch` offline). Files must be inside this app folder, normally in `books/`. Duplicates are refused.
 
 **Change things**
 ```bash
@@ -101,11 +101,11 @@ It also exposes a small JSON API (used by the Chrome extension), all under `/api
 | `PATCH /api/items/:id` | partial fields (status, priority, tags, title, author, goal, summary, type, url, file) and/or `notes` |
 | `GET /api/health` | `{ok: true, version}` |
 
-An item is `{meta, notes, path}`; errors are `{error}`. Writes must be `Content-Type: application/json` and may only come from the page itself or a `chrome-extension://` origin; other websites get 403. `GET /files/:id` serves an item's local file (only from inside the repo).
+An item is `{meta, notes, path}`; errors are `{error}`. Writes must be `Content-Type: application/json` and may only come from the page itself or a `chrome-extension://` origin; other websites get 403. `GET /files/:id` serves an item's local file (only from inside this app folder).
 
 ## With Claude Code
 
-Open Claude Code in this folder. It reads `CLAUDE.md` for the conventions, and three skills are available:
+Open Claude Code in career-suite. [AGENTS.md](AGENTS.md) holds this app's conventions, and three skills are available:
 
 - **`/learn-intake`** catalogues new material. Drop PDFs in `inbox/` or `books/`, or paste URLs into `inbox/inbox.md`, then run it. Claude reads each file or page, proposes id, title, author, tags and a one-line summary, and waits for your OK before adding anything.
 - **`/learn-triage`** goes through `someday` items five at a time. Answer a whole batch in one line, e.g. `1 next, 2 note, 3 drop, 4-5 skip`. It also asks about items started more than 30 days ago.
@@ -146,7 +146,7 @@ Fields left at their default are omitted. Prefer `learn` commands for field chan
 
 | Path | What | In git |
 |---|---|---|
-| `library/` | Item files, the source of truth | yes |
+| `library/` | Item files, the source of truth: a link to `<data folder>/library` | no |
 | `books/` | PDFs and other binaries; items point at them via `file:` | no |
 | `inbox/` | Drop zone for new files; `inbox/inbox.md` for URLs | only `inbox.md` |
 | `site/` | Generated dashboard | no |
@@ -154,21 +154,25 @@ Fields left at their default are omitted. Prefer `learn` commands for field chan
 | `extension/` | Chrome extension (plain JS) | yes |
 | `src/cli/`, `src/site/` | The `learn` CLI and the dashboard builder | yes |
 | `tools/pdf_meta.py` | PDF page count, metadata and opening text as JSON | yes |
-| `.claude/skills/` | `/learn-intake`, `/learn-triage`, `/learn-next` | yes |
+| `skills/` | `/learn-intake`, `/learn-triage`, `/learn-next` (linked from `packages/core/skills`) | yes |
 
 ## Tips
 
 - **Shared data folder:** set `CAREER_DATA=~/work/career-data` (or write that path into the `.career-data` file in the career-suite root) and items are read from and written to `~/work/career-data/library/`, next to the Evidence Bank. PDFs stay in this app's `books/`.
 - **Try things safely:** `LEARN_ROOT=/tmp/copy learn ...` runs against a copy of the repo layout instead of the real library.
 - **Book files are never renamed:** an item's id and title are independent of the file name, so `book2.pdf` can stay `book2.pdf`.
-- **Commit your library changes like code.** Git history is your reading log, and your undo.
+- **Commit your library changes in the data folder's git repo.** Its history is your reading log, and your undo.
 
 ## Development
 
+From the career-suite root:
+
 ```bash
-npm test            # vitest
-npm run typecheck   # tsc --noEmit
-uv run tools/pdf_meta.py books/*.pdf --chars 500
+npm run check       # typecheck and tests of every app
 ```
 
-Roadmap and tickets: [Linear project](https://linear.app/i3ur/project/self-education-593308560aec). Next up: OpenRouter enrichment, a Telegram bot, and a Chrome extension.
+From `apps/self-education`:
+
+```bash
+uv run tools/pdf_meta.py books/*.pdf --chars 500
+```
