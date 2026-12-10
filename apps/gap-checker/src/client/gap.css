@@ -1,0 +1,49 @@
+/* Gap Checker page styles. Anything a second app needs moves into @career/ui. */
+.gc-muted {
+  color: var(--ck-muted);
+  font-size: 13px;
+}
+.gc-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.gc-form textarea,
+.gc-select {
+  font: inherit;
+  color: var(--ck-text);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  padding: 8px 10px;
+}
+.gc-form textarea {
+  resize: vertical;
+  font-family: var(--ck-mono);
+  font-size: 13px;
+}
+.gc-fetched {
+  margin: 16px 0;
+  font-size: 13px;
+  color: var(--ck-muted);
+}
+.gc-fetched pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: 10px;
+  background: var(--ck-surface-2);
+  border-radius: var(--ck-radius);
+}
+.gc-reasoning {
+  margin: 0 0 6px;
+}
+.gc-cite {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ck-muted);
+}
+.gc-cite code {
+  font-family: var(--ck-mono);
+  font-size: 12px;
+}

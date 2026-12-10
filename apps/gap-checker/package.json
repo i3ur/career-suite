@@ -1,0 +1,20 @@
+{
+  "name": "@career/gap-checker-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gap Checker page: paste a job posting, get a cited gap report from the Gap Checker service; plus its eval",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client/GapApp.tsx",
+    "./gap.css": "./src/client/gap.css"
+  },
+  "scripts": {
+    "eval": "tsx --env-file-if-exists=.env.local eval/run.ts"
+  },
+  "dependencies": {
+    "@career/ui": "*",
+    "react": "^19.3.0",
+    "zod": "^4.6.7"
+  }
+}

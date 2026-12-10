@@ -8,7 +8,7 @@ Words in **bold** are defined in [GLOSSARY.md](GLOSSARY.md).
 
 - **Evidence Bank page.** Browse your **Claims** and what they link to. Edit their **Wordings**. Delete Claims.
 - **CV.** Save a **job description (JD)**. See its **Fit**: each **Requirement** rated strong, partial or gap, with the Claims behind it. Make a CV **Draft**, review it, approve it and export it as PDF and DOCX. Learn better Wordings from the CVs you sent.
-- **Gap Checker service.** A small HTTP service and CLI that checks a JD against your bank and reports the gaps.
+- **Gap Checker.** A page, plus a small HTTP service and CLI behind it, that checks a JD against your bank and reports the gaps with citations.
 - **Applications.** Track the jobs you saved: stages, the CV you sent, interview prep packs and an outcome report, on a local dashboard (`npm run applications`).
 - **Self Education.** Keep what you want to learn from: books, links, videos, podcasts, courses and projects. A `learn` CLI, a dashboard and a Chrome extension (`npm run learn`).
 
@@ -105,6 +105,7 @@ Then you approve a Wording for each Claim (`bank-wording`). After that the fit, 
 | [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. Python. |
 | [apps/cv-letters/](apps/cv-letters/README.md) | CV: JDs, fit, CV drafts. |
 | [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
+| [apps/gap-checker/](apps/gap-checker/README.md) | Gap Checker page (at `/gap` on the home screen) and its eval, on top of the Gap Checker service. |
 | [apps/self-education/](apps/self-education/README.md) | Self Education: a learning library with the `learn` CLI, a dashboard and a Chrome extension. |
 | [packages/core/](packages/core/README.md) | The data format and file access every app uses. Also the agent skills. |
 | [packages/ui/](packages/ui/README.md) | Shared React components. |
@@ -134,7 +135,6 @@ This is one person's tool, and it is early. The data format and the commands can
 Plans:
 
 - Work with other AI agents, not only Claude Code.
-- Bring the Gap Checker page into this repo.
 - Port Applications from Python to TypeScript, on the shared bank code.
 
 ## License
