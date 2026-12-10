@@ -3,13 +3,10 @@ node_modules/
 .venv/
 __pycache__/
 .DS_Store
-# Book binaries stay local for now (see README)
-books/*
-!books/.gitkeep
-inbox/*
-!inbox/.gitkeep
-!inbox/inbox.md
 .career-data
 
-# Items live in the data folder (../career-data/library); library here is a link to it
+# Your library, books and inbox live in the data folder (<data>/library, books, inbox).
+# Here they are links to it, or plain folders when no data folder is set.
 /library
+/books
+/inbox

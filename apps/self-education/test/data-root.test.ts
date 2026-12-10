@@ -15,9 +15,9 @@ describe("shared data folder", () => {
     expect(dataRoot({}, repo)).toBe(join(repo, "..", "career-data"));
   });
 
-  it("Store.fromEnv: LEARN_ROOT wins, then the data folder for library/ with files kept in this repo", () => {
-    expect(Store.fromEnv({ LEARN_ROOT: "/tmp/copy", CAREER_DATA: "/data" })).toMatchObject({ root: "/tmp/copy", filesRoot: "/tmp/copy" });
-    expect(Store.fromEnv({ CAREER_DATA: "/data" })).toMatchObject({ root: "/data", filesRoot: REPO_ROOT });
+  it("Store.fromEnv: LEARN_ROOT wins, then the data folder for library/, books/ and inbox/, with site/ in this app", () => {
+    expect(Store.fromEnv({ LEARN_ROOT: "/tmp/copy", CAREER_DATA: "/data" })).toMatchObject({ root: "/tmp/copy", filesRoot: "/tmp/copy", siteRoot: "/tmp/copy" });
+    expect(Store.fromEnv({ CAREER_DATA: "/data" })).toMatchObject({ root: "/data", filesRoot: "/data", siteRoot: REPO_ROOT });
   });
 
   it("keeps items in the data folder and file paths relative to the files root", async () => {

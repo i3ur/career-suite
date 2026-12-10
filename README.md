@@ -9,6 +9,8 @@ Words in **bold** are defined in [GLOSSARY.md](GLOSSARY.md).
 - **Evidence Bank page.** Browse your **Claims** and what they link to. Edit their **Wordings**. Delete Claims.
 - **CV and Letters.** Save a **job description (JD)**. See its **Fit**: each **Requirement** rated strong, partial or gap, with the Claims behind it. Make a CV **Draft**, review it, approve it and export it as PDF and DOCX. Write a cover **Letter** from your **Motivation** in the same way. Learn better Wordings from the CVs you sent.
 - **Gap Checker service.** A small HTTP service and CLI that checks a JD against your bank and reports the gaps.
+- **Applications.** Track the jobs you saved: stages, the CV you sent, interview prep packs and an outcome report, on a local dashboard (`npm run applications`).
+- **Self Education.** Keep what you want to learn from: books, links, videos, podcasts, courses and projects. A `learn` CLI, a dashboard and a Chrome extension (`npm run learn`).
 
 You work with it in two ways: a local web page (`npm start`), and an AI agent ([Claude Code](https://claude.com/claude-code)) that runs the steps for you through skills, when you ask in chat.
 
@@ -54,6 +56,7 @@ Keep the data folder in its own private git repo, or in no repo. Never put it in
 - Node 22.18 or newer.
 - [Claude Code](https://claude.com/claude-code), signed in. The fit check, the review judge, the summary and the letter call it with `claude -p`.
 - For PDF and DOCX export: [uv](https://docs.astral.sh/uv/), LibreOffice (`soffice`), poppler (`pdftotext`) and the IBM Plex Serif font.
+- For Applications: [uv](https://docs.astral.sh/uv/) and Python 3.14 (uv installs it).
 
 ## Quick start
 
@@ -99,8 +102,10 @@ Then you approve a Wording for each Claim (`bank-wording`). After that the fit, 
 | Folder | What it is |
 | --- | --- |
 | [home/](home/README.md) | The home page that `npm start` opens. It links every app. |
+| [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. Python. |
 | [apps/cv-letters/](apps/cv-letters/README.md) | CV and Letters: JDs, fit, CV drafts, cover letters. |
 | [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
+| [apps/self-education/](apps/self-education/README.md) | Self Education: a learning library with the `learn` CLI, a dashboard and a Chrome extension. |
 | [packages/core/](packages/core/README.md) | The data format and file access every app uses. Also the agent skills. |
 | [packages/ui/](packages/ui/README.md) | Shared React components. |
 | [services/gap-checker/](services/gap-checker/README.md) | Gap Checker: a JD in, a cited gap report out. |
@@ -114,7 +119,7 @@ TypeScript runs directly with `tsx` and `vitest`. There is no build step.
 npm run check
 ```
 
-This runs the typecheck, the tests and the renderer's Python tests. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
+This runs the typecheck, the tests, and the Python tests of the renderer and Applications. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
 
 - [AGENTS.md](AGENTS.md): rules for AI agents that change this repo.
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses.
@@ -127,7 +132,8 @@ This is one person's tool, and it is early. The data format and the commands can
 Plans:
 
 - Work with other AI agents, not only Claude Code.
-- More tools (the Gap Checker page, an Applications Tracker, Self Education) live in private repos today and will move here.
+- Bring the Gap Checker page into this repo.
+- Port Applications from Python to TypeScript, on the shared bank code.
 
 ## License
 
