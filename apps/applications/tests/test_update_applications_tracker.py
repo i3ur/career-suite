@@ -10,20 +10,14 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote
 
-from tools.update_applications_tracker import is_cv_file
 from tools.update_applications_tracker import (
     derive_applied_date,
     derive_status,
     kept_cv_date,
     parse_existing_tracker,
-    pick_cv_file,
     role_and_company_from_filename,
     update_tracker,
 )
-
-
-# Older CV files in these tests are named Ada_..., without `_CV`.
-os.environ.setdefault("CAREER_CV_PREFIX", "Ada")
 
 class UpdateApplicationsTrackerTests(unittest.TestCase):
     def test_role_and_company_from_filename(self):
@@ -52,7 +46,8 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
         self.assertEqual(kept_cv_date("2026-09-01", "2026-10-07"), "2026-09-01")
         self.assertEqual(kept_cv_date("2026-09-01", "2026-08-15"), "2026-08-15")
         self.assertEqual(kept_cv_date("", "2026-10-07"), "2026-10-07")
-        self.assertEqual(kept_cv_date("2026-09-01", ""), "")
+        # No CV linked (none assigned yet): the stored date stays.
+        self.assertEqual(kept_cv_date("2026-09-01", ""), "2026-09-01")
 
     def test_update_tracker_rescan_and_backfill(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -85,7 +80,9 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
             self.assertIn("https://careers.acme.example/jobs/1", content)
             self.assertIn("| [X] | 2026-09-01 |", content)
             self.assertIn("| submitted |", content)
-            self.assertIn("[CV](acme/Ada_Example_Acme_CV.docx)", content)
+            # The scan never guesses a CV: the row links its job until one is assigned.
+            self.assertNotIn("[CV]", content)
+            self.assertIn("[job](acme/job/", content)
 
     def test_update_tracker_links_job_filename_with_parentheses(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -176,167 +173,6 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
 
             self.assertIn("| €800/day |", content)
 
-    def test_pick_cv_prefers_latest_folder(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            (company / "Ada_old.docx").write_bytes(b"1")
-            latest = company / "latest"
-            latest.mkdir()
-            newest = latest / "Ada_latest.pdf"
-            newest.write_bytes(b"2")
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, newest)
-
-    def test_pick_cv_prefers_accepted_folder_over_latest(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            latest = company / "latest"
-            latest.mkdir()
-            (latest / "Ada_latest.pdf").write_bytes(b"new")
-            accepted = company / "accepted"
-            accepted.mkdir()
-            chosen = accepted / "Ada_chosen.pdf"
-            chosen.write_bytes(b"old")
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, chosen)
-
-    def test_pick_cv_prefers_same_stem_pdf_over_newer_docx(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            pdf = company / "Ada_Example_Acme_CV.pdf"
-            docx = company / "Ada_Example_Acme_CV.docx"
-            pdf.write_bytes(b"pdf")
-            docx.write_bytes(b"docx")
-            os.utime(pdf, (1_000, 1_000))
-            os.utime(docx, (2_000, 2_000))
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, pdf)
-
-    def test_unrelated_pdf_does_not_outrank_docx(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            pdf = company / "Ada_Example_Acme_Other_CV.pdf"
-            docx = company / "Ada_Example_Acme_CV.docx"
-            pdf.write_bytes(b"pdf")
-            docx.write_bytes(b"docx")
-            os.utime(docx, (1_000, 1_000))
-            os.utime(pdf, (2_000, 2_000))
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, docx)
-
-    def test_higher_version_docx_beats_unversioned_same_company_pdf(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            pdf = company / "Ada_Example_Acme_CV.pdf"
-            older_docx = company / "Ada_Example_Acme_CV.docx"
-            versioned = company / "Ada_Example_Acme_CV_v2.docx"
-            pdf.write_bytes(b"pdf")
-            older_docx.write_bytes(b"docx")
-            versioned.write_bytes(b"v2")
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, versioned)
-
-    def test_accepted_pointer_docx_beats_same_stem_pdf(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            pdf = company / "Ada_chosen.pdf"
-            docx = company / "Ada_chosen.docx"
-            pdf.write_bytes(b"pdf")
-            docx.write_bytes(b"docx")
-            (company / "accepted").write_text(
-                "kind: cv-accepted\nrevision: 2\ncv: Ada_chosen.docx\n",
-                encoding="utf-8",
-            )
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, docx)
-
-    def test_accepted_directory_docx_beats_outside_same_stem_pdf(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            outside = company / "Ada_chosen.pdf"
-            outside.write_bytes(b"pdf")
-            accepted = company / "accepted"
-            accepted.mkdir()
-            chosen = accepted / "Ada_chosen.docx"
-            chosen.write_bytes(b"docx")
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, chosen)
-
-    def test_accepted_directory_same_stem_pdf_beats_docx(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            latest = company / "latest"
-            latest.mkdir()
-            (latest / "Ada_latest.pdf").write_bytes(b"new")
-            accepted = company / "accepted"
-            accepted.mkdir()
-            docx = accepted / "Ada_chosen.docx"
-            pdf = accepted / "Ada_chosen.pdf"
-            docx.write_bytes(b"docx")
-            pdf.write_bytes(b"pdf")
-            os.utime(pdf, (1_000, 1_000))
-            os.utime(docx, (2_000, 2_000))
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, pdf)
-
-    def test_latest_docx_beats_root_same_stem_pdf(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            root_pdf = company / "Ada_latest.pdf"
-            root_pdf.write_bytes(b"root")
-            latest = company / "latest"
-            latest.mkdir()
-            chosen = latest / "Ada_latest.docx"
-            chosen.write_bytes(b"latest")
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, chosen)
-
-    def test_pick_cv_prefers_accepted_pointer_over_latest(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            latest = company / "latest"
-            latest.mkdir()
-            (latest / "Ada_latest.pdf").write_bytes(b"new")
-            chosen = company / "Ada_chosen.docx"
-            chosen.write_bytes(b"old")
-            (company / "accepted").write_text(
-                "kind: cv-accepted\nrevision: 2\ncv: Ada_chosen.docx\n",
-                encoding="utf-8",
-            )
-            picked, _ = pick_cv_file(company)
-            self.assertEqual(picked, chosen)
-
-    def test_accepted_pointer_does_not_override_a_better_role_match(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            lead_cv = company / "Ada_Example_Northwind_Lead_Unity_CV.docx"
-            lead_cv.write_bytes(b"lead")
-            gameplay_cv = company / "Ada_Example_Northwind_Senior_Unity_Gameplay_CV.docx"
-            gameplay_cv.write_bytes(b"gameplay")
-            (company / "accepted").write_text(
-                "kind: cv-accepted\nrevision: 1\n"
-                "cv: Ada_Example_Northwind_Lead_Unity_CV.docx\n",
-                encoding="utf-8",
-            )
-            picked, _ = pick_cv_file(
-                company, role="Senior Unity Software Engineer (Gameplay)"
-            )
-            self.assertEqual(picked, gameplay_cv)
-
-    def test_pick_cv_matches_role(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp)
-            lead_cv = company / "Ada_Example_Northwind_Lead_Unity_CV.docx"
-            lead_cv.write_bytes(b"lead")
-            gameplay_cv = company / "Ada_Example_Northwind_Senior_Unity_Gameplay_CV.docx"
-            gameplay_cv.write_bytes(b"gameplay")
-
-            picked_lead, _ = pick_cv_file(company, role="Lead Unity Software Engineer")
-            picked_gameplay, _ = pick_cv_file(company, role="Senior Unity Software Engineer (Gameplay)")
-
-            self.assertEqual(picked_lead, lead_cv)
-            self.assertEqual(picked_gameplay, gameplay_cv)
-
     def test_update_tracker_writes_json_and_migrates_interview_comment(self):
         from tools.update_applications_tracker import upcoming_events
 
@@ -404,140 +240,6 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
             payload = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(upcoming_events(payload["rows"], "2026-10-02"), [])
 
-    def test_rescan_keeps_stored_cv_date_and_prefers_same_stem_pdf(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            apps = Path(tmp) / "applications"
-            company = apps / "acme"
-            job_dir = company / "job"
-            job_dir.mkdir(parents=True)
-            (job_dir / "Staff Engineer at Acme.md").write_text(
-                "Staff Engineer\n\nhttps://careers.acme.example/jobs/1\n",
-                encoding="utf-8",
-            )
-            docx = company / "Ada_Example_Acme_CV.docx"
-            pdf = company / "Ada_Example_Acme_CV.pdf"
-            docx.write_bytes(b"docx")
-            pdf.write_bytes(b"pdf")
-            (apps / "tracker.json").write_text(
-                json.dumps(
-                    {
-                        "version": 1,
-                        "generated_at": "2026-09-01",
-                        "rows": [
-                            {
-                                "company_slug": "acme",
-                                "company": "Acme",
-                                "role": "Staff Engineer",
-                                "applied": True,
-                                "applied_date": "2026-09-01",
-                                "cv_date": "2026-09-01",
-                                "status": "submitted",
-                                "file": {
-                                    "kind": "cv",
-                                    "path": "acme/Ada_Example_Acme_CV.docx",
-                                    "label": "CV",
-                                },
-                            }
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            update_tracker(apps, run_date="2026-10-07")
-            row = json.loads((apps / "tracker.json").read_text(encoding="utf-8"))["rows"][0]
-            self.assertEqual(row["cv_date"], "2026-09-01")
-            self.assertEqual(row["file"]["path"], "acme/Ada_Example_Acme_CV.pdf")
-            self.assertEqual(row["status"], "submitted")
-
-    def test_rescan_adopts_an_earlier_cv_mtime(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            apps = Path(tmp) / "applications"
-            company = apps / "acme"
-            job_dir = company / "job"
-            job_dir.mkdir(parents=True)
-            (job_dir / "Staff Engineer at Acme.md").write_text(
-                "Staff Engineer\n",
-                encoding="utf-8",
-            )
-            cv = company / "Ada_Example_Acme_CV.docx"
-            cv.write_bytes(b"docx")
-            earlier = datetime(2026, 8, 1, 12, 0, 0).timestamp()
-            os.utime(cv, (earlier, earlier))
-            (apps / "tracker.json").write_text(
-                json.dumps(
-                    {
-                        "version": 1,
-                        "generated_at": "2026-09-20",
-                        "rows": [
-                            {
-                                "company": "Acme",
-                                "role": "Staff Engineer",
-                                "applied": False,
-                                "cv_date": "2026-09-20",
-                                "status": "draft",
-                            }
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            update_tracker(apps, run_date="2026-10-07")
-            row = json.loads((apps / "tracker.json").read_text(encoding="utf-8"))["rows"][0]
-            self.assertEqual(row["cv_date"], "2026-08-01")
-
-    def test_staging_files_do_not_displace_historical_cv(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            apps = Path(tmp) / "applications"
-            company = apps / "acme"
-            job_dir = company / "job"
-            job_dir.mkdir(parents=True)
-            (job_dir / "Staff Engineer at Acme.md").write_text(
-                "Staff Engineer\n\nhttps://careers.acme.example/jobs/1\n",
-                encoding="utf-8",
-            )
-            historical = company / "Ada_Example_Acme_CV.docx"
-            historical.write_bytes(b"historical-cv")
-            (company / "draft.md").write_text(
-                "---\nstatus: draft\nrevision: 2\n---\n# Ada Example\n\nStaff Engineer\n",
-                encoding="utf-8",
-            )
-            (company / "review.md").write_text(
-                "# CV Review\n\n- draft: draft.md\n- revision: 2\n\nAda Example Staff Engineer\n",
-                encoding="utf-8",
-            )
-            (company / "Ada_Example_Acme_Staff_Engineer_review.docx").write_bytes(
-                b"not-a-submitted-cv"
-            )
-            (company / ".ats-Ada_Example_Acme_Staff_Engineer_CV.docx").write_bytes(
-                b"pipeline-temp"
-            )
-
-            picked, _ = pick_cv_file(company, role="Staff Engineer")
-            self.assertEqual(picked, historical)
-
-            update_tracker(apps, run_date="2026-09-01")
-            content = (apps / "tracker.md").read_text(encoding="utf-8")
-            self.assertIn("[CV](acme/Ada_Example_Acme_CV.docx)", content)
-            self.assertNotIn("draft.md", content)
-            self.assertNotIn("review", content)
-            payload = json.loads((apps / "tracker.json").read_text(encoding="utf-8"))
-            self.assertEqual(payload["rows"][0]["file"]["path"], "acme/Ada_Example_Acme_CV.docx")
-
-    def test_letter_pdf_does_not_displace_cv(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            company = Path(tmp) / "acme"
-            company.mkdir()
-            historical = company / "Ada_Example_Acme_CV.docx"
-            historical.write_bytes(b"historical-cv")
-            letter = company / "Ada_Example_Acme_Lead_Letter.pdf"
-            letter.write_bytes(b"%PDF-1.4 letter")
-
-            picked, _ = pick_cv_file(company, role="Lead Engineer")
-            self.assertEqual(picked, historical)
-
-
     def test_rescan_keeps_stage_fields_and_loads_rows_without_them(self):
         with tempfile.TemporaryDirectory() as tmp:
             apps = Path(tmp) / "applications"
@@ -586,7 +288,7 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
             update_tracker(apps, run_date="2026-10-07")
             update_tracker(apps, run_date="2026-10-08")
             payload = json.loads((apps / "tracker.json").read_text(encoding="utf-8"))
-            self.assertEqual(payload["version"], 1)
+            self.assertEqual(payload["version"], 2)
             rows = {row["company_slug"]: row for row in payload["rows"]}
             self.assertEqual(rows["acme"]["stage"], "recruiter_call")
             self.assertEqual(rows["acme"]["stage_dates"], {"recruiter_call": "2026-10-20"})
@@ -614,6 +316,14 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
         data = json.loads((apps / "tracker.json").read_text(encoding="utf-8"))
         return {r["role"]: r["file"]["kind"] for r in data["rows"]}
 
+    def test_scan_never_guesses_a_cv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps = self._two_role_company(Path(tmp))
+            (apps / "acme" / "job" / "Backend Developer at Acme.md").unlink()
+            (apps / "acme" / "Ada_Example_Acme_Data_Analyst_CV.pdf").write_bytes(b"cv")
+            update_tracker(apps, run_date="2026-09-01")
+            self.assertEqual(self._files(apps), {"Data Analyst": "job"})
+
     def test_unrelated_cv_not_attached_to_either_of_two_roles(self):
         with tempfile.TemporaryDirectory() as tmp:
             apps = self._two_role_company(Path(tmp))
@@ -636,21 +346,6 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
                     {r["file"]["path"] for r in data["rows"]}, {"acme/Ada_Example.Unrelated.CV.pdf"}
                 )
                 self.assertTrue(all(r["cv_file"] for r in data["rows"]))
-
-    def test_single_role_company_still_attaches_unrelated_cv(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            apps = self._two_role_company(Path(tmp))
-            (apps / "acme" / "job" / "Backend Developer at Acme.md").unlink()
-            update_tracker(apps, run_date="2026-09-01")
-            self.assertEqual(self._files(apps), {"Data Analyst": "cv"})
-
-    def test_cv_matching_one_role_is_not_attached_to_the_other(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            apps = self._two_role_company(Path(tmp))
-            (apps / "acme" / "Ada_Example.Unrelated.CV.pdf").rename(apps / "acme" / "Ada_Example.Data_Analyst.CV.pdf")
-            update_tracker(apps, run_date="2026-09-01")
-            self.assertEqual(self._files(apps), {"Data Analyst": "cv", "Backend Developer": "job"})
-
 
 class MissingSourceTests(unittest.TestCase):
     def _two_companies(self, root: Path) -> Path:
@@ -768,23 +463,6 @@ class MissingSourceTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with contextlib.redirect_stderr(io.StringIO()):
                 main(["--prune-with-state"])
-
-
-class CvFileTests(unittest.TestCase):
-    def test_cv_app_names_count_without_a_prefix(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(os.environ, {"CAREER_CV_PREFIX": ""}):
-            cv = Path(tmp) / "Ada_Example_Acme_Engineer_CV.pdf"
-            other = Path(tmp) / "Ada_notes.pdf"
-            cv.write_bytes(b"cv")
-            other.write_bytes(b"x")
-            self.assertTrue(is_cv_file(cv))
-            self.assertFalse(is_cv_file(other))
-
-    def test_prefix_counts_older_names(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(os.environ, {"CAREER_CV_PREFIX": "Ada"}):
-            old = Path(tmp) / "Ada_chosen.docx"
-            old.write_bytes(b"cv")
-            self.assertTrue(is_cv_file(old))
 
 
 if __name__ == "__main__":

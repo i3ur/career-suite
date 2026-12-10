@@ -103,6 +103,55 @@ class StagePatchTests(unittest.TestCase):
         self.assertNotIn("next_event", self.saved_row())
 
 
+class CvPatchTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import contextlib, io, tempfile
+        from test_cv_link import make_apps
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.applications = make_apps(Path(self.tmp.name))
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.applications))
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}/api/rows/acme::staff-engineer"
+        self.quiet = contextlib.redirect_stdout(io.StringIO())
+        self.quiet.__enter__()
+
+    def tearDown(self) -> None:
+        self.quiet.__exit__(None, None, None)
+        self.server.shutdown()
+        self.thread.join(timeout=5)
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def call(self, method: str, url: str, body: dict | None = None) -> tuple[int, dict]:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        request = Request(url, method=method, data=data, headers={"Content-Type": "application/json"})
+        try:
+            with urlopen(request) as response:
+                return response.status, json.loads(response.read().decode("utf-8"))
+        except HTTPError as error:
+            with error:
+                return error.code, json.loads(error.read().decode("utf-8"))
+
+    def test_lists_candidates_and_assigns_a_cv(self) -> None:
+        status, body = self.call("GET", self.base + "/cvs")
+        self.assertEqual(status, 200)
+        self.assertIn("acme/Ada_Example_Acme_Staff_Engineer_CV.pdf", body["candidates"])
+        status, row = self.call("PATCH", self.base, {"cv_file": "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf"})
+        self.assertEqual(status, 200)
+        self.assertEqual(row["cv_file"], "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf")
+        self.assertEqual(row["file"]["kind"], "cv")
+        status, row = self.call("PATCH", self.base, {"cv_file": ""})
+        self.assertNotIn("cv_file", row)
+        self.assertEqual(row["file"]["kind"], "job")
+
+    def test_rejects_a_file_outside_applications(self) -> None:
+        status, body = self.call("PATCH", self.base, {"cv_file": "../../etc/passwd", "comments": "x"})
+        self.assertEqual(status, 400)
+        self.assertIn("not a PDF or DOCX", body["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

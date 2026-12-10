@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 import zipfile
@@ -18,13 +17,13 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in _sys.path:
     _sys.path.insert(0, _TOOLS_DIR)
 import data_paths  # noqa: E402
-from typing import Optional, Sequence
+from typing import Optional
 from urllib.parse import quote, unquote
 
 TRACKER_NAME = "tracker.md"
 TRACKER_JSON_NAME = "tracker.json"
-CV_MARKER = "_CV"
-CV_PREFIX_ENV = "CAREER_CV_PREFIX"
+# 2: a row's CV is only its `cv_file` (see adopt_linked_cvs).
+TRACKER_VERSION = 2
 JOB_AT_RE = re.compile(r"\s+at\s+", re.IGNORECASE)
 URL_RE = re.compile(r"https?://[^\s<>\"']+")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
@@ -294,149 +293,67 @@ def is_letter_artifact(path: Path) -> bool:
     return stem.endswith("_letter") or stem.endswith("-letter")
 
 
-def is_cv_file(path: Path) -> bool:
-    if "job" in path.parts:
-        return False
-    if not path.is_file():
-        return False
-    if is_letter_artifact(path):
-        return False
-    if is_pipeline_staging_file(path):
-        return False
-    if path.suffix.lower() not in {".docx", ".pdf"}:
-        return False
-    # CV files from the CV app end in `_CV` (`<First>_<Last>_<Company>_<Title>_CV.pdf`).
-    # CAREER_CV_PREFIX (e.g. your first name) also counts older files named `<Prefix>_...`.
-    prefix = os.environ.get(CV_PREFIX_ENV, "").strip()
-    return CV_MARKER in path.stem or bool(prefix and prefix in path.name)
+CV_SUFFIXES = {".pdf", ".docx"}
+# Statuses where no CV went out: still a draft, or the posting closed first.
+NO_CV_STATUSES = {"draft", "expired"}
 
 
-def same_stem_cv(path: Path, suffix: str) -> Optional[Path]:
-    """CV in the same directory whose stem matches and whose suffix is `suffix`."""
-    stem = path.stem.lower()
-    try:
-        children = path.parent.iterdir()
-    except OSError:
+def is_cv_candidate(path: Path) -> bool:
+    """A file the user may pick as a row's CV: a PDF or DOCX outside `job/`,
+    not a cover letter and not a pipeline staging file."""
+    return (
+        path.is_file()
+        and path.suffix.lower() in CV_SUFFIXES
+        and "job" not in path.parts
+        and not is_letter_artifact(path)
+        and not is_pipeline_staging_file(path)
+    )
+
+
+def cv_candidates(applications_dir: Path, company_slug: str) -> list[str]:
+    """CV files in one company folder, newest first, as paths under applications/."""
+    company_dir = applications_dir / company_slug
+    if not company_dir.is_dir():
+        return []
+    files = [p for p in company_dir.rglob("*") if is_cv_candidate(p)]
+    files.sort(key=lambda p: (-p.stat().st_mtime, p.as_posix()))
+    return [p.relative_to(applications_dir).as_posix() for p in files]
+
+
+def resolve_cv_file(applications_dir: Path, cv_file: str) -> Optional[Path]:
+    """The row's `cv_file` as a path, or None when it is empty, outside
+    applications/, missing, or not a PDF or DOCX."""
+    if not cv_file:
         return None
-    for child in children:
-        if child.stem.lower() == stem and child.suffix.lower() == suffix and is_cv_file(child):
-            return child
-    return None
+    root = applications_dir.resolve()
+    path = (root / cv_file).resolve()
+    if not path.is_relative_to(root) or not path.is_file() or path.suffix.lower() not in CV_SUFFIXES:
+        return None
+    return path
 
 
-def extension_rank(path: Path) -> int:
-    """2 when this PDF has a same-stem DOCX beside it, 1 for a DOCX, else 0.
+def row_needs_cv(row: dict) -> bool:
+    """A row past draft (the application went out) with no CV linked."""
+    status = (row.get("status") or "draft").lower()
+    if status in NO_CV_STATUSES and not row.get("applied"):
+        return False
+    return (row.get("file") or {}).get("kind") != "cv"
 
-    A lone DOCX still outranks an unrelated PDF. `accepted/` and `latest/` are
-    `chosen_rank`, above this tie-break. The `accepted` pointer is applied
-    before `cv_version_key`.
+
+def assign_cv(row: dict, cv_file: str, applications_dir: Path) -> None:
+    """Set a tracker.json row's `cv_file`; an empty value clears it.
+
+    Raises ValueError when the file is not a PDF or DOCX under applications/.
+    The next scan turns `cv_file` into the row's File link and CV date.
     """
-    suffix = path.suffix.lower()
-    if suffix == ".pdf" and same_stem_cv(path, ".docx") is not None:
-        return 2
-    if suffix == ".docx":
-        return 1
-    return 0
-
-
-def cv_version_key(path: Path) -> tuple:
-    name = path.name.lower()
-    if "accepted" in path.parts:
-        chosen_rank = 2
-    elif "latest" in path.parts:
-        chosen_rank = 1
-    else:
-        chosen_rank = 0
-    version_match = re.search(r"_v(\d+)", name)
-    version = int(version_match.group(1)) if version_match else 0
-    ats = 1 if "_ats" in name or ".ats." in name else 0
-    return (chosen_rank, version, ats, extension_rank(path), path.stat().st_mtime)
-
-
-def accepted_pointer_cv(company_dir: Path) -> Optional[Path]:
-    """CV named by applications/<company>/accepted, the chosen-revision pointer."""
-    pointer = company_dir / "accepted"
-    if not pointer.is_file():
-        return None
-    cv_value = ""
-    try:
-        lines = pointer.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return None
-    for line in lines:
-        if line.startswith("cv:"):
-            cv_value = line.split(":", 1)[1].strip()
-            break
-    if not cv_value:
-        return None
-    candidate = Path(cv_value)
-    if not candidate.is_absolute():
-        candidate = company_dir / candidate
-    if is_cv_file(candidate):
-        return candidate
-    return None
-
-
-def role_match_score(cv_path: Path, role: str) -> int:
-    if not role:
-        return 0
-    role_tokens = set(re.findall(r"[a-z0-9]+", role.lower()))
-    role_tokens.difference_update({"and", "the", "for", "with", "at", "m", "f", "d", "in"})
-    cv_tokens = set(re.findall(r"[a-z0-9]+", cv_path.name.lower()))
-    return len(role_tokens & cv_tokens)
-
-
-def pick_cv_file(
-    company_dir: Path,
-    role: str = "",
-    sibling_roles: Sequence[str] = (),
-    cv_override: Optional[Path] = None,
-) -> tuple[Optional[Path], str]:
-    """Pick the CV for one role.
-
-    `cv_override` (the row's hand-set `cv_file`) wins over everything, the
-    `accepted` pointer included. The `accepted` pointer names one CV per
-    company, so a company with several roles needs `cv_file` per row.
-
-    With one role in the folder, the best word match wins, or the newest CV
-    when nothing matches. With several roles, a CV is attached only when this
-    role shares a word with it and no other role matches it better (ties keep
-    it on each tied role); otherwise the row gets no CV.
-    """
-    if cv_override is not None and is_cv_file(cv_override):
-        return cv_override, date.fromtimestamp(cv_override.stat().st_mtime).isoformat()
-
-    cv_files = [p for p in company_dir.rglob("*") if is_cv_file(p)]
-    if not cv_files:
-        return None, ""
-
-    others = [r for r in sibling_roles if r != role]
-    if role and others:
-        cv_files = [
-            p
-            for p in cv_files
-            if role_match_score(p, role) > 0
-            and role_match_score(p, role) >= max(role_match_score(p, other) for other in others)
-        ]
-        if not cv_files:
-            return None, ""
-
-    if role:
-        scores = {p: role_match_score(p, role) for p in cv_files}
-        max_score = max(scores.values())
-        if max_score > 0:
-            cv_files = [p for p in cv_files if scores[p] == max_score]
-
-    earliest = min(cv_files, key=lambda p: p.stat().st_mtime)
-    cv_date = date.fromtimestamp(earliest.stat().st_mtime).isoformat()
-    chosen = accepted_pointer_cv(company_dir)
-    if chosen is not None:
-        chosen_resolved = chosen.resolve()
-        by_resolve = {path.resolve(): path for path in cv_files}
-        if chosen_resolved in by_resolve:
-            return by_resolve[chosen_resolved], cv_date
-    latest = max(cv_files, key=cv_version_key)
-    return latest, cv_date
+    cv_file = cv_file.strip()
+    if not cv_file:
+        row.pop("cv_file", None)
+        return
+    path = resolve_cv_file(applications_dir, cv_file)
+    if path is None:
+        raise ValueError(f"not a PDF or DOCX under applications/: {cv_file}")
+    row["cv_file"] = path.relative_to(applications_dir.resolve()).as_posix()
 
 
 def kept_cv_date(existing: str, computed: str) -> str:
@@ -449,7 +366,7 @@ def kept_cv_date(existing: str, computed: str) -> str:
     existing = (existing or "").strip()
     computed = (computed or "").strip()
     if not computed:
-        return ""
+        return existing
     if ISO_DATE_RE.fullmatch(existing) and ISO_DATE_RE.fullmatch(computed) and computed > existing:
         return existing
     return computed
@@ -623,7 +540,6 @@ def scan_job_file(
     existing_rows: dict[tuple[str, str], ExistingRow],
     run_date: str,
     total_job_files: int = 1,
-    sibling_roles: Sequence[str] = (),
     matched: Optional[set[tuple[str, str]]] = None,
 ) -> ScannedRow:
     role = role_from_job_file(job_file)
@@ -641,16 +557,19 @@ def scan_job_file(
     else:
         link_cell = "—"
 
-    cv_override = None
+    # The CV is only what the user assigned (`cv_file`); the scan never guesses.
+    cv_path = None
+    cv_date = ""
     if existing is not None and existing.cv_file:
-        cv_override = tracker_path.parent / existing.cv_file
-    cv_file, cv_date = pick_cv_file(
-        company_dir, role=role, sibling_roles=sibling_roles, cv_override=cv_override
-    )
+        cv_path = resolve_cv_file(tracker_path.parent, existing.cv_file)
+        if cv_path is None:
+            print(f"WARNING: row {make_row_id(company_dir.name, role)}: cv_file {existing.cv_file} is missing")
+        else:
+            cv_date = date.fromtimestamp(cv_path.stat().st_mtime).isoformat()
     if existing is not None:
         cv_date = kept_cv_date(existing.cv_date, cv_date)
-    if cv_file is not None:
-        file_cell_value = file_cell(cv_file, tracker_path, "CV")
+    if cv_path is not None:
+        file_cell_value = file_cell(cv_path, tracker_path.resolve(), "CV")
     else:
         file_cell_value = file_cell(job_file, tracker_path, "job")
 
@@ -729,7 +648,6 @@ def scan_company(
     if not job_files:
         return []
 
-    roles = [role_from_job_file(job_file) for job_file in job_files]
     return [
         scan_job_file(
             company_dir,
@@ -738,7 +656,6 @@ def scan_company(
             existing_rows,
             run_date,
             total_job_files=len(job_files),
-            sibling_roles=roles,
             matched=matched,
         )
         for job_file in job_files
@@ -819,8 +736,8 @@ Scanned from `applications/` — one row per job description on disk.
 - **Applied date** — when you submitted the application. Auto-filled on tracker update when **Applied** is checked and the date was empty.
 - **CV date** — earliest CV artifact mtime among the CVs considered for that row (prep date, not submit date). A later mtime does not replace a date already stored.
 - **Status:** `draft` / `submitted` / `interview` / `offer` / `rejected` / `withdrawn` / `expired` (position closed before I applied). Sticky statuses are not clobbered by Applied.
-- **File** — chosen CV: `accepted` pointer, else `accepted/`, else `latest/`, else highest `_vN` / `_ATS`, else a same-stem `.pdf` over its `.docx`, else newest; links to the saved job description when no CV exists yet.
-- **cv_file** (tracker.json only) — hand-set CV path under `applications/`; wins over matching and the `accepted` pointer. Needed when one CV went to several roles. With several roles in a folder, a CV auto-attaches only to its best-matching role(s).
+- **File** — the CV in `cv_file`; links to the saved job description when no CV is assigned.
+- **cv_file** (tracker.json only) — the CV sent for this row, a path under `applications/`. Set with `npm run applications:cv -- set`, the dashboard, or the `mark-sent` skill. The scan never guesses it.
 - **Comments** — free-form notes (e.g. why skipped); preserved on re-scan.
 - **Link** is taken from the job file when present; otherwise the previous tracker value is kept.
 - **Salary Range** — compensation from the posting or your notes; preserved on re-scan.
@@ -879,7 +796,7 @@ def row_to_json(row: ScannedRow) -> dict:
 
 def render_tracker_json(rows: list[ScannedRow], generated_at: str) -> str:
     payload = {
-        "version": 1,
+        "version": TRACKER_VERSION,
         "generated_at": generated_at,
         "rows": [row_to_json(row) for row in sorted(rows, key=lambda r: (r.company.lower(), r.role.lower()))],
     }
@@ -901,6 +818,36 @@ def upcoming_events(rows: list[dict], today: str) -> list[dict]:
         )
     )
     return upcoming
+
+
+def adopt_linked_cvs(json_path: Path, write: bool = True) -> list[tuple[str, str]]:
+    """One-time move to explicit CVs (tracker.json version 1 to 2).
+
+    Version 1 scans guessed each row's CV from file names and stored the guess
+    only as the row's File link. Version 2 links only `cv_file`. So a version 1
+    tracker first gets `cv_file` set from each File link that points at a CV
+    and still exists, and the dashboard shows the same CVs as before.
+    Returns the (row id, cv_file) pairs adopted; `write=False` only lists them.
+    """
+    if not json_path.exists():
+        return []
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    if payload.get("version", 1) >= TRACKER_VERSION:
+        return []
+    adopted: list[tuple[str, str]] = []
+    for item in payload.get("rows", []):
+        file = item.get("file") or {}
+        if item.get("cv_file") or file.get("kind") != "cv" or not file.get("path"):
+            continue
+        rel = unquote(file["path"])
+        if resolve_cv_file(json_path.parent, rel) is None:
+            continue
+        item["cv_file"] = rel
+        adopted.append((item.get("id") or "", rel))
+    if write:
+        payload["version"] = TRACKER_VERSION
+        json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return adopted
 
 
 def existing_json_items(json_path: Path) -> list[dict]:
@@ -927,6 +874,8 @@ def update_tracker(
     json_path = applications_dir / TRACKER_JSON_NAME
     run_date = run_date or date.today().isoformat()
 
+    for row_id, cv_file in adopt_linked_cvs(json_path):
+        print(f"CV kept: {row_id} -> {cv_file} (was linked by name matching; now set as cv_file)")
     existing_rows = load_existing_rows(applications_dir)
     old_items = existing_json_items(json_path)
     scanned: list[ScannedRow] = []
@@ -957,6 +906,11 @@ def update_tracker(
     tracker_path.write_text(render_tracker(scanned), encoding="utf-8")
     json_path.write_text(render_tracker_json(scanned, run_date), encoding="utf-8")
     print(f"Rows: {len(old_items)} before, {len(scanned)} after ({scanned_count} scanned)")
+    no_cv = [item["id"] for item in map(row_to_json, scanned) if row_needs_cv(item)]
+    if no_cv:
+        print(f"NO CV: {len(no_cv)} applied row(s) have no CV assigned (npm run applications:cv -- set <row-id> <file>):")
+        for row_id in no_cv:
+            print(f"  {row_id}")
     if len(scanned) != scanned_count:
         print(
             "If this checkout lacks some application folders, run the scan in the main checkout instead."

@@ -37,6 +37,7 @@
       <div class="stat min-w-0"><div class="stat-title">Draft</div><div class="stat-value" id="stat-draft">0</div></div>
       <div class="stat min-w-0"><div class="stat-title">In play</div><div class="stat-value text-info" id="stat-play">0</div></div>
       <div class="stat min-w-0"><div class="stat-title">Rejected</div><div class="stat-value text-error" id="stat-rejected">0</div></div>
+      <div class="stat min-w-0"><div class="stat-title">No CV</div><div class="stat-value text-warning" id="stat-nocv">0</div><div class="stat-desc">applied, CV not assigned</div></div>
     </div>
 
     <div class="flex flex-col sm:flex-row gap-3 min-w-0">
@@ -82,6 +83,14 @@
     const INTERVIEW_TYPES = { recruiter_call: "Recruiter", technical_interview: "Tech", final_round: "Final", assessment: "Take-home" };
     const STAGE_LABEL = { no_response: "no response", screen_reject: "screening", assessment: "take-home", recruiter_call: "recruiter call", technical_interview: "technical interview", final_round: "final round", offer: "offer" };
     let closedOpen = false, selectedId = null, pendingMove = null, dragId = null;
+    let cvChoices = { id: null, candidates: [] };
+
+    // Same rule as row_needs_cv in update_applications_tracker.py: an application
+    // that went out (past draft, or marked applied) must have its CV assigned.
+    function needsCv(r) {
+      if ((r.status === "draft" || r.status === "expired") && !r.applied) return false;
+      return !(r.file && r.file.kind === "cv");
+    }
 
     function toast(msg) {
       const host = document.getElementById("toast-host");
@@ -184,12 +193,13 @@
         if (n !== null) meta += ` · ${n} day${n === 1 ? "" : "s"} ago`;
       }
       const event = at ? `<div class="text-xs font-medium mt-1">📅 ${esc(at)}</div>` : "";
-      const cls = col === "closed" ? r.status : "";
+      const cls = (col === "closed" ? r.status : "") + (needsCv(r) ? " border-warning" : "");
+      const noCv = needsCv(r) ? `<div class="text-xs font-medium text-warning mt-1">⚠ No CV assigned</div>` : "";
       return `<div class="kcard card card-border bg-base-100 ${cls} p-2 text-sm" draggable="true" data-id="${esc(r.id)}"
           ondragstart="dragStart(event)" ondragend="dragEnd(event)" onclick="openDetail('${esc(r.id)}')">
         <div class="flex items-start justify-between gap-1"><div class="font-semibold">${star}${esc(r.company)}</div>${badge}</div>
         <div class="text-xs opacity-80">${esc(r.role)}</div>
-        <div class="text-xs opacity-60 mt-1">${meta}</div>${event}
+        <div class="text-xs opacity-60 mt-1">${meta}</div>${event}${noCv}
       </div>`;
     }
 
@@ -264,6 +274,7 @@
       document.getElementById("stat-draft").textContent = String(c("draft"));
       document.getElementById("stat-play").textContent = String(c("submitted") + c("interview") + c("offer"));
       document.getElementById("stat-rejected").textContent = String(c("rejected"));
+      document.getElementById("stat-nocv").textContent = String(STATE.rows.filter(needsCv).length);
       renderDetail();
     }
 
@@ -343,7 +354,31 @@
       await patch(m.id, body);
     }
 
-    function openDetail(id) { selectedId = id; renderDetail(); }
+    async function openDetail(id) {
+      selectedId = id;
+      cvChoices = { id: null, candidates: [] };
+      renderDetail();
+      const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/cvs");
+      if (res.ok && selectedId === id) {
+        cvChoices = { id, candidates: (await res.json()).candidates || [] };
+        renderDetail();
+      }
+    }
+
+    function cvSection(r) {
+      const id = esc(r.id);
+      const current = r.file && r.file.kind === "cv"
+        ? `<a class="link link-hover text-sm break-all" href="/files/${esc(r.file.path)}" target="_blank">${esc(r.cv_file || r.file.path)}</a>`
+        : `<span class="text-sm ${needsCv(r) ? "text-warning font-medium" : "opacity-60"}">${needsCv(r) ? "⚠ No CV assigned" : "No CV yet"}</span>`;
+      const list = cvChoices.id === r.id ? cvChoices.candidates : [];
+      const opts = [`<option value="">${list.length ? "Pick the CV you sent…" : "No PDF or DOCX in this company folder"}</option>`]
+        .concat(list.map((p) => `<option value="${esc(p)}" ${p === r.cv_file ? "selected" : ""}>${esc(p)}</option>`)).join("");
+      return `<div class="rounded-box border ${needsCv(r) ? "border-warning" : "border-base-content/10"} p-2 space-y-1">
+          <div class="text-xs opacity-80">CV</div>${current}
+          <select class="select select-bordered select-sm w-full" ${list.length ? "" : "disabled"} onchange="if (this.value) patch('${id}', {cv_file: this.value})">${opts}</select>
+          ${r.cv_file ? `<button type="button" class="btn btn-ghost btn-xs" onclick="patch('${id}', {cv_file: ''})">Remove CV</button>` : ""}
+        </div>`;
+    }
     function closeDetail() { selectedId = null; renderDetail(); }
 
     function renderDetail() {
@@ -369,6 +404,7 @@
           <button type="button" class="btn btn-ghost btn-sm text-lg ${r.favorite ? "text-warning" : "opacity-40"}" onclick="patch('${id}', {favorite: ${!r.favorite}})">${r.favorite ? "★" : "☆"}</button>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" ${r.applied ? "checked" : ""} onchange="patch('${id}', {applied: this.checked})"> Applied</label>
         </div>
+        ${cvSection(r)}
         ${lab("Applied date", `<input type="date" class="input input-bordered input-sm w-full" value="${esc(r.applied_date)}" onchange="patch('${id}', {applied_date: this.value})">`)}
         ${lab("Status", `<select class="select select-bordered select-sm w-full" onchange="patch('${id}', {status: this.value})">${statusOpts}</select>`)}
         ${lab("Furthest stage", `<select class="select select-bordered select-sm w-full" onchange="patch('${id}', {stage: this.value})">${stageOpts}</select>`)}
@@ -393,11 +429,12 @@
     }
 
     async function patch(id, body) {
-      await fetch("/api/rows/" + encodeURIComponent(id), {
+      const res = await fetch("/api/rows/" + encodeURIComponent(id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
+      if (!res.ok) toast((await res.json().catch(() => ({}))).error || "Save failed");
       await load();
     }
 
