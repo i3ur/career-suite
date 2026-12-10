@@ -14,6 +14,7 @@ import {
   localDate,
   makeRowId,
   quotePath,
+  real,
   resolveCvFile,
   rowNeedsCv,
   today,
@@ -193,7 +194,8 @@ export function hasUserState(row: Partial<TrackerRow>): boolean {
 }
 
 function fileLink(dir: string, path: string, label: string): FileLink {
-  return { kind: label.toLowerCase(), path: quotePath(relative(dir, path).split(sep).join("/")), label };
+  // Both sides real: resolveCvFile gives a real path, and dir may sit under a symlink.
+  return { kind: label.toLowerCase(), path: quotePath(relative(real(dir), real(path)).split(sep).join("/")), label };
 }
 
 function scanJobFile(

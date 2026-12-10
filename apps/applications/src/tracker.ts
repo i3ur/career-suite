@@ -159,7 +159,8 @@ function isInside(root: string, path: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-function real(path: string): string {
+/** The path with symlinks resolved (macOS /var is /private/var), else as given. */
+export function real(path: string): string {
   try {
     return realpathSync(path);
   } catch {
