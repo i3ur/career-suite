@@ -1,11 +1,12 @@
-import type { CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal, ReviewFinding } from "@career/core";
+import type { FitCounts, FitVerdict, CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal, ReviewFinding } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
  * Shared by the server and the page, so no server-only imports here.
  */
 
-export type Verdict = "strong" | "partial" | "gap";
+export type Verdict = FitVerdict;
+export type { FitCounts };
 
 export type CitedClaim = {
   id: string;
@@ -27,16 +28,12 @@ export type FitRow = {
   gap?: { id: string; status: "open" | "closed" };
 };
 
-export type FitCounts = Record<Verdict, number> & {
-  /** Must-have requirements rated strong, of all must-haves. */
-  mustStrong: number;
-  musts: number;
-};
-
 export type FitView = {
   checked: string;
   model?: string;
   summary: string;
+  /** True when the requirement list changed after this check: check again. */
+  stale: boolean;
   counts: FitCounts;
   rows: FitRow[];
   /** The Claims a job CV may use (strong and partial lines), in first-cited order. */
@@ -50,7 +47,7 @@ export type JobSummary = {
   url?: string;
   saved: string;
   requirements: number;
-  fit?: { checked: string; counts: FitCounts };
+  fit?: { checked: string; stale: boolean; counts: FitCounts };
 };
 
 export type JobView = {

@@ -33,7 +33,8 @@ describe("fitView", () => {
   test("jobSummary counts musts from the job's list and drops the posting", () => {
     const summary = jobSummary(job, fit);
     expect(summary).not.toHaveProperty("posting");
-    expect(summary).toMatchObject({ requirements: 4, fit: { checked: "2026-11-17", counts: { strong: 1, partial: 1, gap: 1, mustStrong: 1, musts: 2 } } });
+    // R4 came after the check: it counts as an unrated must-have, as in the fit table, and the fit is stale.
+    expect(summary).toMatchObject({ requirements: 4, fit: { checked: "2026-11-17", stale: true, counts: { strong: 1, partial: 1, gap: 1, mustStrong: 1, musts: 3 } } });
   });
 });
 

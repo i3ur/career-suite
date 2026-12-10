@@ -479,3 +479,74 @@ export function writeFit(fit: Fit, dir: string = fitsDir()): string {
 export function fitClaims(fit: Fit): string[] {
   return [...new Set(fit.lines.filter((l) => l.verdict !== "gap").flatMap((l) => l.claims))];
 }
+
+// ---------------------------------------------------------------- a job's fit, line by line
+
+/** One requirement of a saved job with its latest verdict. */
+export type JobFitRow = {
+  ref: string;
+  requirement: string;
+  need: "must" | "nice";
+  /** Undefined when the latest check did not rate this line (the list changed since). */
+  verdict?: FitVerdict;
+  claims: string[];
+  reasoning: string;
+  /** The gap file of a gap or partial line, if any. */
+  gap?: { id: string; status: GapStatus };
+};
+
+export type FitCounts = Record<FitVerdict, number> & {
+  /** Must-have requirements rated strong, of all must-haves. */
+  mustStrong: number;
+  musts: number;
+};
+
+export type JobFit = {
+  checked: string;
+  model?: string;
+  summary: string;
+  /** True when the requirement list changed after this check: check again. */
+  stale: boolean;
+  rows: JobFitRow[];
+  counts: FitCounts;
+};
+
+export function fitCounts(rows: Pick<JobFitRow, "verdict" | "need">[]): FitCounts {
+  const counts: FitCounts = { strong: 0, partial: 0, gap: 0, mustStrong: 0, musts: 0 };
+  for (const row of rows) {
+    if (row.verdict) counts[row.verdict]++;
+    if (row.need === "must") {
+      counts.musts++;
+      if (row.verdict === "strong") counts.mustStrong++;
+    }
+  }
+  return counts;
+}
+
+/**
+ * A saved job's requirement list joined with its latest fit and its gap files:
+ * one row per requirement, in the list's order, and the counts of those rows.
+ * Every page and command that shows a fit uses this. A job saved before
+ * requirement lists shows the check's own lines, as must-haves.
+ */
+export function jobFit(job: Pick<Job, "id" | "requirements">, fit: Fit, gaps: Gap[]): JobFit {
+  const lines = new Map(fit.lines.map((l) => [l.ref, l]));
+  const gapByRef = new Map(gaps.filter((g) => g.job === job.id).map((g) => [g.ref, g]));
+  const requirements = job.requirements ?? fit.lines.map((l) => ({ id: l.ref, requirement: l.ref, need: "must" as const }));
+  const rows = requirements.map((r): JobFitRow => {
+    const line = lines.get(r.id);
+    const gap = line && line.verdict !== "strong" ? gapByRef.get(r.id) : undefined;
+    return {
+      ref: r.id,
+      requirement: r.requirement,
+      need: r.need,
+      ...(line ? { verdict: line.verdict } : {}),
+      claims: line?.claims ?? [],
+      reasoning: line?.reasoning ?? "",
+      ...(gap ? { gap: { id: gap.id, status: gap.status } } : {}),
+    };
+  });
+  const refs = new Set(requirements.map((r) => r.id));
+  const stale = rows.some((r) => !r.verdict) || fit.lines.some((l) => !refs.has(l.ref));
+  return { checked: fit.checked, ...(fit.model ? { model: fit.model } : {}), summary: fit.summary, stale, rows, counts: fitCounts(rows) };
+}

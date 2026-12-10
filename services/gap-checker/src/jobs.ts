@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fitId, fitsDir, gapsDir, jobsDir, readFit, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type FitVerdict, type Gap, type GapWrite, type Job, type JobRequirement } from "@career/core";
+import { fitId, fitsDir, gapsDir, jobFit, jobsDir, readFit, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type FitVerdict, type Gap, type GapWrite, type Job, type JobFitRow, type JobRequirement } from "@career/core";
 import { isModelId } from "./models.ts";
 import { checkGaps, defaultDeps, GapError, resolvePosting, type GapDeps, type GapResponse } from "./service.ts";
 
@@ -138,17 +138,7 @@ function savedJob(id: unknown, deps: Pick<JobDeps, "jobsDir">): Job {
 }
 
 /** One requirement with its latest verdict, as `jobs show` prints it. */
-export type JobFitLine = {
-  ref: string;
-  requirement: string;
-  need: "must" | "nice";
-  /** None when the latest check did not rate this line (the list changed since). */
-  verdict?: FitVerdict;
-  claims: string[];
-  reasoning: string;
-  /** The gap file this line has in gaps/, if any. */
-  gap?: { id: string; status: Gap["status"] };
-};
+export type JobFitLine = JobFitRow;
 
 export type JobShow = {
   job: Omit<Job, "posting">;
@@ -168,24 +158,8 @@ export function showJob(id: unknown, deps: Pick<JobDeps, "jobsDir" | "fitsDir" |
   const { posting: _posting, ...job } = savedJob(id, deps);
   const fit = readFit(job.id, deps.fitsDir());
   if (!fit) return { job };
-  const byRef = new Map(fit.lines.map((l) => [l.ref, l]));
-  const gaps = new Map(readGaps(deps.gapsDir()).filter((g) => g.job === job.id).map((g) => [g.ref, g]));
-  const requirements = job.requirements ?? [];
-  const lines = requirements.map((r): JobFitLine => {
-    const line = byRef.get(r.id);
-    const gap = line && line.verdict !== "strong" ? gaps.get(r.id) : undefined;
-    return {
-      ref: r.id,
-      requirement: r.requirement,
-      need: r.need,
-      verdict: line?.verdict,
-      claims: line?.claims ?? [],
-      reasoning: line?.reasoning ?? "",
-      ...(gap ? { gap: { id: gap.id, status: gap.status } } : {}),
-    };
-  });
-  const stale = requirements.length !== fit.lines.length || lines.some((l) => !l.verdict);
-  return { job, fit: { checked: fit.checked, model: fit.model, summary: fit.summary, stale, lines } };
+  const { rows, counts: _counts, ...rest } = jobFit(job, fit, readGaps(deps.gapsDir()));
+  return { job, fit: { ...rest, lines: rows } };
 }
 
 export type RequirementInput = { id?: unknown; requirement?: unknown; need?: unknown };

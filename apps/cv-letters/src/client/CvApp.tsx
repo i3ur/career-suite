@@ -27,6 +27,11 @@ export function VerdictBadge({ verdict }: { verdict?: Verdict }) {
   return verdict ? <Badge tone={VERDICT_TONE[verdict]}>{verdict}</Badge> : <Badge>not rated</Badge>;
 }
 
+/** Shown when the requirement list changed after the fit check. */
+export function StaleFit({ stale }: { stale: boolean }) {
+  return stale ? <Message tone="warn">The requirement list changed since this check. Check again.</Message> : null;
+}
+
 function countsLine(counts: FitCounts): string {
   return `${counts.strong} strong, ${counts.partial} partial, ${counts.gap} gap`;
 }
@@ -165,6 +170,12 @@ function JobList() {
                   job.fit ? (
                     <span>
                       {countsLine(job.fit.counts)} <span className="cv-muted">({job.fit.checked})</span>
+                      {job.fit.stale && (
+                        <>
+                          {" "}
+                          <Badge tone="warn">check again</Badge>
+                        </>
+                      )}
                     </span>
                   ) : (
                     <span className="cv-muted">Not checked</span>
@@ -332,6 +343,7 @@ function JobPage({ id }: { id: string }) {
       ) : (
         <>
           <Section title="Fit">
+            <StaleFit stale={fit.stale} />
             <p>{fit.summary}</p>
             <Stats>
               <Stat label="Strong" value={fit.counts.strong} />

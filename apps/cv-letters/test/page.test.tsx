@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { CvApp, draftJobFromPath, FitTable, jobIdFromPath, SetupTable } from "../src/client/CvApp.tsx";
+import { CvApp, draftJobFromPath, FitTable, jobIdFromPath, SetupTable, StaleFit } from "../src/client/CvApp.tsx";
 import { applicationSlug, ApprovalStatus, canApprove, DraftEditor, ExportStatus, ExtraClaims, ReviewStatus, toEdit, Versions } from "../src/client/DraftPage.tsx";
 import type { DraftView, FitView } from "../src/view.ts";
 
@@ -18,6 +18,7 @@ describe("CV page", () => {
     const fit: FitView = {
       checked: "2026-11-17",
       summary: "Some fit.",
+      stale: false,
       counts: { strong: 1, partial: 0, gap: 1, mustStrong: 1, musts: 2 },
       cvClaims: [],
       rows: [
@@ -196,4 +197,9 @@ test("Claims beyond the fit: added and kept Claims, and the bank Claims to add",
     expect(html).toContain(text);
   expect(html).not.toContain("not allowed");
   expect(renderToStaticMarkup(<ExtraClaims view={view} disabled onAdd={() => {}} onRemove={() => {}} />)).toContain("Save or discard your changes first.");
+});
+
+test("a fit checked before the requirement list changed asks to check again", () => {
+  expect(renderToStaticMarkup(<StaleFit stale />)).toContain("The requirement list changed since this check. Check again.");
+  expect(renderToStaticMarkup(<StaleFit stale={false} />)).toBe("");
 });

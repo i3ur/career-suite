@@ -16,7 +16,7 @@ From the review on, both kinds of draft work the same way.
 ### JD and fit
 
 - **Save a JD** (`/cv`): paste its text, a URL or a file path. It is saved in `jobs/`, like `npm run jobs -- save`. The same JD again opens the one already saved.
-- **Check fit** (`/cv/JOB-…`): runs [Gap Checker](../../services/gap-checker/README.md) in the home page's process. It shows every requirement: its verdict, the reasoning, the Claims it cites, and the gap file of a gap or partial line. Each check writes `fits/FIT-<job>.md`.
+- **Check fit** (`/cv/JOB-…`): runs [Gap Checker](../../services/gap-checker/README.md) in the home page's process. It shows every requirement: its verdict, the reasoning, the Claims it cites, and the gap file of a gap or partial line. Each check writes `fits/FIT-<job>.md`. When the requirement list changed after the check, the page says "Check again" (`jobFit` in `@career/core`, the same table `npm run jobs -- show` prints).
 
 ### Draft
 

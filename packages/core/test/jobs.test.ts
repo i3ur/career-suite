@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { fitClaims, fitId, gapId, readFit, readFits, readGaps, readJob, readJobs, saveJob, slug, writeFit, writeJob, writeJobGaps, type Fit } from "../src/jobs.ts";
+import { fitClaims, fitId, gapId, jobFit, readFit, readFits, readGaps, readJob, readJobs, saveJob, slug, writeFit, writeJob, writeJobGaps, type Fit } from "../src/jobs.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "jobs-"));
 const POSTING = "Backend Engineer\n\nYou know Go and Kubernetes.";
@@ -139,5 +139,63 @@ describe("fits", () => {
 
   test("fitClaims: Claims of strong and partial lines, once each", () => {
     expect(fitClaims(fit)).toEqual(["CLM-GO-01", "CLM-GO-02", "CLM-AWS-01"]);
+  });
+});
+
+describe("jobFit", () => {
+  const job = {
+    id: "JOB-ACME-LEAD",
+    title: "Lead",
+    saved: "2026-11-17",
+    posting: POSTING,
+    requirements: [
+      { id: "R1", requirement: "Go", need: "must" as const },
+      { id: "R2", requirement: "Kubernetes", need: "nice" as const },
+      { id: "R3", requirement: "English", need: "must" as const },
+    ],
+  };
+  const fit: Fit = {
+    id: "FIT-ACME-LEAD",
+    job: job.id,
+    checked: "2026-11-18",
+    summary: "Good fit.",
+    lines: [
+      { ref: "R1", verdict: "strong", claims: ["CLM-GO-01"], reasoning: "Go services." },
+      { ref: "R2", verdict: "gap", claims: [], reasoning: "None." },
+      { ref: "R3", verdict: "partial", claims: ["CLM-EN-01"], reasoning: "Some." },
+    ],
+  };
+  const gap = (ref: string, status: "open" | "closed" = "open") => ({
+    id: `GAP-ACME-LEAD-${ref}`, job: job.id, ref, requirement: ref, need: "must" as const, verdict: "gap" as const, status, found: "2026-11-18", checked: "2026-11-18", reasoning: "",
+  });
+
+  test("one row per requirement, in its order, with the latest verdict, the gap file of a weak line, and counts", () => {
+    const view = jobFit(job, fit, [gap("R1"), gap("R2", "closed"), { ...gap("R3"), job: "JOB-OTHER" }]);
+    expect(view.stale).toBe(false);
+    expect(view.rows.map((r) => [r.ref, r.need, r.verdict, r.claims, r.gap?.id])).toEqual([
+      ["R1", "must", "strong", ["CLM-GO-01"], undefined],
+      ["R2", "nice", "gap", [], "GAP-ACME-LEAD-R2"],
+      ["R3", "must", "partial", ["CLM-EN-01"], undefined],
+    ]);
+    expect(view.rows[1]!.gap).toEqual({ id: "GAP-ACME-LEAD-R2", status: "closed" });
+    expect(view.counts).toEqual({ strong: 1, partial: 1, gap: 1, mustStrong: 1, musts: 2 });
+    expect([view.checked, view.summary]).toEqual(["2026-11-18", "Good fit."]);
+  });
+
+  test("stale when the list changed after the check: a new line is not rated, a deleted line no longer counts", () => {
+    const fixed = { ...job, requirements: [job.requirements[0]!, job.requirements[2]!, { id: "R4", requirement: "Terraform", need: "must" as const }] };
+    const view = jobFit(fixed, fit, []);
+    expect(view.stale).toBe(true);
+    expect(view.rows.map((r) => [r.ref, r.verdict])).toEqual([["R1", "strong"], ["R3", "partial"], ["R4", undefined]]);
+    expect(view.counts).toEqual({ strong: 1, partial: 1, gap: 0, mustStrong: 1, musts: 3 });
+    // Only deleted lines: every requirement is rated, but the check rated one more.
+    expect(jobFit({ ...job, requirements: job.requirements.slice(0, 2) }, fit, []).stale).toBe(true);
+  });
+
+  test("a job saved before requirement lists: the check's lines, as must-haves, not stale", () => {
+    const { requirements: _r, ...old } = job;
+    const view = jobFit(old, fit, []);
+    expect(view.stale).toBe(false);
+    expect(view.rows.map((r) => [r.ref, r.requirement, r.need])).toEqual([["R1", "R1", "must"], ["R2", "R2", "must"], ["R3", "R3", "must"]]);
   });
 });
