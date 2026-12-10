@@ -93,8 +93,6 @@ export function deps(): CvDeps {
     gapsDir: () => join(root, "gaps"),
     fitsDir: () => join(root, "fits"),
     cvsDir: () => join(root, "cvs"),
-    lettersDir: () => join(root, "letters"),
-    motivationsDir: () => join(root, "motivations"),
     applicationsDir: () => join(root, "applications"),
     readBank: () => bankV2,
     today: () => "2026-11-18",
@@ -123,12 +121,6 @@ export function fakeRenderer(seen: RenderRequest[]): Renderer {
       seen.push(r);
       const text = readFileSync(r.input, "utf8");
       if (text.includes("FAIL")) throw new RenderError("render QA failed: too wide");
-      writeFileSync(r.docx, `docx ${text}`);
-      writeFileSync(r.pdf, `pdf ${text}`);
-    },
-    renderLetter: async (r) => {
-      seen.push({ ...r, template: "letter" });
-      const text = readFileSync(r.input, "utf8");
       writeFileSync(r.docx, `docx ${text}`);
       writeFileSync(r.pdf, `pdf ${text}`);
     },

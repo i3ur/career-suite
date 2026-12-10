@@ -193,11 +193,6 @@ const REVIEW_ORDER = ["cv", "revision", "checked", "result", "judged", "model", 
 // One finding per list item: `<at> | <code> | <message>`, `<at> | <reason> | <text>`.
 const SEP = " | ";
 
-/** A letter's review (roadmap 1.8) has the same shape; its kind says which it is. */
-export function reviewKind(draftId: string): "cv-review" | "letter-review" {
-  return draftId.startsWith("LETTER-") ? "letter-review" : "cv-review";
-}
-
 export function reviewToEntity(review: CvReview): EntityFile {
   const fields: Fields = {
     cv: review.cv,
@@ -220,7 +215,7 @@ export function reviewToEntity(review: CvReview): EntityFile {
     "",
     ...(review.judge.length ? review.judge.map((f) => `- \`${f.at}\` "${f.text}": ${f.reason}`) : [`Nothing found in ${review.judged} lines in their own words.`]),
   ];
-  return { id: review.id, kind: reviewKind(review.cv), fields, body: lines.join("\n") };
+  return { id: review.id, kind: "cv-review", fields, body: lines.join("\n") };
 }
 
 const list = (v: Value | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
@@ -255,7 +250,7 @@ export function readReview(jobId: string, dir: string = cvsDir()): CvReview | un
   const path = join(dir, `${cvReviewId(jobId)}.md`);
   if (!existsSync(path)) return undefined;
   const entity = parseEntityFile(readFileSync(path, "utf8"));
-  return entity.kind === "cv-review" || entity.kind === "letter-review" ? entityToReview(entity) : undefined;
+  return entity.kind === "cv-review" ? entityToReview(entity) : undefined;
 }
 
 export function writeReview(review: CvReview, dir: string = cvsDir()): string {

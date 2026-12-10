@@ -1,24 +1,10 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { cvsDir, lettersDir, motivationsDir, readDraft, readFit, readGaps, readJob, readJobs, readLetter, readSetups, v2 } from "@career/core";
+import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, readSetups, v2 } from "@career/core";
 import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
 import { approveDraft, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
-import {
-  approveLetter,
-  draftLetter,
-  exportLetter,
-  letterFile,
-  letterVersionDownload,
-  letterView,
-  listMotivations,
-  markLetterSent,
-  reviewLetter,
-  saveLetter,
-  saveMotivation,
-  type LetterDeps,
-} from "./letter.ts";
 import { reviewSavedDraft, type ReviewDeps } from "./review.ts";
 import { decideLearn, listLearn } from "./learn.ts";
 import { jobSummary, jobView } from "./fit.ts";
@@ -49,27 +35,16 @@ import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
  *
  * Every /jobs/<JOB-id>/… route under a draft also answers as /setups/<SETUP-id>/…, for a generic CV (roadmap 1.7).
  *
- * Cover letters (roadmap 1.8), for a saved job:
- *   GET  /api/cv/motivations          → MotivationsResponse: every saved motivation, to reuse from
- *   GET  /api/cv/jobs/<id>/letter     → LetterView: the motivation, the letter and its checks
- *   PUT  /api/cv/jobs/<id>/motivation {text} → LetterView after saving the motivation (writes motivations/)
- *   POST /api/cv/jobs/<id>/letter {replace?, relocation?, model?} → LetterView: the agent drafts the letter (writes letters/)
- *   PUT  /api/cv/jobs/<id>/letter {revision, letter: LetterEdit} → LetterView after saving the edits
- *   POST /api/cv/jobs/<id>/letter/review | approve {revision, accept?} | export {revision} | sent {revision, application?} → LetterView
- *   GET  /api/cv/jobs/<id>/letter/export/docx|pdf, /letter/versions/<n>/docx|pdf → the file, as a download
- *
  * Learn from sent CVs (roadmap 1.9):
  *   GET  /api/cv/learn                → LearnResponse: open wording proposals
  *   POST /api/cv/learn/<L-id>/accept | decline → LearnResponse after the decision (accept writes the bank)
  */
 
-export type CvDeps = JobDeps & ReviewDeps & ExportDeps & SentDeps & LetterDeps;
+export type CvDeps = JobDeps & ReviewDeps & ExportDeps & SentDeps;
 
 export const defaultCvDeps: CvDeps = {
   ...defaultJobDeps,
   cvsDir: () => cvsDir(),
-  lettersDir: () => lettersDir(),
-  motivationsDir: () => motivationsDir(),
   readBank: () => v2.readBankV2(bankDir()),
   renderer: pythonRenderer(),
 };
@@ -118,8 +93,6 @@ export async function loadJobView(id: string, deps: CvDeps): Promise<JobView | u
   const view = jobView(job, readFit(id, deps.fitsDir()), readGaps(deps.gapsDir()), await deps.loadBank());
   const draft = readDraft(id, deps.cvsDir());
   if (draft) view.draft = { revision: draft.revision, edited: draft.edited, fit: draft.fit };
-  const letter = readLetter(id, deps.lettersDir());
-  if (letter) view.letter = { revision: letter.revision, edited: letter.edited };
   return view;
 }
 
@@ -168,11 +141,6 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       send(res, 200, listSetups(deps));
       return true;
     }
-    if (path === "/api/cv/motivations" && req.method === "GET") {
-      send(res, 200, listMotivations(deps));
-      return true;
-    }
-    if (await handleLetterApi(req, res, path, deps)) return true;
     if (path === "/api/cv/learn" && req.method === "GET") {
       send(res, 200, listLearn(deps));
       return true;
@@ -273,45 +241,5 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       send(res, 500, { error: e instanceof Error ? e.message : "Request failed." });
     }
   }
-  return true;
-}
-
-/** The letter routes under /api/cv/jobs/<id>/letter and /motivation (roadmap 1.8). */
-async function handleLetterApi(req: IncomingMessage, res: ServerResponse, path: string, deps: CvDeps): Promise<boolean> {
-  const m = path.match(/^\/api\/cv\/jobs\/(JOB-[A-Z0-9-]+)\/(motivation|letter)(?:\/(review|approve|export|sent)|\/export\/(docx|pdf)|\/versions\/(\d+)\/(docx|pdf))?$/);
-  if (!m) return false;
-  const id = m[1]!;
-  const [, , what, step, exportFormat, version, versionFormat] = m;
-  if (what === "motivation") {
-    if (req.method !== "PUT" || step || exportFormat || version) send(res, 405, { error: `${req.method} is not allowed here.` });
-    else {
-      saveMotivation(id, await readJson(req), deps);
-      send(res, 200, letterView(id, deps));
-    }
-    return true;
-  }
-  if (exportFormat || version) {
-    if (req.method !== "GET") send(res, 405, { error: `${req.method} is not allowed here.` });
-    else if (exportFormat) download(res, letterFile(id, exportFormat as "docx" | "pdf", deps), exportFormat as "docx" | "pdf");
-    else download(res, letterVersionDownload(id, Number(version), versionFormat as "docx" | "pdf", deps), versionFormat as "docx" | "pdf");
-    return true;
-  }
-  if (step) {
-    if (req.method !== "POST") {
-      send(res, 405, { error: `${req.method} is not allowed here.` });
-      return true;
-    }
-    const body = await readJson(req);
-    if (step === "review") await reviewLetter(id, body, deps);
-    else if (step === "approve") approveLetter(id, body, deps);
-    else if (step === "export") await exportLetter(id, body, deps);
-    else markLetterSent(id, body, deps);
-    send(res, 200, letterView(id, deps));
-    return true;
-  }
-  if (req.method === "GET") send(res, 200, letterView(id, deps));
-  else if (req.method === "POST") send(res, 201, await draftLetter(id, await readJson(req), deps));
-  else if (req.method === "PUT") send(res, 200, saveLetter(id, await readJson(req), deps));
-  else send(res, 405, { error: `${req.method} is not allowed here.` });
   return true;
 }

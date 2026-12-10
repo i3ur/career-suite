@@ -43,9 +43,8 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 7. **Give the files.** Run `cv file <JOB-id> pdf --json` and `cv file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. When the export copied the files, also give the copies in `applications/<folder>/` as links: they already have that name. Ask the user to open the PDF and look at it.
    - The files are the last export. Check that `export.revision` (in `draft show --json`) is `draft.revision`; if not, the files are an older revision: export again (step 6).
 8. **Next.**
-   - A cover letter, if the job needs one: step 9 of `apply`, the `letter` skill.
    - Then the user submits the application on the employer's site. Never do it yourself.
-   - When the user says it was sent: step 11 of `apply`, the `mark-sent` skill. Do not run `cv sent` from this skill.
+   - When the user says it was sent: step 10 of `apply`, the `mark-sent` skill. Do not run `cv sent` from this skill.
 
 ## Rules
 

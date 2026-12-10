@@ -85,8 +85,8 @@ export const PRODUCTS: readonly Product[] = [
   },
   {
     id: "cv-letters",
-    name: "CV and Letters",
-    description: "A CV and cover letter for a job, built only from Claims that match it. Now: save a job and see its fit.",
+    name: "CV",
+    description: "A CV for a job, built only from Claims that match it.",
     phase: "Phase 1",
     href: "/cv",
   },

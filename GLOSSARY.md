@@ -1,6 +1,6 @@
 # Career Suite
 
-Tools that collect one person's professional facts into a checked **Evidence Bank** on their own computer, and use those facts: a CV and a cover letter for each **Job Description** are the first such use.
+Tools that collect one person's professional facts into a checked **Evidence Bank** on their own computer, and use those facts: a CV for each **Job Description** is the first such use.
 
 ## Language
 
@@ -19,7 +19,7 @@ The plain, exact text of what a **Claim** says is true; no **Wording** may say m
 _Avoid_: description
 
 **Wording**:
-One approved way to say a **Claim** on a CV or letter; the first one is the default.
+One approved way to say a **Claim** on a CV; the first one is the default.
 _Avoid_: phrasing, bullet text
 
 **Note**:
@@ -57,7 +57,7 @@ A CV for a **JD** or a **Setup**, where each line is a **Wording** of the **Clai
 _Avoid_: CV file, resume
 
 **Revision**:
-One saved state of a **Draft** or **Letter**; every save makes a new one.
+One saved state of a **Draft**; every save makes a new one.
 _Avoid_: version
 
 **Review**:
@@ -70,17 +70,10 @@ The model in a **Review** that reads each line next to its **Claims** and flags 
 The recipe for a generic CV that is not for one **JD**: its **Claims** in order and its headline.
 _Avoid_: template, generic target
 
-**Motivation**:
-Why the person wants a **JD**'s position, in their own words; the source of a **Letter**.
-
-**Letter**:
-A cover letter for a **JD**, where each paragraph cites the **Motivation** or **Claims**.
-_Avoid_: cover note
-
 **Application**:
-One **JD** the person applied to, with the CV and **Letter** they sent.
+One **JD** the person applied to, with the CV they sent.
 _Avoid_: submission
 
 **Data folder**:
-The private folder outside this repo that holds the **Evidence Bank**, **JDs**, **Drafts** and **Letters**.
+The private folder outside this repo that holds the **Evidence Bank**, **JDs** and **Drafts**.
 _Avoid_: career-data, data repo

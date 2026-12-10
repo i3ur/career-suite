@@ -10,7 +10,6 @@ export * from "./cv-review.ts";
 export * from "./cv-export.ts";
 export * from "./cv-setup.ts";
 export * from "./cv-version.ts";
-export * from "./letter.ts";
 export * from "./learn.ts";
 export * from "./skills.ts";
 export { splitLines } from "./text.ts";

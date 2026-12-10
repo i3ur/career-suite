@@ -1,6 +1,6 @@
-# CV and Letters
+# CV
 
-Makes a CV and a cover letter for a job description (JD) from the Evidence Bank. Every line cites the Claims it comes from. Open it with `npm start`, then CV and Letters on the home page (`/cv`). Agents use the same functions through `npm run cv`.
+Makes a CV for a job description (JD) from the Evidence Bank. Every line cites the Claims it comes from. Open it with `npm start`, then CV on the home page (`/cv`). Agents use the same functions through `npm run cv`.
 
 The steps, from JD to sent CV, are in the [root README](../../README.md#how-a-cv-is-made). Words in bold are in [GLOSSARY.md](../../GLOSSARY.md).
 
@@ -54,15 +54,6 @@ A code finding always blocks approval. A judge flag blocks unless you tick "I di
 
 A generic CV (`/cv/SETUP-…/draft`) is drafted from a **Setup** in `cvs/setups/`: its Claims, in order, and its headline. It goes through the same review, approval and export.
 
-### Cover letters
-
-From a JD's page (`/cv/JOB-…/letter`):
-
-1. **Motivation**: why you want this job, in your own words. Saved as `motivations/MOT-<job>.md` (not in the bank). Past motivations are listed at `/cv/motivations`, to reuse.
-2. **Draft letter**: one model call (Opus unless `LETTER_MODEL` says otherwise) writes 3 to 5 paragraphs from the motivation and the Claims the fit allows, under the CV's wording rules. The app adds your header, the greeting, "Best regards," and your name. Saved as `letters/LETTER-<job>.md`: one paragraph per line, each citing `MOT-<job>` and/or Claims. Prompt: `packages/core/skills/letter/rules.md` ("## Writer instructions").
-3. **Review**: the CV's code check and judge. Every paragraph cites a source, except the greeting, sign-off, name and one short polite sentence with no number or name. The judge also reads the motivation and flags a reason or fact it doesn't give.
-4. **Approve, export, mark sent** work as for a CV, under `letters/`. The PDF downloads as `<Name>_<Company>_<Title>_Letter.pdf`.
-
 ### Learn from sent CVs
 
 `/cv/learn`: when two sent CVs reword the same Claim the same way by hand, it proposes that wording as the Claim's new first Wording.
@@ -88,13 +79,13 @@ It scores 22 rules in five parts (top, Skills, recent roles, earlier roles, whol
 `npm run cv -- <command>` (`src/cli.ts`). You don't type these: skills run them when you ask in chat.
 
 - Every API route has a command that calls the same function, so the gates and messages are the page's. `test/cli-parity.test.ts` fails when a route has no command.
-- Commands: `jobs`, `job`, `setups`, `draft show|new|save|summary`, `review`, `templates`, `export`, `file`, `approve`, `sent`, `version-file`, `applications`, `motivations`, `motivation save`, `letter show|new|save|review|approve|export|sent|file|version-file`, `learn`, `learn accept|decline`, `critique`.
+- Commands: `jobs`, `job`, `setups`, `draft show|new|save|summary`, `review`, `templates`, `export`, `file`, `approve`, `sent`, `version-file`, `applications`, `learn`, `learn accept|decline`, `critique`.
 - Every command takes `--json` and prints what the page gets.
-- `draft show` and `letter show` add `next`: the next step (`review` → `fix` or `approve` → `export` → `sent` → `done`) and why. Any save makes a new revision and starts again at `review`.
+- `draft show` adds `next`: the next step (`review` → `fix` or `approve` → `export` → `sent` → `done`) and why. Any save makes a new revision and starts again at `review`.
 - `draft show --edit` prints the body that `draft save --file` takes back.
 - `approve`, `sent` and `learn accept|decline` are your decisions. They refuse without `--confirmed-by-user`. An agent passes it only after you say yes in chat, for that revision.
 
-A Claude Code hook (`src/draft-guard.ts`) blocks Edit and Write on the data folder's `cvs/`, `letters/` and `motivations/`, so every change goes through `draft save`, `letter save` or `motivation save` and the review sees it. It does not catch writes from the shell.
+A Claude Code hook (`src/draft-guard.ts`) blocks Edit and Write on the data folder's `cvs/`, so every change goes through `draft save` and the review sees it. It does not catch writes from the shell.
 
 ## Skills
 
@@ -108,8 +99,7 @@ In `packages/core/skills/<name>/SKILL.md`:
 | `bank-wording` | Writes Wordings and asks you to approve them. |
 | `cv-draft`, `cv-edit`, `cv-export` | Draft and review; change the draft; approve and export. |
 | `cv-critique` | A critique, only when you ask. |
-| `letter` | Asks for your motivation, then drafts, reviews and exports the letter. |
-| `mark-sent` | Marks the CV and letter sent after you sent them. |
+| `mark-sent` | Marks the CV sent after you sent it. |
 | `cv-learn` | Shows proposed Wordings from sent CVs. The bank changes only on your yes. |
 
 ## API
@@ -118,7 +108,6 @@ Under `/api/cv` (`src/api.ts`). Writes are accepted only from the page itself.
 
 - JDs: `GET /jobs`, `POST /jobs {posting, title?, company?}`, `GET /jobs/<id>`, `POST /jobs/<id>/check {model?}`.
 - CV: `GET|POST|PUT /jobs/<id>/draft`, `POST /jobs/<id>/review|approve|export|sent`.
-- Letters: `GET /motivations`, `PUT /jobs/<id>/motivation {text}`, `GET|POST|PUT /jobs/<id>/letter`, `POST /jobs/<id>/letter/review|approve|export|sent`, `GET /jobs/<id>/letter/export/docx|pdf`.
 - Learn: `GET /learn`, `POST /learn/<L-id>/accept|decline`.
 - Other: `GET /setups`, `GET /applications`.
 - A generic CV's routes are the same under `/setups/<SETUP-id>/`.

@@ -1,8 +1,8 @@
 /**
  * `npm start`: serves the home screen at http://127.0.0.1:5170 and opens it.
  * One process: a small JSON API under /api (the CV app's under /api/cv, the
- * Evidence Bank's under /api/bank), and Vite for the pages: home at /, CV and
- * Letters at /cv, Evidence Bank at /bank (it reloads
+ * Evidence Bank's under /api/bank), and Vite for the pages: home at /, CV at
+ * /cv, Evidence Bank at /bank (it reloads
  * the page when you change its code). `npm start` runs it under `tsx watch`,
  * which restarts it when server code changes (SIGTERM): tools it started keep
  * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP) or

@@ -71,8 +71,6 @@ export function exportFileName(
   draft: Pick<CvDraft, "header">,
   job: { title: string; company?: string },
   format: ExportFormat,
-  /** "Letter" for a cover letter (roadmap 1.8), as Career Tracker named it. */
-  kind: "CV" | "Letter" = "CV",
 ): string {
   const words = (s: string) =>
     s
@@ -82,7 +80,7 @@ export function exportFileName(
       .replace(/^_+|_+$/g, "");
   const name = draft.header[0]?.text ?? "";
   const parts = [name, job.company ?? "", job.title].map(words).filter(Boolean);
-  return `${[...parts, kind].join("_")}.${format}`;
+  return `${[...parts, "CV"].join("_")}.${format}`;
 }
 
 const ORDER = ["cv", "revision", "template", "exported", "application", "copied"] as const;
@@ -92,7 +90,7 @@ const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
 export function exportToEntity(e: CvExport): EntityFile {
   return {
     id: e.id,
-    kind: e.cv.startsWith("LETTER-") ? "letter-export" : "cv-export",
+    kind: "cv-export",
     fields: {
       cv: e.cv,
       revision: String(e.revision),
@@ -120,7 +118,7 @@ export function readExport(jobId: string, dir: string = cvsDir()): CvExport | un
   const path = join(dir, `${cvExportId(jobId)}.md`);
   if (!existsSync(path)) return undefined;
   const entity = parseEntityFile(readFileSync(path, "utf8"));
-  return entity.kind === "cv-export" || entity.kind === "letter-export" ? entityToExport(entity) : undefined;
+  return entity.kind === "cv-export" ? entityToExport(entity) : undefined;
 }
 
 export function writeExport(e: CvExport, dir: string = cvsDir()): string {

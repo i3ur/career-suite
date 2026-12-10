@@ -9,29 +9,16 @@ import type { Feedback } from "./feedback.ts";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft } from "./export.ts";
 import { decideLearn, listLearn } from "./learn.ts";
-import {
-  approveLetter,
-  draftLetter,
-  exportLetter,
-  letterFile,
-  letterVersionDownload,
-  letterView,
-  listMotivations,
-  markLetterSent,
-  reviewLetter,
-  saveLetter,
-  saveMotivation,
-} from "./letter.ts";
 import { approveDraft, listApplications, markSent, versionDownload } from "./lifecycle.ts";
-import { draftNext, letterNext } from "./next.ts";
+import { draftNext } from "./next.ts";
 import { reviewSavedDraft } from "./review.ts";
-import type { DraftEdit, DraftView, LearnResponse, LetterEdit, LetterView } from "./view.ts";
+import type { DraftEdit, DraftView, LearnResponse } from "./view.ts";
 
 /**
  * npm run cv -- <command>: the CV app's actions without the page or the
  * server, for agents (skills). Each command calls the same function as its
  * route in api.ts, so the gates and messages are the app's. --json prints one
- * JSON value: the same one the page gets, plus `next` on draft and letter views.
+ * JSON value: the same one the page gets, plus `next` on draft views.
  *
  * approve, sent, claim add and learn accept/decline are the user's own
  * decisions. They need --confirmed-by-user, and an agent passes it only after
@@ -100,7 +87,7 @@ function format(value: string | undefined): "docx" | "pdf" {
   return value;
 }
 
-/** The edit file: the body the page sends to save, `{revision, draft}` or `{revision, letter}`. */
+/** The edit file: the body the page sends to save, `{revision, draft}`. */
 function readEdit(v: Values): Record<string, unknown> {
   if (!v.file) throw new GapError("Say which edit file: --file edit.json (make one with show --edit).", 400);
   let body: unknown;
@@ -136,11 +123,6 @@ export function draftEdit(view: DraftView): { revision: number; draft: DraftEdit
   };
 }
 
-export function letterEdit(view: LetterView): { revision: number; letter: LetterEdit } {
-  if (!view.letter) throw new GapError("This job has no letter yet.", 404);
-  return { revision: view.letter.revision, letter: { header: view.letter.header, body: view.letter.body } };
-}
-
 function draftResult(view: DraftView, done?: string) {
   const next = draftNext(view);
   const errors = view.issues.filter((i) => i.level === "error").length;
@@ -164,19 +146,6 @@ function mustDraft(target: string, deps: CvDeps): DraftView {
   const view = loadDraft(target, deps);
   if (!view) throw new GapError(`${target} has no draft yet.`, 404);
   return view;
-}
-
-function letterResult(view: LetterView, done?: string) {
-  const next = letterNext(view);
-  return {
-    json: { ...view, next },
-    text: [
-      ...(done ? [done] : []),
-      `${view.job.id}  ${view.title}${view.letter ? `  letter revision ${view.letter.revision}` : "  no letter yet"}${view.motivation ? "" : ", no motivation yet"}`,
-      ...(view.letter ? [`${view.issues.length} code-check findings.`] : []),
-      `Next: ${next.step}. ${next.reason}`,
-    ],
-  };
 }
 
 function learnResult(r: LearnResponse) {
@@ -206,7 +175,7 @@ export const COMMANDS: Command[] = [
   {
     name: "job",
     args: "<JOB-id>",
-    about: "a job, its fit view, and whether it has a draft and a letter",
+    about: "a job, its fit view, and whether it has a draft",
     routes: ["GET /api/cv/jobs/:job"],
     run: async ({ args, deps }) => {
       const view = await loadJobView(args[0]!, deps);
@@ -216,7 +185,6 @@ export const COMMANDS: Command[] = [
         text: [
           `${view.job.id}  ${view.job.title}${view.job.company ? ` (${view.job.company})` : ""}`,
           view.draft ? `CV draft: revision ${view.draft.revision}` : "No CV draft yet.",
-          view.letter ? `Letter: revision ${view.letter.revision}` : "No letter yet.",
         ],
       };
     },
@@ -373,118 +341,6 @@ export const COMMANDS: Command[] = [
     },
   },
   {
-    name: "motivations",
-    args: "",
-    about: "every saved motivation, to reuse from",
-    routes: ["GET /api/cv/motivations"],
-    run: ({ deps }) => {
-      const r = listMotivations(deps);
-      return { json: r, text: r.motivations.map((m) => `${m.job}  ${m.title}  edited ${m.edited}`) };
-    },
-  },
-  {
-    name: "motivation save",
-    args: "<JOB-id> --file text.md | --text TEXT",
-    about: "save why the user wants this job, in the user's words",
-    routes: ["PUT /api/cv/jobs/:job/motivation"],
-    writes: true,
-    run: ({ args, values, deps }) => {
-      const text = values.file ? readFileSync(values.file, "utf8") : values.text;
-      saveMotivation(args[0]!, { text }, deps);
-      return letterResult(letterView(args[0]!, deps), "Motivation saved.");
-    },
-  },
-  {
-    name: "letter show",
-    args: "<JOB-id> [--edit]",
-    about: "the motivation, the letter, its checks and next step; --edit prints it as the edit file letter save takes",
-    routes: ["GET /api/cv/jobs/:job/letter"],
-    run: ({ args, values, deps }) => {
-      const view = letterView(args[0]!, deps);
-      if (values.edit) {
-        const edit = letterEdit(view);
-        return { json: edit, text: [JSON.stringify(edit, null, 2)] };
-      }
-      return letterResult(view);
-    },
-  },
-  {
-    name: "letter new",
-    args: "<JOB-id> [--replace] [--relocation] [--model M]",
-    about: "the agent drafts the letter from the motivation and the fit (model call)",
-    routes: ["POST /api/cv/jobs/:job/letter"],
-    writes: true,
-    run: async ({ args, values, deps }) => letterResult(await draftLetter(args[0]!, { replace: values.replace, relocation: values.relocation, model: values.model }, deps), "Drafted."),
-  },
-  {
-    name: "letter save",
-    args: "<JOB-id> --file edit.json [--revision N]",
-    about: "save edits: the file is letter show --edit's output, changed",
-    routes: ["PUT /api/cv/jobs/:job/letter"],
-    writes: true,
-    run: ({ args, values, deps }) => letterResult(saveLetter(args[0]!, readEdit(values), deps), "Saved."),
-  },
-  {
-    name: "letter review",
-    args: "<JOB-id> [--model M]",
-    about: "code check and judge on the saved letter (model call)",
-    routes: ["POST /api/cv/jobs/:job/letter/review"],
-    writes: true,
-    run: async ({ args, values, deps }) => {
-      const r = await reviewLetter(args[0]!, { model: values.model }, deps);
-      return letterResult(letterView(args[0]!, deps), `Reviewed revision ${r.revision}: ${r.result} (${r.code.length} code, ${r.judge.length} judge).`);
-    },
-  },
-  {
-    name: "letter approve",
-    args: "<JOB-id> --revision N [--accept AT,…] --confirmed-by-user",
-    about: "approve a reviewed letter revision (the user's decision)",
-    routes: ["POST /api/cv/jobs/:job/letter/approve"],
-    writes: true,
-    user: true,
-    run: ({ args, values, deps }) => {
-      const v = approveLetter(args[0]!, { revision: revision(values), accept: accepted(values) }, deps);
-      return letterResult(letterView(args[0]!, deps), `Approved revision ${v.revision} on ${v.approved}.`);
-    },
-  },
-  {
-    name: "letter export",
-    args: "<JOB-id> [--revision N]",
-    about: "render the approved letter as DOCX and PDF",
-    routes: ["POST /api/cv/jobs/:job/letter/export"],
-    writes: true,
-    run: async ({ args, values, deps }) => {
-      const r = await exportLetter(args[0]!, { revision: revision(values) }, deps);
-      return letterResult(letterView(args[0]!, deps), `Exported revision ${r.revision}.${copiedNote(r)}`);
-    },
-  },
-  {
-    name: "letter sent",
-    args: "<JOB-id> --revision N [--application FOLDER] --confirmed-by-user",
-    about: "mark the exported letter sent; keeps its files (the user's decision)",
-    routes: ["POST /api/cv/jobs/:job/letter/sent"],
-    writes: true,
-    user: true,
-    run: ({ args, values, deps }) => {
-      const v = markLetterSent(args[0]!, { revision: revision(values), application: values.application }, deps);
-      return letterResult(letterView(args[0]!, deps), `Marked revision ${v.revision} sent on ${v.sent}${v.application ? `; PDF copied to applications/${v.application}` : ""}.`);
-    },
-  },
-  {
-    name: "letter file",
-    args: "<JOB-id> docx|pdf",
-    about: "path of the exported letter",
-    routes: ["GET /api/cv/jobs/:job/letter/export/docx", "GET /api/cv/jobs/:job/letter/export/pdf"],
-    run: ({ args, deps }) => fileResult(letterFile(args[0]!, format(args[1]), deps)),
-  },
-  {
-    name: "letter version-file",
-    args: "<JOB-id> <N> docx|pdf",
-    about: "path of a sent letter revision's file",
-    routes: ["GET /api/cv/jobs/:job/letter/versions/:n/docx", "GET /api/cv/jobs/:job/letter/versions/:n/pdf"],
-    run: ({ args, deps }) => fileResult(letterVersionDownload(args[0]!, Number(args[1]), format(args[2]), deps)),
-  },
-  {
     name: "learn",
     args: "",
     about: "open wording proposals from sent CVs",
@@ -608,7 +464,7 @@ export async function runCv(argv: string[], deps: CvCliDeps = defaultCvDeps, io:
   }
   const values = parsed.values as Values;
   const words = parsed.positionals;
-  // The longest command name that starts the words: "letter show" before "letter".
+  // The longest command name that starts the words: "draft show" before "draft".
   const command = [...COMMANDS]
     .sort((a, b) => b.name.length - a.name.length)
     .find((c) => c.name.split(" ").every((w, i) => words[i] === w));

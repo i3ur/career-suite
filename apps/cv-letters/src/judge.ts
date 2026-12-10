@@ -11,7 +11,7 @@ import { z } from "zod";
  *
  * The judge's system prompt is read from packages/core/skills/cv-draft/rules.md
  * ("## Judge instructions"); the request around it (schema, line choice,
- * prompt wrappers) stays here. The letter judge in letter.ts is made from it.
+ * prompt wrappers) stays here.
  */
 
 export const JUDGE_INSTRUCTIONS = readSkillRules("cv-draft", ["Judge instructions"])["Judge instructions"];

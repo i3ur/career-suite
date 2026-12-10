@@ -9,18 +9,16 @@ let scratch: string;
 
 beforeAll(() => {
   data = mkdtempSync(join(tmpdir(), "draft-guard-data-"));
-  for (const dir of ["cvs/reviews", "cvs/versions", "letters", "motivations", "bank/claims", "applications/acme/job"]) mkdirSync(join(data, dir), { recursive: true });
+  for (const dir of ["cvs/reviews", "cvs/versions", "bank/claims", "applications/acme/job"]) mkdirSync(join(data, dir), { recursive: true });
   writeFileSync(join(data, "cvs", "CV-ACME.md"), "draft\n");
   scratch = mkdtempSync(join(tmpdir(), "draft-guard-scratch-"));
 });
 
 describe("guardMessage", () => {
-  it("blocks drafts, reviews, versions, letters and motivations", () => {
+  it("blocks drafts, reviews and versions", () => {
     expect(guardMessage(join(data, "cvs", "CV-ACME.md"), data)).toBe(GUARD_MESSAGE);
     expect(guardMessage(join(data, "cvs", "reviews", "CV-ACME.json"), data)).toBe(GUARD_MESSAGE);
     expect(guardMessage(join(data, "cvs", "versions", "CV-ACME-r3.md"), data)).toBe(GUARD_MESSAGE);
-    expect(guardMessage(join(data, "letters", "Letter-ACME.md"), data)).toBe(GUARD_MESSAGE);
-    expect(guardMessage(join(data, "motivations", "MOT-JOB-ACME.md"), data)).toBe(GUARD_MESSAGE);
   });
 
   it("blocks a new file in a folder that does not exist yet", () => {
@@ -58,7 +56,7 @@ describe("runGuard", () => {
     const env = { CAREER_DATA: data };
     expect(runGuard(hook({ tool_name: "Edit", tool_input: { file_path: join(data, "cvs", "CV-ACME.md") } }), env, (s) => errs.push(s))).toBe(2);
     expect(errs).toEqual([GUARD_MESSAGE]);
-    expect(runGuard(hook({ tool_name: "NotebookEdit", tool_input: { notebook_path: join(data, "letters", "x.ipynb") } }), env, () => {})).toBe(2);
+    expect(runGuard(hook({ tool_name: "NotebookEdit", tool_input: { notebook_path: join(data, "cvs", "x.ipynb") } }), env, () => {})).toBe(2);
     expect(runGuard(hook({ tool_name: "Write", tool_input: { file_path: join(scratch, "x.md") } }), env, () => {})).toBe(0);
   });
 

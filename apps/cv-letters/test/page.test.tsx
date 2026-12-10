@@ -165,23 +165,6 @@ describe("CV page", () => {
   });
 });
 
-describe("letter pages (roadmap 1.8)", () => {
-  test("routes /cv/JOB-…/letter and /cv/motivations", async () => {
-    const { letterJobFromPath } = await import("../src/client/CvApp.tsx");
-    expect(letterJobFromPath("/cv/JOB-ACME-LEAD/letter")).toBe("JOB-ACME-LEAD");
-    expect(letterJobFromPath("/cv/SETUP-X/letter")).toBeUndefined();
-    expect(jobIdFromPath("/cv/JOB-ACME-LEAD/letter")).toBeUndefined();
-    expect(renderToStaticMarkup(<CvApp pathname="/cv/motivations" />)).toContain("Motivations");
-    expect(renderToStaticMarkup(<CvApp pathname="/cv/JOB-ACME-LEAD/letter" />)).toContain("Cover letter");
-    expect(renderToStaticMarkup(<CvApp pathname="/cv" />)).toContain("Your past motivations");
-  });
-
-  test("a motivation splits into passages at blank lines", async () => {
-    const { passages } = await import("../src/client/LetterPage.tsx");
-    expect(passages("First  reason.\nSame passage.\n\n\nSecond reason.\n")).toEqual(["First reason. Same passage.", "Second reason."]);
-  });
-});
-
 test("learn page (roadmap 1.9): routed at /cv/learn and linked from /cv", async () => {
   const { proposalOrigin } = await import("../src/client/LearnPage.tsx");
   expect(renderToStaticMarkup(<CvApp pathname="/cv/learn" />)).toContain("Learn from sent CVs");

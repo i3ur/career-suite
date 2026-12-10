@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { readVersion, writeFit, writeJob } from "@career/core";
 import { expect, test } from "vitest";
 import { runCv, type CvCliDeps } from "../src/cli.ts";
-import { letterLinesToJudge } from "../src/letter.ts";
 import { deps, fit, job } from "./helpers.ts";
 
 /** Runs one command, as `npm run cv -- …` would. */
@@ -109,54 +108,6 @@ test("a CV from draft to sent: --json views with next, --edit round trip, the ap
   expect((await cv(d, "jobs", "--json")).json().jobs.map((j: { id: string }) => j.id)).toEqual([job.id]);
   expect((await cv(d, "templates", "--json")).json()).toMatchObject({ default: "ats" });
   expect((await cv(d, "setups", "--json")).json()).toEqual({ setups: [] });
-});
-
-test("a letter from motivation to sent", async () => {
-  const d: CvCliDeps = {
-    ...deps(),
-    writer: async () => ({
-      paragraphs: [
-        { text: "I want to make Acme's checkout faster.", cites: ["MOTIVATION"] },
-        { text: "I wrote Go services at Acme.", cites: ["CLM-GO-01"] },
-      ],
-      model: "fake",
-    }),
-    letterJudge: async (l, b) => ({ findings: [], judged: letterLinesToJudge(l, b).length, model: "fake" }),
-  };
-  writeJob(job, d.jobsDir());
-
-  expect((await cv(d, "letter", "show", job.id, "--json")).json().next).toEqual({
-    step: "check",
-    reason: "Check the fit first: a letter uses only the Claims the check matched.",
-  });
-  writeFit(fit, d.fitsDir());
-  expect((await cv(d, "letter", "show", job.id, "--json")).json().next.step).toBe("motivation");
-  expect((await cv(d, "letter", "new", job.id)).err).toBe("Write your motivation for this job first: the letter starts from it.");
-  expect((await cv(d, "motivation", "save", job.id, "--text", " ")).err).toBe("Write why you want this job first.");
-  const mot = (await cv(d, "motivation", "save", job.id, "--file", file("mot.md", "I want to make Acme's checkout faster.\n"), "--json")).json();
-  expect(mot.motivation.text).toBe("I want to make Acme's checkout faster.");
-  expect(mot.next.step).toBe("draft");
-  expect((await cv(d, "motivations", "--json")).json().motivations.map((m: { job: string }) => m.job)).toEqual([job.id]);
-
-  const drafted = (await cv(d, "letter", "new", job.id, "--json")).json();
-  expect(drafted.letter.revision).toBe(1);
-  const edit = (await cv(d, "letter", "show", job.id, "--edit", "--json")).json();
-  expect(Object.keys(edit)).toEqual(["revision", "letter"]);
-  expect(Object.keys(edit.letter)).toEqual(["header", "body"]);
-  const saved = (await cv(d, "letter", "save", job.id, "--file", file("letter.json", edit), "--json")).json();
-  expect(saved.letter.revision).toBe(2);
-
-  expect((await cv(d, "letter", "review", job.id, "--json")).json().next).toEqual({
-    step: "approve",
-    user: true,
-    reason: "Revision 2 has a clean review: the user may approve it.",
-  });
-  expect((await cv(d, "letter", "approve", job.id, "--revision", "2")).code).toBe(1);
-  expect((await cv(d, "letter", "approve", job.id, "--revision", "2", "--confirmed-by-user", "--json")).json().next.step).toBe("export");
-  expect((await cv(d, "letter", "export", job.id, "--json")).json().next.step).toBe("sent");
-  expect((await cv(d, "letter", "file", job.id, "docx", "--json")).json().name).toBe("Ada_Example_Acme_Lead_Letter.docx");
-  expect((await cv(d, "letter", "sent", job.id, "--revision", "2", "--confirmed-by-user", "--json")).json().next.step).toBe("done");
-  expect((await cv(d, "letter", "version-file", job.id, "2", "pdf", "--json")).json().name).toBe("Ada_Example_Acme_Lead_Letter_r2.pdf");
 });
 
 test("learn: listing is free; accept and decline are the user's", async () => {

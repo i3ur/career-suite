@@ -4,14 +4,12 @@ import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, 
 import { api, CV_BASE } from "./api.ts";
 import { DraftPage } from "./DraftPage.tsx";
 import { LearnPage } from "./LearnPage.tsx";
-import { LetterPage, MotivationsPage } from "./LetterPage.tsx";
 
 /**
- * CV and Letters at /cv: job intake (save a posting) and the fit view of a
+ * CV at /cv: job intake (save a posting) and the fit view of a
  * saved job at /cv/<JOB-id>, and its CV draft at /cv/<JOB-id>/draft (roadmap 1.4).
  * Generic CVs (roadmap 1.7) have no job: /cv/<SETUP-id>/draft drafts one from
- * a saved setup in cvs/setups/. A job's cover letter (roadmap 1.8) is at
- * /cv/<JOB-id>/letter, and every saved motivation at /cv/motivations.
+ * a saved setup in cvs/setups/.
  */
 
 export { CV_BASE };
@@ -19,7 +17,7 @@ export { CV_BASE };
 export function cvNav(current: "home" | "cv"): NavItem[] {
   return [
     { label: "Home", href: "/", current: current === "home" },
-    { label: "CV and Letters", href: CV_BASE, current: current === "cv" },
+    { label: "CV", href: CV_BASE, current: current === "cv" },
   ];
 }
 
@@ -130,7 +128,7 @@ function JobList() {
   }, []);
 
   return (
-    <Page title="CV and Letters" description="Save a job, check which of your Claims match it, then draft and edit its CV.">
+    <Page title="CV" description="Save a job, check which of your Claims match it, then draft and edit its CV.">
       <Section title="New job">
         <Intake
           onSaved={(id, created) => {
@@ -181,11 +179,6 @@ function JobList() {
             ]}
           />
         )}
-      </Section>
-      <Section title="Cover letters">
-        <p className="cv-muted">
-          A letter starts from your motivation for the job. Open a saved job, then Cover letter. <a href={`${CV_BASE}/motivations`}>Your past motivations</a>
-        </p>
       </Section>
       <Section title="Learn from sent CVs">
         <p className="cv-muted">
@@ -367,20 +360,6 @@ function JobPage({ id }: { id: string }) {
               </Button>
             </Card>
           </Section>
-          <Section title="Cover letter">
-            <Card>
-              {view.letter ? (
-                <p>
-                  Revision {view.letter.revision}, edited {view.letter.edited}
-                </p>
-              ) : (
-                <p className="cv-muted">No letter yet. You write your motivation for this job; the agent drafts the letter from it and the Claims below.</p>
-              )}
-              <Button variant="primary" href={`${CV_BASE}/${job.id}/letter`}>
-                {view.letter ? "Open the letter" : "Write a letter"}
-              </Button>
-            </Card>
-          </Section>
           <Section title="Claims a CV for this job may use">
             <Card>
               <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these.</p>
@@ -409,21 +388,11 @@ export function draftJobFromPath(pathname: string): string | undefined {
   return pathname.match(/^\/cv\/((?:JOB|SETUP)-[A-Z0-9-]+)\/draft\/?$/)?.[1];
 }
 
-/** The job id in a /cv/<JOB-id>/letter path, if any. */
-export function letterJobFromPath(pathname: string): string | undefined {
-  return pathname.match(/^\/cv\/(JOB-[A-Z0-9-]+)\/letter\/?$/)?.[1];
-}
-
 export function CvApp({ pathname }: { pathname: string }) {
   const id = jobIdFromPath(pathname);
   const draft = draftJobFromPath(pathname);
-  const letter = letterJobFromPath(pathname);
   const page = /^\/cv\/learn\/?$/.test(pathname) ? (
     <LearnPage />
-  ) : /^\/cv\/motivations\/?$/.test(pathname) ? (
-    <MotivationsPage />
-  ) : letter ? (
-    <LetterPage id={letter} />
   ) : draft ? (
     <DraftPage id={draft} />
   ) : id ? (

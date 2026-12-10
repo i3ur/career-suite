@@ -5,13 +5,13 @@ import { KIND_INFO, KINDS, SOURCES_FOLDER } from "./bank-v2/kinds.ts";
 import { writeBankFile } from "./bank-v2/write.ts";
 
 /** Folders the apps write into, at the top of a data folder. */
-export const DATA_FOLDERS = ["applications", "cv-letters", "cvs", "fits", "gaps", "jobs", "letters", "library", "motivations"] as const;
+export const DATA_FOLDERS = ["applications", "cv-letters", "cvs", "fits", "gaps", "jobs", "library"] as const;
 
 export class DataInitError extends Error {}
 
 const README = `# Career data
 
-Data for career-suite: the Evidence Bank (\`bank/\`), jobs, gaps, CVs, letters and applications.
+Data for career-suite: the Evidence Bank (\`bank/\`), jobs, gaps, CVs and applications.
 career-suite holds the code; this folder holds only data. Point career-suite at it with
 \`CAREER_DATA=<this folder>\` or a \`.career-data\` file in career-suite, then run
 \`npm run --silent data-root -- --json\` there to check.

@@ -44,4 +44,4 @@ Approving is the user's decision. An agent passes `--confirmed-by-user` only aft
 
 ## Other formats
 
-JDs and gaps (`jobs.ts`), CV drafts, reviews, exports, setups and versions (`cv-*.ts`), letters (`letter.ts`) and learn proposals (`learn.ts`). See [apps/cv-letters/README.md](../../apps/cv-letters/README.md) for how they are used.
+JDs and gaps (`jobs.ts`), CV drafts, reviews, exports, setups and versions (`cv-*.ts`) and learn proposals (`learn.ts`). See [apps/cv-letters/README.md](../../apps/cv-letters/README.md) for how they are used.

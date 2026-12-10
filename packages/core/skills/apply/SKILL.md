@@ -7,7 +7,7 @@ description: Walk a job application from "I found an opening" to "I sent it", on
 
 The whole flow, in order. Each step has its own skill; this one says which comes next, and when to stop or skip. Do one step at a time and finish it before the next. Tell the user in one line which step you start.
 
-Approvals are the user's only: wordings, the CV, the letter, and what was sent. Never approve for the user, and never write an `approved` field by hand. The user submits the application on the employer's site; you never do.
+Approvals are the user's only: wordings, the CV, and what was sent. Never approve for the user, and never write an `approved` field by hand. The user submits the application on the employer's site; you never do.
 
 ## First, find the data folder
 
@@ -38,9 +38,8 @@ Run `npm run --silent bank -- stats --json`. When `byKind.claim` is 0, the bank 
 | 6 | "Make the CV" | Draft from the fit, run the review | `cv-draft` |
 | 7 | Asks for changes; maybe a critique | Edit; review again until the user is happy | `cv-edit`, `cv-critique` |
 | 8 | Approves the CV | Save the version, export PDF and DOCX | `cv-export` |
-| 9 | Says why this company, if a letter is needed | Save the motivation in the user's words; write and review the letter; the user approves; export | `letter` |
-| 10 | Submits on the employer's site | Nothing | — |
-| 11 | "I sent it", names the application | Mark the CV and letter as sent, linked to the application folder | `mark-sent` |
+| 9 | Submits on the employer's site | Nothing | — |
+| 10 | "I sent it", names the application | Mark the CV as sent, linked to the application folder | `mark-sent` |
 | later | Wants to see what sent CVs teach | Propose new first wordings; accept or decline on the user's yes | `cv-learn` |
 
 ## When to stop or skip
@@ -51,9 +50,8 @@ Run `npm run --silent bank -- stats --json`. When `byKind.claim` is 0, the bank 
 - **Step 4**: skip when the user has no real story behind a gap, or wants to apply as is. Never write a Claim from a guess; only from facts the user tells you. `bank-claim` says when a story is not real evidence. After new or merged Claims: step 5 for each printed Claim that has no approved wording now, then `job-fit` again before step 6.
 - **Step 5**: skip when no Claim the CV will use is missing a wording or has a changed one. Otherwise the CV cannot use those Claims.
 - **Step 7**: the critique (`cv-critique`) runs only on the user's yes. After a review with no code finding, `cv-edit` asks: "Do you want to run a critique?" The user can also ask for it at any time.
-- **Step 9**: skip when the user says no letter is needed. `letter` asks; never skip it on your own. The motivation is the user's words: never invent a reason.
-- **Step 11**: only when the user says it was sent. Marking sent needs the user's yes for those revisions.
-- **Learn**: after step 11, only when there are open proposals and the user wants to look. The bank changes only on the user's yes.
+- **Step 10**: only when the user says it was sent. Marking sent needs the user's yes for those revisions.
+- **Learn**: after step 10, only when there are open proposals and the user wants to look. The bank changes only on the user's yes.
 
 The user can start at any step ("I saved the job already, check the fit"). Find the job with `npm run --silent jobs -- list --json` and go on from there.
 

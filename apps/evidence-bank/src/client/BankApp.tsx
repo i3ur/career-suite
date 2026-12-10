@@ -8,7 +8,7 @@ export function bankNav(): NavItem[] {
   return [
     { label: "Home", href: "/" },
     { label: "Evidence Bank", href: BANK_BASE, current: true },
-    { label: "CV and Letters", href: "/cv" },
+    { label: "CV", href: "/cv" },
   ];
 }
 

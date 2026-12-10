@@ -2,7 +2,7 @@
 
 Checks a job description (JD) against the Evidence Bank. It reads the bank's CV-eligible Claims (`eligibleClaims()`), each with its Role, so it knows which work is current. It gets the JD from text, a URL or a local file, asks the model for a report, and removes citations the model invented.
 
-You can use it in three ways: the CV and Letters page (Check fit), the `npm run jobs` CLI, or the HTTP service.
+You can use it in three ways: the CV page (Check fit), the `npm run jobs` CLI, or the HTTP service.
 
 ## CLI
 

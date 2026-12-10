@@ -36,7 +36,6 @@ test("api.ts has route matchers to check (the parser still reads it)", () => {
   const sources = matchers().map((m) => m.source);
   expect(sources).toContain("/api/cv/jobs");
   expect(sources.some((s) => s.includes("learn"))).toBe(true);
-  expect(sources.some((s) => s.includes("motivation|letter"))).toBe(true);
   expect(sources.length).toBeGreaterThanOrEqual(12);
 });
 
@@ -63,6 +62,6 @@ test("the jobs commands the table names exist in npm run jobs", () => {
 });
 
 test("only claim add, approve, sent and learn accept/decline are the user's, and each one writes", () => {
-  expect(COMMANDS.filter((c) => c.user).map((c) => c.name)).toEqual(["claim add", "approve", "sent", "letter approve", "letter sent", "learn accept", "learn decline"]);
+  expect(COMMANDS.filter((c) => c.user).map((c) => c.name)).toEqual(["claim add", "approve", "sent", "learn accept", "learn decline"]);
   expect(COMMANDS.filter((c) => c.user && !c.writes)).toEqual([]);
 });

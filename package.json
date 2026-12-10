@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Career products: Evidence Bank, CV and Letters, Applications, Self Education, Gap Checker",
+  "description": "Career products: Evidence Bank, CV, Applications, Self Education, Gap Checker",
   "engines": {
     "node": ">=22.18"
   },

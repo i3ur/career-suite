@@ -1,13 +1,13 @@
 import type { CvExport, CvReview } from "@career/core";
-import type { DraftView, LetterView } from "./view.ts";
+import type { DraftView } from "./view.ts";
 
 /**
- * The next step of a CV or letter, read from the same records the app's gates
+ * The next step of a CV, read from the same records the app's gates
  * check (review → approve → export → sent). For agents: it says what to do
  * next and why; the commands still enforce the gates.
  */
 export type NextStep = {
-  step: "check" | "motivation" | "draft" | "review" | "fix" | "approve" | "export" | "sent" | "done";
+  step: "review" | "fix" | "approve" | "export" | "sent" | "done";
   reason: string;
   /** Steps only the user may take: ask in chat first. */
   user?: true;
@@ -37,11 +37,4 @@ function lifecycleNext({ revision, review, export: exported, versions }: Lifecyc
 
 export function draftNext(view: DraftView): NextStep {
   return lifecycleNext({ revision: view.draft.revision, review: view.review, export: view.export, versions: view.versions });
-}
-
-export function letterNext(view: LetterView): NextStep {
-  if (!view.fitChecked) return { step: "check", reason: "Check the fit first: a letter uses only the Claims the check matched." };
-  if (!view.motivation) return { step: "motivation", reason: "Write the user's motivation for this job first: the letter starts from it." };
-  if (!view.letter) return { step: "draft", reason: "The job has a motivation but no letter yet." };
-  return lifecycleNext({ revision: view.letter.revision, review: view.review, export: view.export, versions: view.versions });
 }
