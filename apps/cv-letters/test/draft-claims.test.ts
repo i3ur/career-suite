@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { readDraft, v2, writeFit, writeJob, type Fit } from "@career/core";
 import { expect, test } from "vitest";
 import { runCv, type CvCliDeps } from "../src/cli.ts";
+import { draftCitations } from "../src/draft.ts";
 import { approved, bankV2, deps, entity, fit, job, withServer } from "./helpers.ts";
 
 /**
@@ -122,6 +123,41 @@ test("a new fit that drops a cited Claim: the draft still saves, with a warning;
   expect(clean.review.code).toEqual([]);
   expect(clean.claims["CLM-GO-01"]).toMatchObject({ allowed: true, added: true });
   expect(clean.claims["CLM-GO-01"].kept).toBeUndefined();
+});
+
+test("draftCitations: a Claim a new fit dropped is kept while editing and exporting, never for review or approve", async () => {
+  const d = setup();
+  await cv(d, "draft", "new", job.id);
+  const draft = readDraft(job.id, d.cvsDir())!;
+  const refit: Fit = { ...fit, checked: "2026-12-01", lines: fit.lines.map((l) => ({ ...l, claims: l.claims.filter((c) => c !== "CLM-GO-01") })) };
+  const source = { job, fit: refit };
+
+  const at = (step: "edit" | "review" | "approve" | "export") => draftCitations(step, source, bank, draft);
+  for (const step of ["edit", "review", "approve", "export"] as const) expect(at(step).allowed.has("CLM-GO-01")).toBe(false);
+  expect(at("edit").kept).toEqual(new Set(["CLM-GO-01"]));
+  expect(at("export").kept).toEqual(new Set(["CLM-GO-01"]));
+  expect(at("review").kept).toEqual(new Set());
+  expect(at("approve").kept).toEqual(new Set());
+
+  // Saving an edit keeps what the saved draft cited, not what the edit adds.
+  const edited = { ...draft, skills: [...draft.skills, { text: "Embedded with a partner's team", claims: ["CLM-ACME-EMBED-01"] }] };
+  expect(draftCitations("edit", source, bank, edited, draft).kept).toEqual(new Set(["CLM-GO-01"]));
+});
+
+test("an approved revision still exports after a new fit drops one of its Claims; approving a new one needs the Claim kept on purpose", async () => {
+  const d = setup();
+  await cv(d, "draft", "new", job.id);
+  expect((await cv(d, "review", job.id, "--json")).json().review.code).toEqual([]);
+  expect((await cv(d, "approve", job.id, "--revision", "1", "--confirmed-by-user")).code).toBe(0);
+  writeFit({ ...fit, checked: "2026-12-01", lines: fit.lines.map((l) => ({ ...l, claims: l.claims.filter((c) => c !== "CLM-GO-01") })) }, d.fitsDir());
+
+  const exported = await cv(d, "export", job.id, "--json");
+  expect([exported.code, exported.err]).toEqual([0, ""]);
+
+  const edit = (await cv(d, "draft", "show", job.id, "--edit", "--json")).json();
+  expect((await cv(d, "draft", "save", job.id, "--file", file("again.json", edit), "--json")).json().draft.revision).toBe(2);
+  expect((await cv(d, "review", job.id, "--json")).json().next.step).toBe("fix");
+  expect((await cv(d, "approve", job.id, "--revision", "2", "--confirmed-by-user")).code).toBe(1);
 });
 
 test("the API adds and takes back a Claim for a job's draft", async () => {

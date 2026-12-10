@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   checkDraft,
-  keptClaims,
   cvExportId,
   EXPORT_FORMATS,
   exportFileName,
@@ -19,7 +18,7 @@ import {
   type ExportFormat,
 } from "@career/core";
 import { GapError } from "@career/gap-checker";
-import { draftSource, sourceClaims, type DraftDeps, type DraftSource } from "./draft.ts";
+import { draftCitations, draftSource, type DraftDeps, type DraftSource } from "./draft.ts";
 import { applicationFolder, applicationsRoot, copyToApplication, type ApplicationDeps } from "./application.ts";
 import type { TemplatesResponse } from "./view.ts";
 
@@ -108,9 +107,8 @@ export async function exportSavedDraft(target: string, body: { template?: unknow
     throw new GapError(`Approve revision ${draft.revision} first: export renders only an approved revision.`, 409);
   const source = draftSource(target, deps);
   const bank = deps.readBank();
-  // The revision is approved: a Claim a later fit left out doesn't stop its export.
-  const allowed = sourceClaims(source, bank, draft);
-  const errors = checkDraft(draft, bank, allowed, keptClaims(draft, bank, allowed)).filter((i) => i.level === "error");
+  const { allowed, kept } = draftCitations("export", source, bank, draft);
+  const errors = checkDraft(draft, bank, allowed, kept).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(`Fix the draft before exporting: ${errors.map((e) => e.message).join(" ")}`, 409);
 
   const { templates, default: fallback } = await deps.renderer.templates().catch((e: Error) => {

@@ -1,4 +1,4 @@
-import { cvEligible, formatRoleDate, readSkillRules, summaryCitable, type CvDraft, type DraftLine, type Fit, type Job, type v2 } from "@career/core";
+import { citableIn, cvEligible, formatRoleDate, readSkillRules, summaryCitable, type CvDraft, type DraftLine, type Fit, type Job, type v2 } from "@career/core";
 import { generateStructured, isModelId, type ModelId } from "@career/gap-checker";
 import { z } from "zod";
 import { reviewModel } from "./review.ts";
@@ -118,7 +118,7 @@ const usable = (s: string) => !!s && s.length <= MAX_HEADLINE && !/<!--|-->|\*\*
  * not be saved by hand either keeps the draft's own.
  */
 export function withSummary(draft: CvDraft, written: WrittenSummary, bank: v2.BankV2, allowed: Set<string>): CvDraft {
-  const may = new Set([...allowed, ...summaryCitable(bank)]);
+  const may = citableIn("summary", allowed, summaryCitable(bank));
   const summary: DraftLine[] = written.summary
     .map((s) => ({ text: plain(s.text), claims: [...new Set(s.cites.filter((id) => may.has(id)))] }))
     .filter((l) => l.text && !l.text.includes("<!--") && !l.text.includes("-->"));

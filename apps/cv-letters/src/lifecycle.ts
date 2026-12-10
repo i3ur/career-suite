@@ -17,7 +17,7 @@ import {
   type ExportFormat,
 } from "@career/core";
 import { GapError } from "@career/gap-checker";
-import { draftSource, sourceClaims, type DraftDeps } from "./draft.ts";
+import { draftCitations, draftSource, type DraftDeps } from "./draft.ts";
 import { fileTitle } from "./export.ts";
 
 /**
@@ -72,7 +72,8 @@ export function approveDraft(target: string, body: { revision?: unknown; accept?
     );
   const source = draftSource(target, deps);
   const bank = deps.readBank();
-  const errors = checkDraft(draft, bank, sourceClaims(source, bank, draft)).filter((i) => i.level === "error");
+  const { allowed, kept } = draftCitations("approve", source, bank, draft);
+  const errors = checkDraft(draft, bank, allowed, kept).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(`Fix the draft first: ${errors.map((e) => e.message).join(" ")}`, 409);
 
   const version: CvVersion = {

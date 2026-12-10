@@ -76,6 +76,29 @@ export function sourceClaims(source: DraftSource, bank: v2.BankV2, draft: Pick<C
   return base;
 }
 
+/** A step of a draft's life that checks what its lines cite. */
+export type CitationStep = "edit" | "review" | "approve" | "export";
+
+/**
+ * What a draft may cite at one step. `allowed` is `sourceClaims`. `kept` are
+ * Claims outside it that the saved draft already cites (a new fit dropped
+ * them): editing keeps them with a warning, so a new fit can't make the draft
+ * unsavable, and export lets an approved revision out. Review and approve
+ * keep none: such a Claim blocks until the user adds it on purpose or deletes
+ * its line. `saved` is the draft as saved, when `draft` is an edit of it.
+ */
+export function draftCitations(
+  step: CitationStep,
+  source: DraftSource,
+  bank: v2.BankV2,
+  draft: CvDraft,
+  saved: CvDraft = draft,
+): { allowed: Set<string>; kept: Set<string> } {
+  const allowed = sourceClaims(source, bank, draft);
+  const kept = step === "edit" || step === "export" ? keptClaims(saved, bank, allowed) : new Set<string>();
+  return { allowed, kept };
+}
+
 /** Approved, CV-eligible Claims a draft may not cite yet: what the user can add to it. */
 function addableClaims(bank: v2.BankV2, allowed: Set<string>, cited: Set<string>): { id: string; text: string }[] {
   return [...cvEligible(bank).values()]
@@ -116,8 +139,7 @@ export function draftView(
   exported?: CvExport,
   versions: CvVersion[] = [],
 ): DraftView {
-  const allowed = sourceClaims(source, bank, draft);
-  const kept = keptClaims(draft, bank, allowed);
+  const { allowed, kept } = draftCitations("edit", source, bank, draft);
   const added = new Set(draft.added ?? []);
   const eligible = cvEligible(bank);
   const cited = draftClaims(draft);
@@ -327,9 +349,8 @@ export function saveDraft(target: string, body: { revision?: unknown; draft?: un
   const condensedError = condensedProblem(next);
   if (condensedError) throw new GapError(condensedError, 400);
 
-  const allowed = sourceClaims(source, bank, next);
-  // A Claim the saved draft cites stays citable when a new fit leaves it out: a warning, not a refusal.
-  const errors = checkDraft(next, bank, allowed, keptClaims(old, bank, allowed)).filter((i) => i.level === "error");
+  const { allowed, kept } = draftCitations("edit", source, bank, next, old);
+  const errors = checkDraft(next, bank, allowed, kept).filter((i) => i.level === "error");
   if (errors.length && next.selection === "agent" && !source.setup)
     throw new GapError(
       errors.map((e) => e.message.replace("Not a Claim this job's fit allows", "Not a Claim this CV may print (CV-eligible; relocation only when asked)")).join(" "),
