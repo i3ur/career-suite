@@ -512,7 +512,12 @@ export async function critiqueCv(options: { cv: string; posting: string; model: 
 
 const md = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
-export function critiqueMarkdown(c: Critique, about: { cv: string; job: string; date: string; revision?: number }): string {
+/** `extra` adds front matter lines and sections after the rules (the employer feedback pass). */
+export function critiqueMarkdown(
+  c: Critique,
+  about: { cv: string; job: string; date: string; revision?: number },
+  extra: { front?: string[]; sections?: string[] } = {},
+): string {
   const front = [
     "---",
     `cv: ${about.cv}`,
@@ -522,6 +527,7 @@ export function critiqueMarkdown(c: Critique, about: { cv: string; job: string; 
     `date: ${about.date}`,
     `score: ${c.score}`,
     ...(c.model ? [`model: ${c.model}`] : []),
+    ...(extra.front ?? []),
     "---",
   ];
   const parts = PARTS.map((p) => `| ${PART_NAMES[p]} | ${c.scores[p]} | ${c.ratings[p]} | ${md(c.notes[p])} |`);
@@ -551,5 +557,6 @@ export function critiqueMarkdown(c: Critique, about: { cv: string; job: string; 
     "| --- | --- | --- | --- |",
     ...rules,
     "",
+    ...(extra.sections ?? []),
   ].join("\n");
 }

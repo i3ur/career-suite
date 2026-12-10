@@ -6,5 +6,5 @@
 - The Summary (`src/summary.ts`) is written by a model call from Claims; draft code leaves bullets out of it.
 - A letter's motivation is the user's words: prompts and skills add no reasons to it.
 - After changing `src/judge.ts` or the code check, run `npm run cv:review-eval`.
-- Critique (`src/critique.ts`) holds `RULES`, part weights and the judge prompt; the user's "CV critique rules" doc describes them. Change both together, bump `CRITIQUE_VERSION`, and run `npm run cv:critique-eval` against the user's ratings. Critique runs on demand only, apart from review, approve and export.
+- Critique (`src/critique.ts`) holds `RULES`, part weights and the judge prompt; the user's "CV critique rules" doc describes them. Change both together, bump `CRITIQUE_VERSION`, and run `npm run cv:critique-eval` against the user's ratings. Critique runs on demand only, apart from review, approve and export. Its second pass (`src/feedback.ts`) checks the CV against the user's employer feedback doc (`cv-letters/cv-feedback.md` in the data folder) and has no score; keep it out of `RULES` and the evals, and bump `FEEDBACK_VERSION` when its prompt or format changes.
 - Learn: keep the proposal id format (`L-` + sha1 of `group|wording|claim|norm(value)`), so earlier declines in `applications/learn-decisions.toml` still apply. Accepting writes the bank only on the user's click.

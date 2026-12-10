@@ -5,6 +5,7 @@ import { GapError } from "@career/gap-checker";
 import { defaultCvDeps, listJobs, listSetups, loadJobView, type CvDeps } from "./api.ts";
 import { PART_NAMES, PARTS } from "./critique.ts";
 import { runCritique, type CritiqueOptions } from "./critique-run.ts";
+import type { Feedback } from "./feedback.ts";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft } from "./export.ts";
 import { decideLearn, listLearn } from "./learn.ts";
@@ -44,6 +45,7 @@ type Values = {
   replace: boolean;
   skeleton: boolean;
   "confirmed-by-user": boolean;
+  "no-feedback": boolean;
   revision?: string;
   file?: string;
   text?: string;
@@ -56,7 +58,7 @@ type Values = {
   out?: string;
 };
 
-export type CvCliDeps = CvDeps & { critique?: CritiqueOptions["critique"] };
+export type CvCliDeps = CvDeps & { critique?: CritiqueOptions["critique"]; feedback?: CritiqueOptions["feedback"] };
 
 type Io = { out: (s: string) => void; err: (s: string) => void };
 
@@ -509,12 +511,12 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "critique",
-    args: "<JOB-id | SETUP-id | cv.md> [--revision N] [--posting FILE] [--title T] [--model M] [--out FILE]",
-    about: "on-demand recruiter critique (model call); only when the user asks, never part of review or approve",
+    args: "<JOB-id | SETUP-id | cv.md> [--revision N] [--posting FILE] [--title T] [--model M] [--out FILE] [--no-feedback]",
+    about: "on-demand recruiter critique, then the employer feedback check (model calls); only when the user asks, never part of review or approve",
     routes: [],
     writes: true,
     run: async ({ args, values, deps, io }) => {
-      const { critique, report, out } = await runCritique({
+      const { critique, feedback, report, out } = await runCritique({
         target: args[0]!,
         revision: revision(values),
         posting: values.posting,
@@ -524,23 +526,37 @@ export const COMMANDS: Command[] = [
         cvsDir: deps.cvsDir(),
         jobsDir: deps.jobsDir(),
         today: deps.today(),
+        noFeedback: values["no-feedback"],
         critique: deps.critique,
+        feedback: deps.feedback,
         onStart: (cv, model) => io.err(`Critiquing ${cv} with ${model} …`),
       });
-      if (!out) return { json: { critique, report }, text: [report] };
+      if (!out) return { json: { critique, feedback, report }, text: [report] };
       return {
-        json: { critique, out },
+        json: { critique, feedback, out },
         text: [
           `Score ${critique.score}/10${critique.capped ? " (capped: spelling or grammar)" : ""}`,
           ...PARTS.map((part) => `- ${PART_NAMES[part]}: ${critique.scores[part]} (judge ${critique.ratings[part]})`),
           "Fix first:",
           ...critique.fixes.map((f, i) => `${i + 1}. ${f}`),
+          ...feedbackLines(feedback),
           `Report: ${out}`,
         ],
       };
     },
   },
 ];
+
+/** The employer feedback items that apply and fall short, one line each. */
+export function feedbackLines(f: Feedback | { skipped: string }): string[] {
+  if ("skipped" in f) return [`Employer feedback: not checked (${f.skipped})`];
+  const open = f.findings.filter((x) => x.verdict === "weak" || x.verdict === "missing");
+  const applies = f.findings.filter((x) => x.verdict !== "n/a").length;
+  return [
+    `Employer feedback: ${open.length} of ${applies} applying item${applies === 1 ? "" : "s"} to fix`,
+    ...open.map((x) => `- ${x.item.id} ${x.item.name} (${x.verdict}, ${x.item.kind === "cv" ? "fix in CV" : "career fact"}): ${x.fix || x.why}`),
+  ];
+}
 
 /** How many positional arguments each command takes after its name. */
 function arity(c: Command): number {
@@ -573,6 +589,7 @@ export async function runCv(argv: string[], deps: CvCliDeps = defaultCvDeps, io:
         replace: { type: "boolean", default: false },
         skeleton: { type: "boolean", default: false },
         "confirmed-by-user": { type: "boolean", default: false },
+        "no-feedback": { type: "boolean", default: false },
         revision: { type: "string" },
         file: { type: "string" },
         text: { type: "string" },
