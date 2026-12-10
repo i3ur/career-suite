@@ -119,7 +119,9 @@ TypeScript runs directly with `tsx` and `vitest`. There is no build step.
 npm run check
 ```
 
-This runs the typecheck, the tests, and the Python tests of the renderer and Applications. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
+This runs the typecheck, the tests, and the Python tests of the renderer and Applications.
+
+`npm install` also turns on git hooks that keep personal data out of commits, since this repo is public. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
 
 - [AGENTS.md](AGENTS.md): rules for AI agents that change this repo.
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses.

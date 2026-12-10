@@ -3,6 +3,7 @@
 - README describes each product, its folder and its commands. TypeScript runs directly (tsx, vitest): imports use `.ts` extensions and there is no build step.
 - Run `npm run check` after code changes (typecheck, tests, and the Python tests of cv-render and Applications, which need `uv`). There is no CI.
 - Commit and push only on the user's go-ahead.
+- The repo is public. The `pre-commit` and `commit-msg` hooks (`.githooks/`, on after `npm install`) run `npm run guard`: they refuse personal terms from the data folder (bank identity, contacts, employers, `<data>/public-guard.txt`), secrets, private paths, real emails, documents outside test fixtures, and a commit identity that isn't a no-reply address. Fix the finding; don't skip the hook.
 - The user is not a native English speaker: write to them in plain, short sentences, and ask about facts, not English wording.
 - Approvals belong to the user: wordings, CVs and what was sent. Pass `--confirmed-by-user` (`approve`, `sent`, `claim add`, `learn accept|decline`) only after the user says yes in chat to that revision, Claim or proposal. The `approved` field is written by code only.
 - Personal data lives in the data folder (`CAREER_DATA` or `.career-data`; `npm run --silent data-root` prints it), read at run time only. Tests use the synthetic bank in `packages/core/test/fixtures/sample-bank`.

@@ -15,3 +15,4 @@ export * from "./skills.ts";
 export { splitLines } from "./text.ts";
 /** Bank v2 (format evidence-bank/2): reader, writer, schemas, check and the converter from today's format. */
 export * as v2 from "./bank-v2/index.ts";
+export * from "./public-guard.ts";

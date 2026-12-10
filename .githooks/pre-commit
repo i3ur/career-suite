@@ -1,0 +1,3 @@
+#!/bin/sh
+# This repo is public: refuse commits with personal data (packages/core/src/public-guard.ts).
+exec "$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" "$(git rev-parse --show-toplevel)/packages/core/scripts/public-guard.ts" pre-commit

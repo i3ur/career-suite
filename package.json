@@ -36,7 +36,9 @@
     "applications:report": "cd apps/applications && uv run --quiet python tools/report.py",
     "applications:prep": "cd apps/applications && uv run --quiet python tools/interview_prep_pack.py",
     "applications:test": "cd apps/applications && uv run --quiet python -m unittest discover -s tests",
-    "applications:cv": "cd apps/applications && uv run --quiet python tools/cv_link.py"
+    "applications:cv": "cd apps/applications && uv run --quiet python tools/cv_link.py",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "guard": "tsx packages/core/scripts/public-guard.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
