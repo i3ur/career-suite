@@ -1,0 +1,6 @@
+{
+  "postingsDir": "/absolute/path/to/postings",
+  "postings": [
+    { "id": "example-ai", "group": "ai", "file": "example/AI Engineer at Example.md" }
+  ]
+}

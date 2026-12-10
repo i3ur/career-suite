@@ -95,7 +95,20 @@ function ProductCard({ product, data, controls }: { product: Product; data: Summ
       title={product.name}
       aside={<Badge tone={isBank && data?.bank.ok ? "good" : "neutral"}>{isBank && data?.bank.ok ? "Data ready" : product.phase}</Badge>}
       footer={
-        tool ? (
+        tool && product.href ? (
+          // The page needs the tool behind it: show the tool's state, Start it when it's off, and open the page.
+          <div className="home-today">
+            <span>
+              Needs: <StatusDot on={controls.state(tool.id) === "running"}>{tool.name}</StatusDot>
+            </span>
+            <span className="ck-row">
+              {controls.state(tool.id) !== "running" && <OpenOrStart tool={tool} controls={controls} />}
+              <Button href={product.href} size="sm" variant="primary">
+                Open
+              </Button>
+            </span>
+          </div>
+        ) : tool ? (
           <div className="home-today">
             <span>
               Today: <StatusDot on={controls.state(tool.id) === "running"}>{tool.name}</StatusDot>

@@ -1,8 +1,8 @@
 /**
  * `npm start`: serves the home screen at http://127.0.0.1:5170 and opens it.
  * One process: a small JSON API under /api (the CV app's under /api/cv, the
- * Evidence Bank's under /api/bank), and Vite for the pages: home at /, CV at
- * /cv, Evidence Bank at /bank (it reloads
+ * Evidence Bank's under /api/bank, Gap Checker's under /api/gap), and Vite for
+ * the pages: home at /, CV at /cv, Evidence Bank at /bank, Gap Checker at /gap (it reloads
  * the page when you change its code). `npm start` runs it under `tsx watch`,
  * which restarts it when server code changes (SIGTERM): tools it started keep
  * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP) or
@@ -17,6 +17,7 @@ import { parseArgs } from "node:util";
 import { createServer as createViteServer } from "vite";
 import { handleCvApi } from "@career/cv-letters";
 import { handleBankApi } from "@career/evidence-bank";
+import { handleGapApi } from "@career/gap-checker-app";
 import { HOME_PID_FILE, type HomePidFile } from "./home-pid.ts";
 import { ProcessManager, ToolError } from "./processes.ts";
 import { summary } from "./summary.ts";
@@ -58,6 +59,13 @@ async function main(): Promise<void> {
       // Editing or deleting a Claim writes to the bank: only from this page.
       if (req.method !== "GET" && req.headers.origin !== origin) return sendJson(res, 403, { error: "requests must come from the home screen" });
       await handleBankApi(req, res, path);
+      return;
+    }
+
+    if (path.startsWith("/api/gap/")) {
+      // A gap check runs a model on your bank: only from this page.
+      if (req.method !== "GET" && req.headers.origin !== origin) return sendJson(res, 403, { error: "requests must come from the home screen" });
+      await handleGapApi(req, res, path);
       return;
     }
 

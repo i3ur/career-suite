@@ -92,6 +92,7 @@ export const PRODUCTS: readonly Product[] = [
     description: "Paste a job posting, get a cited gap report against your evidence.",
     phase: "Phase 1",
     today: "gap-service",
+    href: "/gap",
   },
   {
     id: "applications",

@@ -19,6 +19,7 @@
     "stop": "tsx home/src/server/cli.ts stop",
     "gap": "tsx services/gap-checker/src/main.ts",
     "jobs": "tsx services/gap-checker/src/cli.ts",
+    "gap-checker:eval": "npm run --workspace apps/gap-checker eval --",
     "check": "npm run typecheck && npm test && npm run cv-render:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
