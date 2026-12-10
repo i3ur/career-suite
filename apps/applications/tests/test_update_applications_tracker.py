@@ -121,11 +121,11 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             apps = root / "applications"
-            company = apps / "nice"
+            company = apps / "hooli"
             job_dir = company / "job"
             job_dir.mkdir(parents=True)
-            (job_dir / "Forward Deployment Engineer at NICE.md").write_text(
-                "Forward Deployment Engineer\n\nhttps://example.com/jobs/nice\n",
+            (job_dir / "Forward Deployment Engineer at Hooli.md").write_text(
+                "Forward Deployment Engineer\n\nhttps://example.com/jobs/hooli\n",
                 encoding="utf-8",
             )
 
@@ -135,7 +135,7 @@ class UpdateApplicationsTrackerTests(unittest.TestCase):
 
 | Company | Role | Link | Salary Range | Applied | Applied date | CV date | Status | File | Comments |
 |---------|------|------|--------------|:-------:|--------------|---------|--------|------|----------|
-| NICE | Forward Deployment Engineer | — | | [ ] | | | draft | [job](nice/job.md) | Cancel. Requires professional fluency in German |
+| Hooli | Forward Deployment Engineer | — | | [ ] | | | draft | [job](hooli/job.md) | Cancel. Requires professional fluency in German |
 """,
                 encoding="utf-8",
             )

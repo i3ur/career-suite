@@ -185,17 +185,14 @@ def link_label(url: str) -> str:
         return "LinkedIn"
     if "greenhouse.io" in lowered:
         return "Greenhouse"
-    if "careers.microsoft.com" in lowered or "apply.careers.microsoft.com" in lowered:
-        return "Microsoft careers"
-    if "careers.king.com" in lowered:
-        return "King careers"
-    if "initech.io" in lowered:
-        return "Initech careers"
     if "ashbyhq.com" in lowered:
         return "Ashby"
     host = re.sub(r"^https?://", "", lowered).split("/")[0]
-    host = host.removeprefix("www.")
-    return host.split(".")[0].capitalize() + " careers"
+    labels = host.removeprefix("www.").split(".")
+    # careers.acme.com, apply.careers.acme.com, jobs.acme.com -> Acme careers
+    while len(labels) > 2 and labels[0] in {"apply", "careers", "jobs"}:
+        labels = labels[1:]
+    return labels[0].capitalize() + " careers"
 
 
 def link_cell_from_url(url: str) -> str:
