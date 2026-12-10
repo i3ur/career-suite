@@ -3,7 +3,7 @@
  * Shared by the page and the server, so it holds data only.
  */
 
-export type ToolId = "gap-service";
+export type ToolId = "gap-service" | "applications-tracker" | "learn-library";
 
 export interface Tool {
   id: ToolId;
@@ -28,6 +28,30 @@ export const TOOLS: readonly Tool[] = [
     url: "http://127.0.0.1:4310/health",
     cwd: ".",
     command: ["npm", "run", "gap"],
+  },
+  {
+    // The Applications dashboard (apps/applications): the same two steps as `npm run applications`, without opening a browser.
+    id: "applications-tracker",
+    name: "Applications dashboard",
+    host: "127.0.0.1",
+    port: 8765,
+    url: "http://127.0.0.1:8765/",
+    cwd: "apps/applications",
+    command: [
+      "sh",
+      "-c",
+      "uv run --quiet python tools/update_applications_tracker.py && exec uv run --quiet python tools/serve_tracker.py --port 8765",
+    ],
+  },
+  {
+    // The Self Education dashboard (apps/self-education): `learn serve`.
+    id: "learn-library",
+    name: "Self Education dashboard",
+    host: "127.0.0.1",
+    port: 7878,
+    url: "http://127.0.0.1:7878/",
+    cwd: ".",
+    command: ["npm", "run", "--silent", "learn", "--", "serve", "--port", "7878"],
   },
 ];
 
@@ -78,12 +102,14 @@ export const PRODUCTS: readonly Product[] = [
     name: "Applications",
     description: "Saved jobs, stages, interview prep and the outcome report.",
     phase: "Phase 2",
+    today: "applications-tracker",
   },
   {
     id: "self-education",
     name: "Self Education",
     description: "Your learning library and the gaps you're closing.",
     phase: "Phase 4",
+    today: "learn-library",
   },
 ];
 

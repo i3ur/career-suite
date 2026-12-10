@@ -52,6 +52,8 @@ describe("tool status", () => {
     });
     expect(await manager.statuses()).toEqual([
       { id: "gap-service", running: true, pid: 4242, managed: false },
+      { id: "applications-tracker", running: false, managed: false },
+      { id: "learn-library", running: false, managed: false },
     ]);
   });
 });

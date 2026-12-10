@@ -10,7 +10,7 @@
 
 ## Other tools
 
-The page can also start, stop and show the log of tools that run on their own port, such as the Gap Checker service (`npm run gap`, port 4310). A dot shows whether something listens on the tool's port.
+The page can also start, stop and show the log of tools that run on their own port, such as the Gap Checker service (`npm run gap`, port 4310), the Applications dashboard (port 8765) and the Self Education dashboard (port 7878). A dot shows whether something listens on the tool's port.
 
 - A tool the page starts runs in the background, in its own process group. Its pid file and log are in `.run/`.
 - Ctrl-C on `npm start` stops the page and every tool it started. `npm run stop` does the same from another terminal.
