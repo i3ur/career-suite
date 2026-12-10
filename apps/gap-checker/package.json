@@ -1,0 +1,19 @@
+{
+  "name": "@career/gap-checker-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gap Checker page: paste a job posting, get a cited gap report from the Gap Checker service; plus its eval",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "eval": "tsx --env-file-if-exists=.env.local eval/run.ts"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,13 @@
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+
+# env files
+.env*
+
+# eval: personal postings, labels and run results
+/eval/local/

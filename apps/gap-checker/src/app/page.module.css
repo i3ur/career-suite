@@ -1,0 +1,165 @@
+.main {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: var(--font-geist-sans);
+}
+
+.lead {
+  color: var(--muted);
+}
+
+.posting {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.model {
+  color: var(--muted);
+}
+
+.model select {
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.button {
+  padding: 10px 20px;
+  font: inherit;
+  color: var(--background);
+  background: var(--foreground);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  color: var(--gap);
+}
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fetched {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.fetched a {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.fetched pre {
+  margin-top: 8px;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--font-geist-mono);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.issues {
+  padding: 12px;
+  border: 1px solid var(--partial);
+  border-radius: 8px;
+}
+
+.issues ul {
+  margin-left: 20px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.table td p + p {
+  margin-top: 6px;
+}
+
+.nice,
+.meta {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.cite {
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.cite code {
+  font-family: var(--font-geist-mono);
+  color: var(--foreground);
+}
+
+.strong {
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.partial {
+  color: var(--partial);
+  font-weight: 600;
+}
+
+.gap {
+  color: var(--gap);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .table thead {
+    display: none;
+  }
+
+  .table td {
+    display: block;
+    border-bottom: none;
+  }
+
+  .table tr {
+    display: block;
+    border-bottom: 1px solid var(--border);
+  }
+}
