@@ -1,5 +1,4 @@
-import { join } from "node:path";
-import { resolveDataRoot, v2 } from "@career/core";
+import { dataFolder, resolveDataRoot, v2 } from "@career/core";
 import { BANK_COUNTS, type BankCountKey, type BankSummary, type Summary } from "../products.ts";
 import type { ProcessManager } from "./processes.ts";
 
@@ -23,7 +22,7 @@ export function currentBankSummary(): BankSummary {
   } catch (error) {
     return { ok: false, error: (error as Error).message };
   }
-  return bankSummary(join(dataRoot, "bank"));
+  return bankSummary(dataFolder(dataRoot).bank);
 }
 
 export async function summary(processes: ProcessManager): Promise<Summary> {

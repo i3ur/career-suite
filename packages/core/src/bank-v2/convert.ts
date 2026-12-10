@@ -1,11 +1,12 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { Bank } from "../bank/read.ts";
 import type { BankRecord } from "../bank/parse.ts";
 import { commaTokens, fieldValues, firstField } from "../bank/parse.ts";
 import { serializeEntity, type EntityFile, type Fields } from "./file.ts";
 import { kindOfId } from "./kinds.ts";
 import { writeBankFile, writeEntity } from "./write.ts";
+import { cvLettersFolder, dataFolder } from "../data-folder.ts";
 
 /**
  * Personal choices the converter can't make from the data: where each open
@@ -60,7 +61,7 @@ function claimType(file: string): string {
 const PROSE_FILES: Record<string, string> = {
   "SCHEMA.md": "dropped: replaced by the JSON Schemas in career-suite",
   "INDEX.md": "dropped: the app and bank check replace it",
-  "generation-policy.md": "cv-letters/generation-policy.md",
+  "generation-policy.md": cvLettersFolder(dataFolder("").cvLetters).generationPolicy,
   "guardrails.md": "dropped with the Guardrails",
   "evidence-backlog.md": "split: see Backlog",
 };
@@ -77,7 +78,9 @@ const RETIRED = "rejected/deprecated";
  */
 export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}): ConversionLog {
   if (existsSync(outDir) && readdirSync(outDir).length > 0) throw new Error(`output folder is not empty: ${outDir}`);
-  const bankDir = join(outDir, "bank");
+  const out = dataFolder(outDir);
+  const cvLetters = cvLettersFolder(out.cvLetters);
+  const bankDir = out.bank;
   const log: ConversionLog = {
     written: {},
     claimsKept: [],
@@ -345,7 +348,7 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     }
   }
 
-  const positioningDir = join(outDir, "cv-letters", "positioning");
+  const positioningDir = cvLetters.positioning;
   for (const record of old.ofKind("Positioning")) {
     mkdirSync(positioningDir, { recursive: true });
     const fields: Fields = {};
@@ -385,10 +388,10 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     const stripped = preamble.replace(/^# .*$/m, "").trim();
     if (firstRecord && stripped && !preamble.startsWith("## ")) {
       const keep = plan.keepFileNotes?.[file];
-      log.filePreambles.push({ file, text: stripped, ...(keep ? { keptAs: `cv-letters/notes/${keep}.md` } : {}) });
+      log.filePreambles.push({ file, text: stripped, ...(keep ? { keptAs: relative(outDir, join(cvLetters.notes, `${keep}.md`)) } : {}) });
       if (keep) {
-        mkdirSync(join(outDir, "cv-letters", "notes"), { recursive: true });
-        writeFileSync(join(outDir, "cv-letters", "notes", `${keep}.md`), `${stripped}\n`);
+        mkdirSync(cvLetters.notes, { recursive: true });
+        writeFileSync(join(cvLetters.notes, `${keep}.md`), `${stripped}\n`);
       }
     }
     if (!firstRecord) log.proseFiles.push({ file, to: PROSE_FILES[file] ?? "dropped (no records)" });
@@ -400,8 +403,8 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
   }
   const policy = join(old.dir, "generation-policy.md");
   if (existsSync(policy)) {
-    mkdirSync(join(outDir, "cv-letters"), { recursive: true });
-    copyFileSync(policy, join(outDir, "cv-letters", "generation-policy.md"));
+    mkdirSync(out.cvLetters, { recursive: true });
+    copyFileSync(policy, cvLetters.generationPolicy);
   }
 
   mkdirSync(join(bankDir, "sources"), { recursive: true });

@@ -31,6 +31,7 @@ import { renderReport } from "./bank-v2/report.ts";
 import { BankFormatError } from "./bank-v2/read.ts";
 import { DataInitError, initDataFolder } from "./data-init.ts";
 import { DataRootError, DATA_POINTER_FILE, resolveBankDir, SUITE_ROOT } from "./data-root.ts";
+import { dataFolder } from "./data-folder.ts";
 
 const USAGE = `usage:
   bank stats [--bank DIR] [--json]
@@ -162,7 +163,7 @@ function main(argv: string[]): number {
     const plan: ConversionPlan = values.plan ? JSON.parse(readFileSync(values.plan, "utf8")) : {};
     const to = resolve(values.to);
     const log = convertBank(old, to, plan);
-    const { issues } = checkBank(join(to, "bank"));
+    const { issues } = checkBank(dataFolder(to).bank);
     const counts: Record<string, number> = { ...old.counts().byKind, notes: old.notes.length };
     const report = renderReport({ from: values.bank ?? "<data folder>/bank", to: values.to, oldCounts: counts, log, issues, date: new Date().toISOString().slice(0, 10) });
     writeFileSync(join(to, "REPORT.md"), report);

@@ -1,5 +1,4 @@
-import { join } from "node:path";
-import { resolveDataRoot, v2 } from "@career/core";
+import { resolveBankDir, v2 } from "@career/core";
 
 /**
  * The part of the Evidence Bank a gap report reads, from Bank v2 through the
@@ -33,7 +32,7 @@ export type GapBank = {
 /** The bank folder: BANK_PATH if set, else bank/ in the data folder (CAREER_DATA or .career-data). */
 export function bankDir(env: NodeJS.ProcessEnv = process.env): string {
   const explicit = env.BANK_PATH?.trim();
-  return explicit || join(resolveDataRoot({ env }), "bank");
+  return explicit || resolveBankDir({ env });
 }
 
 export function toGapBank(bank: v2.BankV2): GapBank {

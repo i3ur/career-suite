@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Fields } from "./bank-v2/file.ts";
 import { resolveDataRoot } from "./data-root.ts";
+import { dataFolder } from "./data-folder.ts";
 
 /**
  * Saved jobs and the gap list in the data folder (roadmap 1.2). Same file
@@ -65,15 +66,15 @@ const JOB_ORDER = ["title", "company", "url", "saved"] as const;
 const GAP_ORDER = ["job", "ref", "requirement", "need", "verdict", "status", "found", "checked", "claims"] as const;
 
 export function jobsDir(dataRoot: string = resolveDataRoot()): string {
-  return join(dataRoot, "jobs");
+  return dataFolder(dataRoot).jobs;
 }
 
 export function gapsDir(dataRoot: string = resolveDataRoot()): string {
-  return join(dataRoot, "gaps");
+  return dataFolder(dataRoot).gaps;
 }
 
 export function fitsDir(dataRoot: string = resolveDataRoot()): string {
-  return join(dataRoot, "fits");
+  return dataFolder(dataRoot).fits;
 }
 
 /** Upper-case words joined by hyphens, at most `max` characters, cut at a word end. */

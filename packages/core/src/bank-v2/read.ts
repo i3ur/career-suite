@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { EntityFileError, parseEntityFile, splitFrontmatter, type EntityFile, type Fields, type Value } from "./file.ts";
+import { EntityFileError, parseEntityFile, splitFrontmatter, type EntityFile, type Fields } from "./file.ts";
 import { parseDocument } from "yaml";
 import type { ClaimData, ProjectData, RoleData, StoryData } from "./schemas.ts";
 import {
@@ -11,6 +11,7 @@ import {
   SUPPORTED_FORMATS,
   type Kind,
 } from "./kinds.ts";
+import { fieldListKeepEmpty, fieldString } from "../fields.ts";
 
 /** An entity as read from disk. */
 export interface Entity extends EntityFile {
@@ -33,8 +34,6 @@ export interface BankSettings {
 
 export class BankFormatError extends Error {}
 
-const str = (value: Value | undefined): string | undefined => (typeof value === "string" ? value : undefined);
-const list = (value: Value | undefined): string[] => (Array.isArray(value) ? value : typeof value === "string" ? [value] : []);
 
 /**
  * Typed views. The field types come from the Zod schemas (schemas.ts), so the
@@ -111,7 +110,7 @@ export class BankV2 {
   linksFrom(id: string): string[] {
     const entity = this.get(id);
     if (!entity) return [];
-    const out = [...list(entity.fields.links), ...list(entity.fields.role), ...list(entity.fields.stack)];
+    const out = [...fieldListKeepEmpty(entity.fields.links), ...fieldListKeepEmpty(entity.fields.role), ...fieldListKeepEmpty(entity.fields.stack)];
     return [...new Set(out)];
   }
 
@@ -154,9 +153,9 @@ export function readSettings(dir: string): { settings?: BankSettings; issue?: st
     const { yaml } = splitFrontmatter(readFileSync(path, "utf8"));
     const doc = parseDocument(yaml, { schema: "failsafe" });
     const fields = (doc.toJS() ?? {}) as Fields;
-    const format = str(fields.format);
+    const format = fieldString(fields.format);
     if (!format) return { issue: `${BANK_FILE} has no format` };
-    const months = Number(str(fields.stale_after_months) ?? DEFAULT_STALE_AFTER_MONTHS);
+    const months = Number(fieldString(fields.stale_after_months) ?? DEFAULT_STALE_AFTER_MONTHS);
     return { settings: { format, staleAfterMonths: months, fields } };
   } catch (error) {
     return { issue: `${BANK_FILE}: ${(error as Error).message}` };

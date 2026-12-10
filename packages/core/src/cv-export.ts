@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseEntityFile, serializeEntity, type EntityFile, type Value } from "./bank-v2/file.ts";
+import { parseEntityFile, serializeEntity, type EntityFile } from "./bank-v2/file.ts";
 import { cvsDir, draftToMarkdown, targetSlug, type CvDraft } from "./cv-draft.ts";
+import { fieldText } from "./fields.ts";
 
 /**
  * Exported CVs (roadmap 1.6). The CV app renders a job's draft through the
@@ -85,7 +86,6 @@ export function exportFileName(
 
 const ORDER = ["cv", "revision", "template", "exported", "application", "copied"] as const;
 
-const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
 
 export function exportToEntity(e: CvExport): EntityFile {
   return {
@@ -106,11 +106,11 @@ export function entityToExport(entity: EntityFile): CvExport {
   const f = entity.fields;
   return {
     id: entity.id,
-    cv: text(f.cv),
-    revision: Number(text(f.revision)) || 0,
-    template: text(f.template),
-    exported: text(f.exported),
-    ...(text(f.application) ? { application: text(f.application), copied: Array.isArray(f.copied) ? f.copied : [] } : {}),
+    cv: fieldText(f.cv),
+    revision: Number(fieldText(f.revision)) || 0,
+    template: fieldText(f.template),
+    exported: fieldText(f.exported),
+    ...(fieldText(f.application) ? { application: fieldText(f.application), copied: Array.isArray(f.copied) ? f.copied : [] } : {}),
   };
 }
 

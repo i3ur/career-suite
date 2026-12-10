@@ -7,6 +7,8 @@ import { writeEntity } from "./bank-v2/write.ts";
 import { approvalHash } from "./bank-v2/wording.ts";
 import { claimText, cvsDir, type CvDraft } from "./cv-draft.ts";
 import { readVersions, versionsDir } from "./cv-version.ts";
+import { applicationsFolder } from "./data-folder.ts";
+import { fieldText } from "./fields.ts";
 
 /**
  * Learn from sent CVs (roadmap 1.9), after Career Tracker's `cv_pipeline.py
@@ -35,7 +37,6 @@ import { readVersions, versionsDir } from "./cv-version.ts";
  */
 
 export const CV_APP_GROUP = "cv-app";
-export const DECISIONS_FILE = "learn-decisions.toml";
 const PRECEDENT_FILE = "precedent.toml";
 
 export type WordingEdit = {
@@ -124,7 +125,6 @@ export function parseSimpleToml(text: string): TomlDoc {
   return doc;
 }
 
-const str = (v: TomlValue | undefined): string => (typeof v === "string" ? v : "");
 
 export type Precedent = { slug: string; archetype: string; claims: Set<string>; edits: WordingEdit[] };
 
@@ -141,22 +141,22 @@ export function readPrecedents(applicationsDir: string): Precedent[] {
     } catch {
       continue;
     }
-    const archetype = str(doc.root.archetype);
+    const archetype = fieldText(doc.root.archetype);
     const order = doc.tables.order ?? {};
     const claims = new Set(Object.values(order).flatMap((v) => (Array.isArray(v) ? v : [])));
     const edits = (doc.arrays.edit ?? [])
       .filter((e) => e.kind === "wording")
-      .map((e) => ({ group: archetype, source: slug, claim: str(e.target), value: str(e.value) }));
+      .map((e) => ({ group: archetype, source: slug, claim: fieldText(e.target), value: fieldText(e.value) }));
     out.push({ slug, archetype, claims, edits });
   }
   return out;
 }
 
 export function declinedIds(applicationsDir: string): Set<string> {
-  const path = join(applicationsDir, DECISIONS_FILE);
+  const path = applicationsFolder(applicationsDir).learnDecisions;
   if (!existsSync(path)) return new Set();
   try {
-    return new Set((parseSimpleToml(readFileSync(path, "utf8")).arrays.declined ?? []).map((row) => str(row.id)));
+    return new Set((parseSimpleToml(readFileSync(path, "utf8")).arrays.declined ?? []).map((row) => fieldText(row.id)));
   } catch {
     return new Set();
   }
@@ -282,7 +282,7 @@ export function proposalSummary(p: Pick<LearnProposal, "claim" | "value">): stri
 }
 
 export function declineProposal(p: LearnProposal, applicationsDir: string, today: string): void {
-  const path = join(applicationsDir, DECISIONS_FILE);
+  const path = applicationsFolder(applicationsDir).learnDecisions;
   const head = existsSync(path) ? "" : "# Learn proposals the user declined (IUR-75). `learn` skips these ids.\n";
   appendFileSync(path, `${head}\n[[declined]]\nid = ${tomlQuote(p.id)}\ndate = ${tomlQuote(today)}\nproposal = ${tomlQuote(proposalSummary(p))}\n`);
 }

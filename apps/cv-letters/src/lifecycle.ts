@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFil
 import { join, relative } from "node:path";
 import {
   checkDraft,
+  cvsFolder,
   cvVersionId,
   EXPORT_FORMATS,
   exportFileName,
@@ -10,7 +11,6 @@ import {
   readExport,
   readReview,
   readVersion,
-  resolveDataRoot,
   versionFile,
   writeVersion,
   type CvVersion,
@@ -19,6 +19,7 @@ import {
 import { GapError } from "@career/gap-checker";
 import { draftCitations, draftSource, type DraftDeps } from "./draft.ts";
 import { fileTitle } from "./export.ts";
+import { applicationsRoot } from "./application.ts";
 
 /**
  * Approve and mark sent (roadmap 1.7), which replace Career Tracker's
@@ -92,13 +93,10 @@ export function approveDraft(target: string, body: { revision?: unknown; accept?
 
 const APPLICATION = /^[a-z0-9][a-z0-9._-]*$/;
 
-function applicationsDir(deps: SentDeps): string {
-  return deps.applicationsDir?.() ?? join(resolveDataRoot(), "applications");
-}
 
 /** Company folders under applications/, for the page's "copy to" list. */
 export function listApplications(deps: SentDeps): string[] {
-  const root = applicationsDir(deps);
+  const root = applicationsRoot(deps);
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true })
     .filter((e) => e.isDirectory() && APPLICATION.test(e.name))
@@ -122,7 +120,7 @@ export function markSent(target: string, body: { revision?: unknown; application
   let folder: string | undefined;
   if (body.application !== undefined && body.application !== "") {
     if (typeof body.application !== "string" || !APPLICATION.test(body.application)) throw new GapError("An application folder is a name like acme-games.", 400);
-    folder = join(applicationsDir(deps), body.application);
+    folder = join(applicationsRoot(deps), body.application);
     if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new GapError(`No folder applications/${body.application}.`, 400);
     application = body.application;
   }
@@ -138,7 +136,7 @@ export function markSent(target: string, body: { revision?: unknown; application
     const pointer = [
       "kind: cv-accepted",
       `revision: ${revision}`,
-      `draft: ${relative(folder, join(dir, "versions", `${sent.id}.md`))}`,
+      `draft: ${relative(folder, join(cvsFolder(dir).versions, `${sent.id}.md`))}`,
       `cv: ${name}`,
       "",
     ].join("\n");

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cvDraftId, cvsDir, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, renderInput } from "@career/core";
+import { cvDraftId, cvLettersFolder, cvsDir, dataFolder, dataRootOf, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, renderInput } from "@career/core";
 import { isModelId } from "@career/gap-checker";
 import { critiqueCv, critiqueMarkdown, type Critique } from "./critique.ts";
 import { FEEDBACK_VERSION, feedbackCv, feedbackMarkdown, readFeedback, type Feedback } from "./feedback.ts";
@@ -42,7 +42,7 @@ export type CritiqueOptions = {
 export type CritiqueRun = { critique: Critique; feedback: Feedback | { skipped: string }; report: string; out?: string };
 
 export function feedbackFile(cvs: string): string {
-  return join(cvs, "..", "cv-letters", "cv-feedback.md");
+  return cvLettersFolder(dataFolder(dataRootOf(cvs)).cvLetters).feedback;
 }
 
 export async function runCritique(o: CritiqueOptions): Promise<CritiqueRun> {

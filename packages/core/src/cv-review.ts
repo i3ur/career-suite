@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Fields, type Value } from "./bank-v2/file.ts";
 import type { BankV2, Claim, Role } from "./bank-v2/read.ts";
 import { citableIn, cvEligible, cvsDir, summaryCitable, formatRoleDate, LINE_SECTIONS, projectHeading, targetSlug, type CvDraft, type DraftLine, type DraftProject } from "./cv-draft.ts";
+import { fieldList, fieldText } from "./fields.ts";
 
 /**
  * Review of a CV draft (roadmap 1.5), part one: the code check. It checks only
@@ -218,8 +219,6 @@ export function reviewToEntity(review: CvReview): EntityFile {
   return { id: review.id, kind: "cv-review", fields, body: lines.join("\n") };
 }
 
-const list = (v: Value | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
-const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
 
 export function entityToReview(entity: EntityFile): CvReview {
   const f = entity.fields;
@@ -229,17 +228,17 @@ export function entityToReview(entity: EntityFile): CvReview {
   };
   return {
     id: entity.id,
-    cv: text(f.cv),
-    revision: Number(text(f.revision)) || 0,
-    checked: text(f.checked),
-    result: text(f.result) === "clean" ? "clean" : "blocked",
-    judged: Number(text(f.judged)) || 0,
-    ...(text(f.model) ? { model: text(f.model) } : {}),
-    code: list(f.code).map((s) => {
+    cv: fieldText(f.cv),
+    revision: Number(fieldText(f.revision)) || 0,
+    checked: fieldText(f.checked),
+    result: fieldText(f.result) === "clean" ? "clean" : "blocked",
+    judged: Number(fieldText(f.judged)) || 0,
+    ...(fieldText(f.model) ? { model: fieldText(f.model) } : {}),
+    code: fieldList(f.code).map((s) => {
       const [at, code, message] = split(s);
       return { at, code: code as ReviewCode, message };
     }),
-    judge: list(f.judge).map((s) => {
+    judge: fieldList(f.judge).map((s) => {
       const [at, reason, line] = split(s);
       return { at, reason, text: line };
     }),

@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { resolveDataRoot, type Job } from "@career/core";
+import { dataFolder, resolveDataRoot, type Job } from "@career/core";
 
 /**
  * The job's application folder, applications/<folder>/, where an export
@@ -18,7 +18,7 @@ export type ApplicationDeps = {
 };
 
 export function applicationsRoot(deps: ApplicationDeps): string {
-  return deps.applicationsDir?.() ?? join(resolveDataRoot(), "applications");
+  return deps.applicationsDir?.() ?? dataFolder(resolveDataRoot()).applications;
 }
 
 export function companyFolderName(company: string): string {

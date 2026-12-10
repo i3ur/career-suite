@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { parseEntityFile, serializeEntity, type EntityFile, type Value } from "./bank-v2/file.ts";
 import { cvsDir } from "./cv-draft.ts";
+import { cvsFolder } from "./data-folder.ts";
+import { fieldList, fieldText } from "./fields.ts";
 
 /**
  * Generic CV setups (roadmap 1.7). A generic CV has no job and no fit: its
@@ -28,12 +30,10 @@ export type CvSetup = {
 };
 
 export function setupsDir(cvs: string = cvsDir()): string {
-  return join(cvs, "setups");
+  return cvsFolder(cvs).setups;
 }
 
 const ORDER = ["title", "headline", "descriptor", "default", "claims"] as const;
-const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
-const list = (v: Value | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
 
 export function setupToEntity(s: CvSetup): EntityFile {
   const fields: Record<string, Value> = { title: s.title, headline: s.headline };
@@ -47,11 +47,11 @@ export function entityToSetup(e: EntityFile): CvSetup {
   const f = e.fields;
   return {
     id: e.id,
-    title: text(f.title) || e.id,
-    headline: text(f.headline),
-    descriptor: text(f.descriptor),
-    default: text(f.default) === "true",
-    claims: list(f.claims),
+    title: fieldText(f.title) || e.id,
+    headline: fieldText(f.headline),
+    descriptor: fieldText(f.descriptor),
+    default: fieldText(f.default) === "true",
+    claims: fieldList(f.claims),
     notes: e.body,
   };
 }

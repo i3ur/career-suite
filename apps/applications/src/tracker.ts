@@ -5,10 +5,8 @@
  */
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { resolveDataRoot } from "@career/core";
+import { applicationsFolder, dataFolder, resolveDataRoot } from "@career/core";
 
-export const TRACKER_JSON = "tracker.json";
-export const TRACKER_MD = "tracker.md";
 /** 2: a row's CV is only its `cv_file`; the scan never guesses it. */
 export const TRACKER_VERSION = 2;
 
@@ -91,7 +89,7 @@ export class TrackerError extends Error {}
 
 /** applications/ in the data folder. */
 export function applicationsDir(): string {
-  return join(resolveDataRoot(), "applications");
+  return dataFolder(resolveDataRoot()).applications;
 }
 
 /** Today as YYYY-MM-DD in local time. */
@@ -105,7 +103,7 @@ export function localDate(when: Date): string {
 }
 
 export function trackerPath(dir: string): string {
-  return join(dir, TRACKER_JSON);
+  return applicationsFolder(dir).tracker;
 }
 
 export function readTracker(dir: string): Tracker {

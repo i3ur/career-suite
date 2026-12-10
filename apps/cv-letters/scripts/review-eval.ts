@@ -18,7 +18,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from "node
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { codeCheck, resolveDataRoot, roleHeading, v2, type CvDraft, type DraftLine, type DraftRole, type JudgeFinding, type ReviewFinding } from "@career/core";
+import { codeCheck, resolveBankDir, roleHeading, v2, type CvDraft, type DraftLine, type DraftRole, type JudgeFinding, type ReviewFinding } from "@career/core";
 import { isModelId, type ModelId } from "@career/gap-checker";
 import { judgeDraft } from "../src/judge.ts";
 
@@ -129,7 +129,7 @@ export function fromTracker(text: string, bank: v2.BankV2): CvDraft {
 // ---------------------------------------------------------------- one case
 
 const fixtureBank = v2.readBankV2(join(evals, "fixtures", "bank"));
-const realBankDir = join(resolveDataRoot(), "bank");
+const realBankDir = resolveBankDir();
 let realBank: v2.BankV2 | undefined;
 const fixtureDraft = readFileSync(frozenDraftPath(join(evals, "fixtures", "applications")), "utf8");
 

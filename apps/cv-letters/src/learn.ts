@@ -1,5 +1,5 @@
-import { join } from "node:path";
-import { acceptProposal, declineProposal, findProposals, resolveDataRoot, type LearnProposal } from "@career/core";
+import { acceptProposal, declineProposal, findProposals, type LearnProposal } from "@career/core";
+import { applicationsRoot } from "./application.ts";
 import { GapError } from "@career/gap-checker";
 import type { DraftDeps } from "./draft.ts";
 import type { SentDeps } from "./lifecycle.ts";
@@ -13,12 +13,9 @@ import type { LearnResponse } from "./view.ts";
 
 export type LearnDeps = DraftDeps & SentDeps;
 
-function applicationsDir(deps: LearnDeps): string {
-  return deps.applicationsDir?.() ?? join(resolveDataRoot(), "applications");
-}
 
 function proposals(deps: LearnDeps): LearnProposal[] {
-  return findProposals({ bank: deps.readBank(), applicationsDir: applicationsDir(deps), cvsDir: deps.cvsDir() });
+  return findProposals({ bank: deps.readBank(), applicationsDir: applicationsRoot(deps), cvsDir: deps.cvsDir() });
 }
 
 export function listLearn(deps: LearnDeps): LearnResponse {
@@ -32,7 +29,7 @@ export function decideLearn(id: string, decision: "accept" | "decline", deps: Le
   const today = deps.today();
   let done: string;
   if (decision === "decline") {
-    declineProposal(p, applicationsDir(deps), today);
+    declineProposal(p, applicationsRoot(deps), today);
     done = `Declined ${id}: it won't be proposed again.`;
   } else {
     const r = acceptProposal(p, deps.readBank(), today);

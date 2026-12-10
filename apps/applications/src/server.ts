@@ -21,13 +21,13 @@ import {
   ISO_DATE,
   STAGES,
   STATUSES,
-  TRACKER_JSON,
   TrackerError,
   assignCv,
   cvCandidates,
   findRow,
   readTracker,
   rowSlug,
+  trackerPath,
   today,
   upcomingEvents,
   writeTracker,
@@ -112,7 +112,7 @@ export function createTrackerServer(options: ServerOptions): Server {
   const check = options.checkUrl ?? checkUrl;
 
   const load = (): Tracker => {
-    if (!existsSync(join(dir, TRACKER_JSON))) updateTracker(dir, { log });
+    if (!existsSync(trackerPath(dir))) updateTracker(dir, { log });
     return readTracker(dir);
   };
   const withUpcoming = (tracker: Tracker) => {

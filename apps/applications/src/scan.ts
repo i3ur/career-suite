@@ -8,8 +8,6 @@ import { extname, join, relative, sep } from "node:path";
 import { zipTexts } from "./docx.ts";
 import {
   STICKY_STATUSES,
-  TRACKER_JSON,
-  TRACKER_MD,
   TRACKER_VERSION,
   localDate,
   makeRowId,
@@ -18,12 +16,14 @@ import {
   resolveCvFile,
   rowNeedsCv,
   today,
+  trackerPath,
   unquote,
   type FileLink,
   type Link,
   type Tracker,
   type TrackerRow,
 } from "./tracker.ts";
+import { applicationsFolder } from "@career/core";
 
 const JOB_AT = /\s+at\s+/i;
 const URL = /https?:\/\/[^\s<>"']+/g;
@@ -320,7 +320,7 @@ Scanned from \`applications/\` — one row per job description on disk.
 }
 
 function readOldRows(dir: string): TrackerRow[] {
-  const path = join(dir, TRACKER_JSON);
+  const path = trackerPath(dir);
   if (!existsSync(path)) return [];
   return ((JSON.parse(readFileSync(path, "utf8")) as Partial<Tracker>).rows ?? []) as TrackerRow[];
 }
@@ -369,8 +369,8 @@ export function updateTracker(dir: string, options: ScanOptions = {}): Tracker {
   }
 
   const tracker: Tracker = { version: TRACKER_VERSION, generated_at: runDate, rows: rows.sort(byCompanyAndRole) };
-  writeFileSync(join(dir, TRACKER_MD), renderTrackerMarkdown(rows));
-  writeFileSync(join(dir, TRACKER_JSON), `${JSON.stringify(tracker, null, 2)}\n`);
+  writeFileSync(applicationsFolder(dir).trackerExport, renderTrackerMarkdown(rows));
+  writeFileSync(trackerPath(dir), `${JSON.stringify(tracker, null, 2)}\n`);
   log(`Rows: ${oldRows.length} before, ${rows.length} after (${scanned} scanned)`);
   const noCv = rows.filter(rowNeedsCv).map((row) => row.id);
   if (noCv.length) {

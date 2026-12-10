@@ -3,9 +3,8 @@ import { existsSync, mkdirSync, readdirSync, realpathSync, statSync, writeFileSy
 import { dirname, join, relative, resolve } from "node:path";
 import { KIND_INFO, KINDS, SOURCES_FOLDER } from "./bank-v2/kinds.ts";
 import { writeBankFile } from "./bank-v2/write.ts";
+import { DATA_FOLDERS, dataFolder } from "./data-folder.ts";
 
-/** Folders the apps write into, at the top of a data folder. */
-export const DATA_FOLDERS = ["applications", "cv-letters", "cvs", "fits", "gaps", "jobs", "library"] as const;
 
 export class DataInitError extends Error {}
 
@@ -71,9 +70,10 @@ export function initDataFolder(target: string): InitResult {
     writeFileSync(join(dir, folder, ".gitkeep"), "");
     created.push(`${folder}/`);
   };
-  writeBankFile(join(dir, "bank"));
+  const bank = dataFolder(dir).bank;
+  writeBankFile(bank);
   created.push("bank/bank.md");
-  for (const folder of [...new Set(KINDS.map((kind) => KIND_INFO[kind].folder)), SOURCES_FOLDER].sort()) keep(`bank/${folder}`);
+  for (const folder of [...new Set(KINDS.map((kind) => KIND_INFO[kind].folder)), SOURCES_FOLDER].sort()) keep(join(relative(dir, bank), folder));
   for (const folder of DATA_FOLDERS) keep(folder);
   for (const [file, text] of [["README.md", README], [".gitignore", GITIGNORE]] as const) {
     writeFileSync(join(dir, file), text);

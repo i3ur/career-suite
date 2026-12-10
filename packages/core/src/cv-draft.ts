@@ -5,6 +5,8 @@ import type { BankV2, Claim, Role } from "./bank-v2/read.ts";
 import { approvalHash } from "./bank-v2/wording.ts";
 import { resolveDataRoot } from "./data-root.ts";
 import { fitClaims, type Fit, type JobRequirement } from "./jobs.ts";
+import { dataFolder } from "./data-folder.ts";
+import { fieldList, fieldText } from "./fields.ts";
 
 /**
  * Job CV drafts (roadmap 1.4). A draft is built only from the Claims its job's
@@ -126,7 +128,7 @@ export const EARLIER_ROLES = "Earlier roles";
 // ---------------------------------------------------------------- paths
 
 export function cvsDir(dataRoot: string = resolveDataRoot()): string {
-  return join(dataRoot, "cvs");
+  return dataFolder(dataRoot).cvs;
 }
 
 /**
@@ -673,33 +675,23 @@ export function draftToEntity(draft: CvDraft): EntityFile {
   return { id: draft.id, kind: "cv", fields, body: draftToMarkdown(draft) };
 }
 
-export const str = (fields: Fields, key: string): string => {
-  const v = fields[key];
-  return typeof v === "string" ? v : "";
-};
-
-export const list = (fields: Fields, key: string): string[] => {
-  const v = fields[key];
-  return Array.isArray(v) ? v : typeof v === "string" && v ? [v] : [];
-};
-
 export function entityToDraft(entity: EntityFile): CvDraft {
   const f = entity.fields;
   return markdownToDraft(
     {
       id: entity.id,
-      job: str(f, "job"),
-      setup: str(f, "setup"),
-      fit: str(f, "fit"),
-      ...(str(f, "selection") === "agent" ? { selection: "agent" as const } : {}),
-      ...(list(f, "added").length ? { added: list(f, "added") } : {}),
-      ...(list(f, "condensed").length ? { condensed: list(f, "condensed") } : {}),
-      headline: str(f, "headline"),
-      descriptor: str(f, "descriptor"),
-      relocation: str(f, "relocation") === "true",
-      revision: Number(str(f, "revision")) || 1,
-      created: str(f, "created"),
-      edited: str(f, "edited"),
+      job: fieldText(f.job),
+      setup: fieldText(f.setup),
+      fit: fieldText(f.fit),
+      ...(fieldText(f.selection) === "agent" ? { selection: "agent" as const } : {}),
+      ...(fieldList(f.added).length ? { added: fieldList(f.added) } : {}),
+      ...(fieldList(f.condensed).length ? { condensed: fieldList(f.condensed) } : {}),
+      headline: fieldText(f.headline),
+      descriptor: fieldText(f.descriptor),
+      relocation: fieldText(f.relocation) === "true",
+      revision: Number(fieldText(f.revision)) || 1,
+      created: fieldText(f.created),
+      edited: fieldText(f.edited),
     },
     entity.body,
   );

@@ -12,14 +12,15 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { clearCv, listCvs, missingCvs, setCv } from "./cv-link.ts";
 import { PrepError, packForRowId } from "./prep.ts";
 import { renderMissingStages, renderReport } from "./report.ts";
 import { updateTracker } from "./scan.ts";
 import { DEFAULT_PORT, createTrackerServer } from "./server.ts";
-import { TRACKER_JSON, TrackerError, applicationsDir, readTracker } from "./tracker.ts";
+import { TrackerError, applicationsDir, readTracker, trackerPath } from "./tracker.ts";
+import { applicationsFolder, dataFolder, dataRootOf } from "@career/core";
 
 const USAGE = `usage: applications <command>
   scan [--date YYYY-MM-DD] [--prune [--prune-with-state]]   rescan applications/, write tracker.json and tracker.md
@@ -68,7 +69,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const given = values.applications ?? values["applications-dir"];
   const dir = resolve(given ?? applicationsDir());
-  const bank = () => resolve(values.bank ?? join(dirname(dir), "bank"));
+  const bank = () => resolve(values.bank ?? dataFolder(dataRootOf(dir)).bank);
 
   switch (command) {
     case "scan": {
@@ -77,13 +78,13 @@ async function main(argv: string[]): Promise<number> {
         return 2;
       }
       updateTracker(dir, { date: values.date, prune: values.prune, pruneWithState: values["prune-with-state"] });
-      console.log(join(dir, "tracker.md"));
-      console.log(join(dir, TRACKER_JSON));
+      console.log(applicationsFolder(dir).trackerExport);
+      console.log(trackerPath(dir));
       return 0;
     }
 
     case "serve": {
-      if (values.scan || !existsSync(join(dir, TRACKER_JSON))) updateTracker(dir);
+      if (values.scan || !existsSync(trackerPath(dir))) updateTracker(dir);
       const port = values.port ? Number(values.port) : DEFAULT_PORT;
       const url = `http://127.0.0.1:${port}/`;
       const server = createTrackerServer({ applications: dir, bank: bank() });
@@ -94,15 +95,15 @@ async function main(argv: string[]): Promise<number> {
         });
         server.listen(port, "127.0.0.1", () => {
           console.log(url);
-          console.log(`tracker: ${join(dir, TRACKER_JSON)}`);
+          console.log(`tracker: ${trackerPath(dir)}`);
           if (values.open) openBrowser(url);
         });
       });
     }
 
     case "report": {
-      if (!existsSync(join(dir, TRACKER_JSON))) {
-        console.error(`ERROR: ${join(dir, TRACKER_JSON)} not found; run npm run applications:scan first`);
+      if (!existsSync(trackerPath(dir))) {
+        console.error(`ERROR: ${trackerPath(dir)} not found; run npm run applications:scan first`);
         return 2;
       }
       const rows = readTracker(dir).rows;

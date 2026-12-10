@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseEntityFile, serializeEntity, type EntityFile, type Fields, type Value } from "./bank-v2/file.ts";
+import { parseEntityFile, serializeEntity, type EntityFile, type Fields } from "./bank-v2/file.ts";
 import { cvsDir, draftToMarkdown, markdownToDraft, type CvDraft } from "./cv-draft.ts";
 import type { ExportFormat } from "./cv-export.ts";
 import type { JudgeFinding } from "./cv-review.ts";
+import { cvsFolder } from "./data-folder.ts";
+import { fieldList, fieldText } from "./fields.ts";
 
 /**
  * CV versions (roadmap 1.7). Approving a revision of a draft keeps a copy of
@@ -38,7 +40,7 @@ export type CvVersion = {
 };
 
 export function versionsDir(cvs: string = cvsDir()): string {
-  return join(cvs, "versions");
+  return cvsFolder(cvs).versions;
 }
 
 export function cvVersionId(cvId: string, revision: number): string {
@@ -51,8 +53,6 @@ export function versionFile(cvId: string, revision: number, format: ExportFormat
 
 const ORDER = ["cv", "revision", "approved", "reviewed", "model", "accepted", "sent", "template", "application", "job", "setup", "fit", "condensed", "relocation", "headline", "descriptor", "created", "edited"] as const;
 const SEP = " | ";
-const text = (v: Value | undefined): string => (typeof v === "string" ? v : "");
-const list = (v: Value | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []);
 
 export function versionToEntity(v: CvVersion): EntityFile {
   const d = v.draft;
@@ -77,21 +77,21 @@ export function versionToEntity(v: CvVersion): EntityFile {
 
 export function entityToVersion(e: EntityFile): CvVersion {
   const f = e.fields;
-  const revision = Number(text(f.revision)) || 0;
-  const cv = text(f.cv);
+  const revision = Number(fieldText(f.revision)) || 0;
+  const cv = fieldText(f.cv);
   const draft = markdownToDraft(
     {
       id: cv,
-      job: text(f.job),
-      setup: text(f.setup),
-      fit: text(f.fit),
-      ...(list(f.condensed).length ? { condensed: list(f.condensed) } : {}),
-      headline: text(f.headline),
-      descriptor: text(f.descriptor),
-      relocation: text(f.relocation) === "true",
+      job: fieldText(f.job),
+      setup: fieldText(f.setup),
+      fit: fieldText(f.fit),
+      ...(fieldList(f.condensed).length ? { condensed: fieldList(f.condensed) } : {}),
+      headline: fieldText(f.headline),
+      descriptor: fieldText(f.descriptor),
+      relocation: fieldText(f.relocation) === "true",
       revision,
-      created: text(f.created),
-      edited: text(f.edited),
+      created: fieldText(f.created),
+      edited: fieldText(f.edited),
     },
     e.body,
   );
@@ -99,17 +99,17 @@ export function entityToVersion(e: EntityFile): CvVersion {
     id: e.id,
     cv,
     revision,
-    approved: text(f.approved),
-    reviewed: text(f.reviewed),
-    ...(text(f.model) ? { model: text(f.model) } : {}),
-    accepted: list(f.accepted).map((s) => {
+    approved: fieldText(f.approved),
+    reviewed: fieldText(f.reviewed),
+    ...(fieldText(f.model) ? { model: fieldText(f.model) } : {}),
+    accepted: fieldList(f.accepted).map((s) => {
       const [at = "", reason = "", ...rest] = s.split(SEP);
       return { at, reason, text: rest.join(SEP) };
     }),
     draft,
-    ...(text(f.sent) ? { sent: text(f.sent) } : {}),
-    ...(text(f.template) ? { template: text(f.template) } : {}),
-    ...(text(f.application) ? { application: text(f.application) } : {}),
+    ...(fieldText(f.sent) ? { sent: fieldText(f.sent) } : {}),
+    ...(fieldText(f.template) ? { template: fieldText(f.template) } : {}),
+    ...(fieldText(f.application) ? { application: fieldText(f.application) } : {}),
   };
 }
 

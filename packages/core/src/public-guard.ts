@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readBankV2 } from "./bank-v2/read.ts";
 import { resolveDataRoot } from "./data-root.ts";
+import { dataFolder } from "./data-folder.ts";
 
 /**
  * Public guard: this repo is public, so commits must not carry personal data.
@@ -118,7 +119,7 @@ export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms 
   const deny = new Set<string>();
   const allow = new Set<string>();
   const sources: string[] = [];
-  const bankDir = join(root, "bank");
+  const bankDir = dataFolder(root).bank;
   if (existsSync(bankDir)) {
     try {
       const bank = readBankV2(bankDir, { allowAnyFormat: true });

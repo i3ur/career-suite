@@ -6,11 +6,10 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { v2 } from "@career/core";
+import { dataFolder, fieldListKeepEmpty, fieldString, v2 } from "@career/core";
 import type { Approval, ClaimEdit, ClaimsResponse, ClaimView, DeleteResult, EntityRef, Link, UsageResponse } from "./view.ts";
 
 type Entity = v2.Entity;
-type Value = v2.Value;
 
 /** A problem the page shows as it is, with the HTTP status to answer with. */
 export class BankError extends Error {
@@ -29,42 +28,40 @@ export class BankError extends Error {
  */
 export const LINK_FIELDS = ["role", "used_at", "projects", "related", "links", "stack"] as const;
 
-const list = (value: Value | undefined): string[] => (Array.isArray(value) ? value : typeof value === "string" ? [value] : []);
-const str = (value: Value | undefined): string | undefined => (typeof value === "string" ? value : undefined);
 
 export const revisionOf = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
 function linksOf(entity: Entity): Link[] {
   const out: Link[] = [];
-  for (const field of LINK_FIELDS) for (const id of list(entity.fields[field])) if (!out.some((link) => link.id === id)) out.push({ id, field });
+  for (const field of LINK_FIELDS) for (const id of fieldListKeepEmpty(entity.fields[field])) if (!out.some((link) => link.id === id)) out.push({ id, field });
   return out;
 }
 
 function approvalOf(entity: Entity): Approval {
-  const approved = str(entity.fields.approved);
+  const approved = fieldString(entity.fields.approved);
   if (!approved) return "none";
-  return approved === v2.approvalHash(str(entity.fields.statement) ?? "", list(entity.fields.wording)) ? "approved" : "changed";
+  return approved === v2.approvalHash(fieldString(entity.fields.statement) ?? "", fieldListKeepEmpty(entity.fields.wording)) ? "approved" : "changed";
 }
 
 function labelOf(entity: Entity): string {
   const f = entity.fields;
   switch (entity.kind) {
     case "claim":
-      return str(f.statement) ?? entity.id;
+      return fieldString(f.statement) ?? entity.id;
     case "role":
-      return `${str(f.employer) ?? "?"}: ${str(f.title) ?? "?"} (${str(f.start) ?? "?"} to ${str(f.end) ?? "?"})`;
+      return `${fieldString(f.employer) ?? "?"}: ${fieldString(f.title) ?? "?"} (${fieldString(f.start) ?? "?"} to ${fieldString(f.end) ?? "?"})`;
     case "project":
-      return str(f.name) ?? entity.id;
+      return fieldString(f.name) ?? entity.id;
     case "story":
-      return str(f.summary) ?? entity.id;
+      return fieldString(f.summary) ?? entity.id;
     case "note":
-      return `${str(f.title) ?? entity.id} (${str(f.date) ?? "undated"})`;
+      return `${fieldString(f.title) ?? entity.id} (${fieldString(f.date) ?? "undated"})`;
     case "question":
-      return str(f.question) ?? entity.id;
+      return fieldString(f.question) ?? entity.id;
     case "situation":
       return "Current job-search situation";
     case "log":
-      return `Log entry ${str(f.date) ?? ""}`.trim();
+      return `Log entry ${fieldString(f.date) ?? ""}`.trim();
     default:
       return entity.id;
   }
@@ -82,21 +79,21 @@ function claimView(entity: Entity, bank: v2.BankV2, linkedFrom: string[]): Claim
   const f = entity.fields;
   const view: ClaimView = {
     id: entity.id,
-    type: str(f.type) ?? "",
-    statement: str(f.statement) ?? "",
-    wording: list(f.wording),
+    type: fieldString(f.type) ?? "",
+    statement: fieldString(f.statement) ?? "",
+    wording: fieldListKeepEmpty(f.wording),
     approval: approvalOf(entity),
-    visibility: str(f.visibility) ?? "",
-    tags: [...list(f.role_tags), ...list(f.topics)],
+    visibility: fieldString(f.visibility) ?? "",
+    tags: [...fieldListKeepEmpty(f.role_tags), ...fieldListKeepEmpty(f.topics)],
     links: linksOf(entity).map((link) => (bank.get(link.id) ? link : { ...link, missing: true })),
-    evidence: list(f.evidence),
-    sources: list(f.sources),
+    evidence: fieldListKeepEmpty(f.evidence),
+    sources: fieldListKeepEmpty(f.sources),
     linkedFrom,
     file: entity.file,
     revision: revisionOf(entity.text),
   };
   for (const key of ["level", "as_of", "review_after", "checked"] as const) {
-    const value = str(f[key]);
+    const value = fieldString(f[key]);
     if (value) view[key] = value;
   }
   return view;
@@ -218,11 +215,12 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export function claimUsage(dataRoot: string, id: string): UsageResponse {
   const pattern = new RegExp(`(^|[^A-Z0-9-])${id.replace(/[-]/g, "\\-")}(?![A-Z0-9-])`);
   const files: string[] = [];
+  const bankDir = dataFolder(dataRoot).bank;
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !(dir === dataRoot && entry.name === "bank")) walk(path);
+        if (!SKIP_DIRS.has(entry.name) && path !== bankDir) walk(path);
       } else if (entry.isFile() && TEXT_FILE.test(entry.name) && statSync(path).size <= MAX_FILE_BYTES) {
         if (pattern.test(readFileSync(path, "utf8"))) files.push(relative(dataRoot, path).split(sep).join("/"));
       }
