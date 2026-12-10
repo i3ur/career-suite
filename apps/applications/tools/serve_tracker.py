@@ -29,6 +29,8 @@ from tools.update_applications_tracker import (  # noqa: E402
     STAGES,
     STATUSES,
     TRACKER_JSON_NAME,
+    assign_cv,
+    cv_candidates,
     upcoming_events,
     update_tracker,
 )
@@ -112,6 +114,15 @@ def make_handler(applications_dir: Path):
                 payload["today"] = today
                 self._send_json(200, payload)
                 return
+            if parsed.path.startswith("/api/rows/") and parsed.path.endswith("/cvs"):
+                row_id = unquote(parsed.path[len("/api/rows/") : -len("/cvs")])
+                row = find_row(load_tracker(applications_dir), row_id)
+                if row is None:
+                    self._send_json(404, {"error": "unknown row"})
+                    return
+                slug = row.get("company_slug") or row_id.split("::")[0]
+                self._send_json(200, {"cv_file": row.get("cv_file") or None, "candidates": cv_candidates(applications_dir, slug)})
+                return
             if parsed.path.startswith("/files/"):
                 rel = unquote(parsed.path[len("/files/") :])
                 target = (applications_dir / rel).resolve()
@@ -161,9 +172,19 @@ def make_handler(applications_dir: Path):
                 row["stage_dates"] = {k: v for k, v in patch["stage_dates"].items() if v}
             if "next_event" in patch:
                 row["next_event"] = patch["next_event"]
+            if "cv_file" in patch:
+                try:
+                    assign_cv(row, str(patch["cv_file"] or ""), applications_dir)
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
             if row.get("applied") and not row.get("applied_date"):
                 row["applied_date"] = date.today().isoformat()
             save_tracker(applications_dir, payload)
+            if "cv_file" in patch:
+                # The scan turns cv_file into the File link and CV date.
+                update_tracker(applications_dir)
+                row = find_row(load_tracker(applications_dir), row_id) or row
             self._send_json(200, row)
 
         def do_POST(self) -> None:

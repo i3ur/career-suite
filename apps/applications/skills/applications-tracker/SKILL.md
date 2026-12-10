@@ -54,10 +54,10 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
    - **Company** — from job filename (`<Role> at <Company>`) or slug (`black-forest-labs` → Black Forest Labs).
    - **Role** — first line of the `.md` job file when present, else filename stem before ` at `.
    - **Link** — first job-posting URL in the job file; if none, keep the existing tracker link for that company+role row.
-   - **CV date** — earliest CV mtime (a file whose name has `_CV`, or starts with `CAREER_CV_PREFIX`) among the CVs considered for that row (excluding `job/`). A later mtime does not replace a date already stored, so a checkout that restamps every file leaves prep dates in place.
-   - **File** — best CV artifact (`accepted` pointer, else `accepted/` > `latest/` > highest `_vN` > `_ATS` > same-stem `.pdf` over its `.docx` > newest); if no CV, link the job file as `[job](...)`.
+   - **File** — the row's `cv_file`, the CV the user said was sent. The scan never guesses a CV from file names. No `cv_file`: link the job file as `[job](...)`. A `cv_file` that no longer exists prints `WARNING: row <id>: cv_file … is missing`.
+   - **CV date** — that CV's mtime. A later mtime does not replace a date already stored, so a checkout that restamps every file leaves dates in place.
 3. **Preserve user state** from the existing tracker row (JSON first, else markdown; match by company + role):
-   - **cv_file** (optional, in `tracker.json`) — CV path under `applications/`, set by hand; wins over matching and the `accepted` pointer
+   - **cv_file** (in `tracker.json`) — CV path under `applications/`, set with `npm run applications:cv -- set`, the dashboard, or `mark-sent`
    - **Applied**, **Applied date**, **Status** (`rejected` / `interview` / `withdrawn` / `expired` are sticky)
    - **salary_range**, **comments**, **location**, **cancel_reason**, **compensation_notes**, **next_event**
 4. **Apply tracker rules on each run**
@@ -65,16 +65,20 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
    - **Applied date:** when **Applied** is `[X]` and **Applied date** is empty, set it to **today**.
    - First migrate from markdown comments: `Interview on DD.MM.YYYY` → `interview` + `next_event`; `Cancel…` → `withdrawn` + `cancel_reason`.
 
-## Ask which CV goes on a row
+## Every application that went out has its CV
 
-The scan guesses a CV by filename words. With several roles in one company folder, it attaches a CV only to the role it matches best. So a role can end up with `[job]` although the folder holds a CV.
+A row past draft (or marked applied) must have `cv_file`. The scan prints `NO CV: N applied row(s) have no CV assigned` with their ids, and the dashboard marks them "No CV assigned". For each such row, **ask the user which CV they sent**. Do not guess.
 
-After `npm run applications:scan`, find rows where that happened (File is `[job]` but the company folder has a CV, or one CV matches several roles). **Ask the user which CV belongs to each such row**, naming the row and the CV files in the folder. Do not guess. Also ask when a new CV is added to a multi-role company. On the answer:
+```bash
+npm run --silent applications:cv -- list <row-id>        # the row's CV and the files in its company folder, numbered, newest first
+npm run --silent applications:cv -- set <row-id> <N|path> [--applied] [--date YYYY-MM-DD]
+npm run --silent applications:cv -- missing              # applied rows without a CV
+npm run --silent applications:cv -- clear <row-id>
+```
 
-1. Set `cv_file` on that row in `applications/tracker.json` (path relative to `applications/`, e.g. `acme/Ada_Example_Acme_Senior_Engineer_CV.pdf`). The same CV may go on several rows.
-2. Re-run `npm run applications:scan`; the row now links that CV and keeps it on later scans.
+Show the user the numbered list and set the one they pick. The same CV may go on several rows. A file not in the folder: ask the user to put it into `applications/<company>/` first. `set` rescans, so `tracker.md` follows. Add `--json` for machine output.
 
-The `accepted` pointer names only one CV per company, so a multi-role company needs `cv_file` per row.
+Old trackers (`tracker.json` `version: 1`) linked CVs by name matching. The first scan with this code keeps each linked CV as `cv_file` and prints `CV kept: <id> -> <file>`; `npm run --silent applications:cv -- adopt` previews that list without writing.
 
 ## Manual edits (user)
 
@@ -87,6 +91,7 @@ Prefer the dashboard (the user opens it with `npm run applications`). JSON is ca
 | Status | Select; set `rejected` / `interview` / `withdrawn` / `expired` (position closed before applying) |
 | next_event | Date control; drives the on-site reminder |
 | Link | Filled from job file when possible |
+| CV | Pick from the CV list in the row's detail panel |
 
 Re-run the script after adding a company folder, saving a JD (`job-create-jd`), or generating a CV.
 
@@ -97,6 +102,7 @@ Re-run the script after adding a company folder, saving a JD (`job-create-jd`), 
 - [ ] 2. Set Applied / Status in tracker if needed (optional before run)
 - [ ] 3. `npm run applications:scan`
 - [ ] 4. Confirm new rows, links, CV dates, Applied date backfill, status
+- [ ] 5. Ask about each `NO CV` row and set its CV
 ```
 
 ## Quality checks
@@ -105,11 +111,10 @@ Re-run the script after adding a company folder, saving a JD (`job-create-jd`), 
 - [ ] Any `WARNING: kept row` lines were read and put to the user; the row count before/after matches what you expect
 - [ ] Checked **Applied** rows have **Applied date** after the run (unless user intentionally cleared it)
 - [ ] Checked **Applied** rows show `submitted` unless status is `rejected`
-- [ ] Rows with `[job]` in a folder that has a CV were put to the user (see "Ask which CV goes on a row")
-- [ ] **File** points at the accepted CV when `accepted` or `accepted/` is present; otherwise the latest CV artifact, with a same-stem `.pdf` ahead of its `.docx`
+- [ ] No `NO CV` rows left, or each was put to the user
 
 ## Related skills
 
 - **job-create-jd** — save a posting under `applications/<company>/job/`; run this skill afterward.
-- **CV app** (career-suite, `/cv`) — Mark sent with an application folder copies the PDF here and writes the `accepted` pointer; run this skill afterward so **File** follows that pointer.
+- **mark-sent** — marks the CV sent, copies the PDF into the company folder and sets it as the row's `cv_file`, applied.
 - **interview-prep** — Prepare for the interview button / interview prep pack.
