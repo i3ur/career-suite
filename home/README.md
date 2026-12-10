@@ -1,6 +1,6 @@
 # Home page
 
-`npm start` opens it at http://127.0.0.1:5170 (`--port N`, `--no-open`). It links every app and shows how many entities the Evidence Bank in the data folder holds.
+`npm start` opens it at http://127.0.0.1:5170 (`--port N`, `--no-open`). It links every app (CV at `/cv`, Evidence Bank at `/bank`, Gap Checker at `/gap`) and shows how many entities the Evidence Bank in the data folder holds.
 
 ## How it runs
 
@@ -22,3 +22,4 @@ The page can also start, stop and show the log of tools that run on their own po
 - `GET /api/summary`: `{ bank, tools }`.
 - `POST /api/tools/<id>/start|stop`: only from the page itself. Other origins get 403.
 - `GET /api/tools/<id>/log`.
+- `POST /api/gap/report`: the Gap Checker page's report, passed on to the Gap Checker service. Only from the page itself.

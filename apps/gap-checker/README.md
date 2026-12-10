@@ -2,7 +2,7 @@
 
 Paste a job posting, get a gap report against your own CV evidence. Every claim in the report cites the evidence it comes from; the app must never invent a fact.
 
-This is the Next.js page and the eval. The logic lives in the [Gap Checker service](../../services/gap-checker/README.md).
+This is the page (React, served by the home screen at `/gap`) and the eval. The logic lives in the [Gap Checker service](../../services/gap-checker/README.md).
 
 ## Goal
 
@@ -12,11 +12,11 @@ A real, deployed LLM product with real users and measured quality:
 - An agent that fetches a posting, extracts requirements, searches evidence, and suggests CV lines
 - Evals in CI: requirement recall, citation correctness, invented-claim rate
 - Production monitoring: tracing, cost, user feedback
-- TypeScript, Next.js, Vercel AI SDK, PostgreSQL, Docker, Kubernetes, GitHub Actions
+- TypeScript, React, Vercel AI SDK, PostgreSQL, Docker, Kubernetes, GitHub Actions
 
 ## Plan
 
-1. **MVP** — Next.js + Vercel AI SDK. Upload CV/evidence, paste a posting, get a cited gap report.
+1. **MVP** — React + Vercel AI SDK. Upload CV/evidence, paste a posting, get a cited gap report.
 2. **RAG + agent** — Postgres with pgvector; tools: fetch posting URL, extract requirements, search evidence, draft CV lines.
 3. **Evals + monitoring** — 20–30 CV/posting test pairs; scores gate merges in GitHub Actions; tracing and thumbs up/down in production.
 4. **Delivery** — Docker, Kubernetes (k3s on a small server), deploy from GitHub Actions; 10–20 real users; write-up with numbers.
@@ -27,20 +27,16 @@ Facts strict, wording flexible: the report may reword evidence, never add facts 
 
 ## Run
 
-The logic lives in the Gap Checker service (`services/gap-checker`): it reads the Evidence Bank, fetches postings, writes the report and checks its citations. This app is its page; its API route passes each request on to the service over HTTP (`GAP_SERVICE_URL`, default `http://127.0.0.1:4310`).
+The logic lives in the Gap Checker service (`services/gap-checker`): it reads the Evidence Bank, fetches postings, writes the report and checks its citations. This app is its page. The home screen serves the page at `/gap` and passes each `POST /api/gap/report` on to the service over HTTP (`GAP_SERVICE_URL`, default `http://127.0.0.1:4310`).
 
 From the repo root:
 
 ```bash
 npm install
-npm run gap           # the service; its README lists its settings
-npm run gap-checker   # the page, http://localhost:3000
+npm start      # the home screen; start the Gap Checker service from its tile, or run `npm run gap`
 ```
 
-Optional settings for the page go in `apps/gap-checker/.env.local` (gitignored; the service reads its own settings, such as `GAP_MODE` and `ANTHROPIC_API_KEY`, where it runs):
-
-- `GAP_SERVICE_URL`: where the service listens. Default `http://127.0.0.1:4310`.
-- `MODEL`: the page's default model, `claude-sonnet-5-5` (default) or `claude-opus-5-5`.
+Then open http://127.0.0.1:5170/gap.
 
 The service runs in one of two modes (`GAP_MODE`, set where the service runs):
 
@@ -49,11 +45,13 @@ The service runs in one of two modes (`GAP_MODE`, set where the service runs):
 
 Both use the same prompt, schema and citation check.
 
-Models: **Sonnet 5.5** (default) or **Opus 5.5**, both at medium effort. `MODEL` sets the page's default; the page has a picker to switch per report. On one posting Sonnet took about 17 s and Opus about 50 s; Opus split the posting into more requirements (15 vs 10).
+Models: **Sonnet 5.5** (default) or **Opus 5.5**, both at medium effort. The page has a picker to switch per report. On one posting Sonnet took about 17 s and Opus about 50 s; Opus split the posting into more requirements (15 vs 10).
 
 **Posting URLs.** Paste a bare URL and the service fetches it: schema.org `JobPosting` JSON-LD first (Microsoft, Workday, Ashby, Teamtailor embed it even though their pages render in the browser), otherwise the page's visible text (Greenhouse, Amazon). Private and local addresses are refused, redirects are checked hop by hop, and pages are capped at 3 MB. If the text is not one job posting (a job list after a closed role, an error page), the model says so and the app returns an error instead of a report. The page shows what was read.
 
-`npm test` at the repo root runs the eval scoring tests (`test/`; the citation, bank and posting tests live in the service). `npm run gap-checker:check` typechecks this app; `npm run check` includes it.
+`npm test` at the repo root runs this app's tests in `test/`: the API pass-through, the page markup and the eval scoring (the citation, bank and posting tests live in the service). The root `npm run typecheck` covers `src/`, `test/` and `eval/`.
+
+The eval reads `GAP_SERVICE_URL` from `apps/gap-checker/.env.local` (gitignored) when the service runs elsewhere.
 
 ## Eval
 

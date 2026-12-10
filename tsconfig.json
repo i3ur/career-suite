@@ -13,6 +13,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts", "apps/*/src", "apps/*/test", "services/*/src", "services/*/test", "home/src", "home/test", "vitest.config.ts"],
-  "exclude": ["apps/gap-checker"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts", "apps/*/src", "apps/*/test", "apps/gap-checker/eval", "services/*/src", "services/*/test", "home/src", "home/test", "vitest.config.ts"]
 }

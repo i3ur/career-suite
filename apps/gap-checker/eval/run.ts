@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { requestBank, requestReport, serviceUrl, type CheckedReport, type GapResponse } from "../src/lib/gap-service.ts";
-import { isModelId, MODELS, type ModelId } from "../src/lib/models.ts";
+import { requestBank, requestReport, serviceUrl, type CheckedReport, type GapResponse } from "../src/gap-service.ts";
+import { isModelId, MODELS, type ModelId } from "../src/models.ts";
 import { judgeFaithfulness, judgeRecall, JUDGE_MODEL, type Faithfulness, type JudgeUsage, type Label, type Recall } from "./judges.ts";
 import { ISSUE_LEGEND, scoreRow, table, type Row } from "./metrics.ts";
 

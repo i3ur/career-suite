@@ -105,7 +105,7 @@ Then you approve a Wording for each Claim (`bank-wording`). After that the fit, 
 | [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. Python. |
 | [apps/cv-letters/](apps/cv-letters/README.md) | CV: JDs, fit, CV drafts. |
 | [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
-| [apps/gap-checker/](apps/gap-checker/README.md) | Gap Checker page (Next.js) and its eval, on top of the Gap Checker service. |
+| [apps/gap-checker/](apps/gap-checker/README.md) | Gap Checker page (at `/gap` on the home screen) and its eval, on top of the Gap Checker service. |
 | [apps/self-education/](apps/self-education/README.md) | Self Education: a learning library with the `learn` CLI, a dashboard and a Chrome extension. |
 | [packages/core/](packages/core/README.md) | The data format and file access every app uses. Also the agent skills. |
 | [packages/ui/](packages/ui/README.md) | Shared React components. |
@@ -120,7 +120,7 @@ TypeScript runs directly with `tsx` and `vitest`. There is no build step.
 npm run check
 ```
 
-This runs the typecheck, the tests, the Gap Checker page's typecheck, and the Python tests of the renderer and Applications.
+This runs the typecheck, the tests, and the Python tests of the renderer and Applications.
 
 `npm install` also turns on git hooks that keep personal data out of commits, since this repo is public. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
 

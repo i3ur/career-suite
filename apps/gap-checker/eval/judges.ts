@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Report, ServiceBank } from "../src/lib/gap-service.ts";
+import type { Report, ServiceBank } from "../src/gap-service.ts";
 import { runClaudeCli, type CliResult } from "./claude-cli.ts";
 import { ISSUE_TYPES } from "./metrics.ts";
 

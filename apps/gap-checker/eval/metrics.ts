@@ -1,4 +1,4 @@
-import type { CheckedReport } from "../src/lib/gap-service.ts";
+import type { CheckedReport } from "../src/gap-service.ts";
 import type { Faithfulness, Label, Recall } from "./judges.ts";
 
 // Pure scoring and table formatting; run.ts does the I/O.
@@ -133,7 +133,7 @@ export function table(rows: Row[]): string {
       String(r.outputTokens),
     ];
   });
-  const widths = header.map((h, i) => Math.max(h.length, ...body.map((b) => b[i].length)));
-  const fmt = (cells: string[]) => `| ${cells.map((c, i) => c.padEnd(widths[i])).join(" | ")} |`;
+  const widths = header.map((h, i) => Math.max(h.length, ...body.map((b) => (b[i] ?? "").length)));
+  const fmt = (cells: string[]) => `| ${cells.map((c, i) => c.padEnd(widths[i] ?? 0)).join(" | ")} |`;
   return [fmt(header), fmt(widths.map((w) => "-".repeat(w))), ...body.map(fmt)].join("\n");
 }
