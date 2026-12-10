@@ -11,7 +11,7 @@ Date: 2026-12-09. Status: accepted.
 For job CVs made by the agent (the cv-draft skill):
 
 - `cv draft new --skeleton` writes only the fixed parts (header, education, languages, role headings and dates) and marks the draft `selection: agent`.
-- The agent picks the lines (bullets, Skills, Projects, Earlier roles) from the whole bank, guided by the fit. It shortlists with the data folder's `tag-vocabulary.md` and `claim-catalog.md`, and confirms each pick in the bank. Lines are approved wordings, word for word; Skills lines are vocabulary tags citing the Claims that show them. Rules: `packages/core/skills/cv-draft/SELECTION.md`.
+- The agent picks the lines (bullets, Skills, Projects, Earlier roles) from the whole bank, guided by the fit. It shortlists from the skeleton's view, which holds the text of every Claim the draft may cite, and confirms each pick in the bank. Lines are approved wordings, word for word; Skills lines name the technologies and practices in the cited Claims' wordings, under a fixed list of headings. Rules: `packages/core/skills/cv-draft/SELECTION.md`.
 - A `selection: agent` draft may cite any CV-eligible Claim (`agentAllowed`), with relocation only when asked. `claim add`, `not-in-fit`, `unused` and `addable` do not apply to it.
 - The summary writer runs after the lines (`cv draft summary`), and the review judge checks every line as before.
 
@@ -19,4 +19,4 @@ For job CVs made by the agent (the cv-draft skill):
 
 - The website, generic CVs (`SETUP-*`) and drafts made without `--skeleton` keep code placement and the fit's allowed set. An agent draft opened on the website shows every CV-eligible Claim in its line picker.
 - Selection varies between runs and has no hash-tested prompt. If it turns out good and stable, it can move into a model call in code.
-- The catalog and vocabulary are hand-made files in the data folder and can drift from the bank. The skill compares the catalog's Claim count with the bank's and falls back to the bank when they differ. Moving tags into the Claim files would remove the drift.
+- Amended 2026-12-10: the first trial used a hand-made claim catalog and tag vocabulary in the data folder. They drifted from the bank, added a third tag system next to `role_tags`, and the fit check did not use them. The view holds the same Claims in full (about 80 KB), so the catalog and tags were dropped instead of moved into the Claim files.

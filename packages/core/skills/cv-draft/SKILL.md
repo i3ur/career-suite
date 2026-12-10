@@ -32,7 +32,7 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
    - Code-check findings, `review.code`: each with its `at` (the line) and `message`. Say that they block approval.
    - Judge flags, `review.judge`: each with its `at`, the `text` and the `reason`. Say that the user can fix them, or accept each one when approving.
    - `issues` with `level: "error"`, each with `at` and `message`. Warnings with code `wording-not-approved` too (step 8). Skip notes (`edited`) unless the user asks.
-   - Claims you added beyond the fit, each with its reason (SELECTION.md step 7), and unapproved Claims you left out.
+   - Claims you added beyond the fit, each with its reason (SELECTION.md step 6), and unapproved Claims you left out.
    - The next step: `next.step` and `next.reason`.
    Check that `review.revision` is the same as `draft.revision`. If not, the review is old: say so.
 8. **Hand over.**
