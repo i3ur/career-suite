@@ -1,7 +1,7 @@
 # Agent notes
 
 - README describes each product, its folder and its commands. TypeScript runs directly (tsx, vitest): imports use `.ts` extensions and there is no build step.
-- Run `npm run check` after code changes (typecheck, tests, and the Python tests of cv-render and Applications, which need `uv`). There is no CI.
+- Run `npm run check` after code changes (typecheck, tests, and the Python tests of cv-render, which need `uv`). There is no CI.
 - Commit and push only on the user's go-ahead.
 - The repo is public. The `pre-commit` and `commit-msg` hooks (`.githooks/`, on after `npm install`) run `npm run guard`: they refuse personal terms from the data folder (bank identity, contacts, employers, `<data>/public-guard.txt`), secrets, private paths, real emails, documents outside test fixtures, and a commit identity that isn't a no-reply address. Fix the finding; don't skip the hook.
 - The user is not a native English speaker: write to them in plain, short sentences, and ask about facts, not English wording.

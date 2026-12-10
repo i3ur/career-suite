@@ -56,7 +56,6 @@ Keep the data folder in its own private git repo, or in no repo. Never put it in
 - Node 22.18 or newer.
 - [Claude Code](https://claude.com/claude-code), signed in. The fit check, the review judge, and the summary call it with `claude -p`.
 - For PDF and DOCX export: [uv](https://docs.astral.sh/uv/), LibreOffice (`soffice`), poppler (`pdftotext`) and the IBM Plex Serif font.
-- For Applications: [uv](https://docs.astral.sh/uv/) and Python 3.14 (uv installs it).
 
 ## Quick start
 
@@ -102,7 +101,7 @@ Then you approve a Wording for each Claim (`bank-wording`). After that the fit, 
 | Folder | What it is |
 | --- | --- |
 | [home/](home/README.md) | The home page that `npm start` opens. It links every app. |
-| [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. Python. |
+| [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. |
 | [apps/cv-letters/](apps/cv-letters/README.md) | CV: JDs, fit, CV drafts. |
 | [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
 | [apps/self-education/](apps/self-education/README.md) | Self Education: a learning library with the `learn` CLI, a dashboard and a Chrome extension. |
@@ -119,7 +118,7 @@ TypeScript runs directly with `tsx` and `vitest`. There is no build step.
 npm run check
 ```
 
-This runs the typecheck, the tests, and the Python tests of the renderer and Applications.
+This runs the typecheck, the tests, and the Python tests of the renderer.
 
 `npm install` also turns on git hooks that keep personal data out of commits, since this repo is public. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
 
@@ -135,7 +134,6 @@ Plans:
 
 - Work with other AI agents, not only Claude Code.
 - Bring the Gap Checker page into this repo.
-- Port Applications from Python to TypeScript, on the shared bank code.
 
 ## License
 

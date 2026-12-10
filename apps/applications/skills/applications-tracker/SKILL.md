@@ -21,12 +21,7 @@ npm run applications:scan
 
 `npm run applications` scans, then serves the dashboard in the foreground and never returns; it is for the user. Dashboard: `http://127.0.0.1:8765/`.
 
-Scripts (same as the Makefile):
-
-```bash
-npm run applications:scan
-cd apps/applications && uv run --quiet python tools/serve_tracker.py --port 8765
-```
+To serve the dashboard without opening a browser: `npm run applications:serve`.
 
 On open, upcoming interviews render as a sticky on-site reminder with **Prepare for the interview**. That button runs `npm run --silent applications:prep -- init --row-id <id>`, writes `applications/<slug>/interview-prep-request.md`, and copies the prompt. The pack is `applications/<slug>/interview-packs/<role-slug>/vN.md` (`latest` points at the current file). The click opens that pack. It does not pass `--new-version`.
 
@@ -47,7 +42,7 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
 - Running in a worktree: the folder is simply absent. Do nothing, and do not commit that `tracker.json`; re-run in the main checkout.
 - Folder really gone or renamed: tell the user. Dropping is only for `--prune` (rows with no state of the user's). Rows holding state (applied, applied date, status past draft, stage, `cv_file`, comments, next event) need `--prune --prune-with-state` as well. Never pass these flags without the user's yes.
 
-## What the script does
+## What the scan does
 
 1. **Re-scan** every `applications/<company-slug>/job/` folder for `.md`, `.docx`, or `.pdf` job files — **one tracker row per job file**.
 2. **Derive row fields**
@@ -56,14 +51,13 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
    - **Link** — first job-posting URL in the job file; if none, keep the existing tracker link for that company+role row.
    - **File** — the row's `cv_file`, the CV the user said was sent. The scan never guesses a CV from file names. No `cv_file`: link the job file as `[job](...)`. A `cv_file` that no longer exists prints `WARNING: row <id>: cv_file … is missing`.
    - **CV date** — that CV's mtime. A later mtime does not replace a date already stored, so a checkout that restamps every file leaves dates in place.
-3. **Preserve user state** from the existing tracker row (JSON first, else markdown; match by company + role):
+3. **Preserve user state** from the existing `tracker.json` row (match by company + role):
    - **cv_file** (in `tracker.json`) — CV path under `applications/`, set with `npm run applications:cv -- set`, the dashboard, or `mark-sent`
    - **Applied**, **Applied date**, **Status** (`rejected` / `interview` / `withdrawn` / `expired` are sticky)
    - **salary_range**, **comments**, **location**, **cancel_reason**, **compensation_notes**, **next_event**
 4. **Apply tracker rules on each run**
    - **Status:** `submitted` when **Applied** is `[X]`; `draft` when `[ ]`; keep sticky statuses.
    - **Applied date:** when **Applied** is `[X]` and **Applied date** is empty, set it to **today**.
-   - First migrate from markdown comments: `Interview on DD.MM.YYYY` → `interview` + `next_event`; `Cancel…` → `withdrawn` + `cancel_reason`.
 
 ## Every application that went out has its CV
 
@@ -77,8 +71,6 @@ npm run --silent applications:cv -- clear <row-id>
 ```
 
 Show the user the numbered list and set the one they pick. The same CV may go on several rows. A file not in the folder: ask the user to put it into `applications/<company>/` first. `set` rescans, so `tracker.md` follows. Add `--json` for machine output.
-
-Old trackers (`tracker.json` `version: 1`) linked CVs by name matching. The first scan with this code keeps each linked CV as `cv_file` and prints `CV kept: <id> -> <file>`; `npm run --silent applications:cv -- adopt` previews that list without writing.
 
 ## Manual edits (user)
 

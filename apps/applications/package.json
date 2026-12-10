@@ -1,0 +1,13 @@
+{
+  "name": "@career/applications",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Applications app: saved jobs, stages, the CV sent per application, interview prep and the outcome report",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@career/core": "*"
+  }
+}

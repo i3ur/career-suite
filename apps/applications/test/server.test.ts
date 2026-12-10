@@ -1,0 +1,155 @@
+import type { AddressInfo } from "node:net";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { createTrackerServer } from "../src/server.ts";
+import type { TrackerRow } from "../src/tracker.ts";
+import { scan, tempData, write } from "./helpers.ts";
+
+const servers: { close: () => void }[] = [];
+afterEach(() => {
+  for (const server of servers.splice(0)) server.close();
+});
+
+async function start(apps: string, bank: string, checkUrl?: (url: string) => Promise<"open" | "closed" | "unknown">) {
+  const server = createTrackerServer({ applications: apps, bank, log: () => {}, checkUrl });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  servers.push(server);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  return { base, call };
+}
+
+function savedRow(apps: string): TrackerRow {
+  return JSON.parse(readFileSync(join(apps, "tracker.json"), "utf8")).rows[0];
+}
+
+describe("dashboard API: stages and board moves", () => {
+  function setup() {
+    const data = tempData();
+    writeFileSync(
+      join(data.apps, "tracker.json"),
+      JSON.stringify({ version: 2, generated_at: "2026-10-01", rows: [{ id: "acme::lead", company: "Acme", role: "Lead", status: "submitted" }] }),
+    );
+    return data;
+  }
+  const PATH = "/api/rows/acme::lead";
+
+  it("saves a stage and its date, and clearing the date removes it", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const { status, body } = await call("PATCH", PATH, { stage: "recruiter_call", stage_dates: { recruiter_call: "2026-10-20" } });
+    expect(status).toBe(200);
+    expect(body.stage).toBe("recruiter_call");
+    expect(savedRow(apps).stage_dates).toEqual({ recruiter_call: "2026-10-20" });
+    expect((await call("PATCH", PATH, { stage_dates: { recruiter_call: "" } })).status).toBe(200);
+    expect(savedRow(apps).stage_dates).toEqual({});
+  });
+
+  it("refuses unknown stages, statuses and bad dates", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const stage = await call("PATCH", PATH, { stage: "hired" });
+    expect(stage.status).toBe(400);
+    expect(stage.body.error).toContain("unknown stage");
+    expect((await call("PATCH", PATH, { stage_dates: { offer: "next week" } })).status).toBe(400);
+    const status = await call("PATCH", PATH, { status: "hired" });
+    expect(status.status).toBe(400);
+    expect(status.body.error).toContain("unknown status");
+    expect((await call("PATCH", PATH, { next_event: { at: "soon" } })).status).toBe(400);
+    expect(savedRow(apps)).not.toHaveProperty("stage");
+    expect(savedRow(apps)).not.toHaveProperty("next_event");
+  });
+
+  it("saves board moves, favorite and the applied date", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    await call("PATCH", PATH, {
+      status: "interview",
+      stage: "final_round",
+      stage_dates: { final_round: "2026-11-02" },
+      next_event: { at: "2026-11-02", kind: "interview" },
+    });
+    expect(savedRow(apps)).toMatchObject({ status: "interview", next_event: { at: "2026-11-02", kind: "interview" } });
+    await call("PATCH", PATH, { status: "offer", stage: "offer", next_event: null });
+    expect(savedRow(apps)).toMatchObject({ status: "offer", next_event: null });
+    await call("PATCH", PATH, { favorite: true, applied: true, applied_date: "2026-10-05" });
+    expect(savedRow(apps)).toMatchObject({ favorite: true, applied_date: "2026-10-05" });
+  });
+
+  it("refuses writes from another page", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const { status } = await call("PATCH", PATH, { status: "offer" }, { origin: "https://evil.example" });
+    expect(status).toBe(403);
+    expect(savedRow(apps).status).toBe("submitted");
+  });
+});
+
+describe("dashboard API: CVs, files, rescan and availability", () => {
+  const ROW = "/api/rows/acme::staff-engineer";
+  function setup() {
+    const data = tempData();
+    write(join(data.apps, "acme/job/Staff Engineer at Acme.md"), "Staff Engineer\n\nhttps://acme.example/1\n");
+    write(join(data.apps, "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf"), "cv");
+    scan(data.apps);
+    return data;
+  }
+
+  it("lists CV candidates, assigns a CV and takes it off", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const list = await call("GET", `${ROW}/cvs`);
+    expect(list.body.candidates).toContain("acme/Ada_Example_Acme_Staff_Engineer_CV.pdf");
+    const set = await call("PATCH", ROW, { cv_file: "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf" });
+    expect(set.body).toMatchObject({ cv_file: "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf", file: { kind: "cv" } });
+    const clear = await call("PATCH", ROW, { cv_file: "" });
+    expect(clear.body).not.toHaveProperty("cv_file");
+    expect(clear.body).toMatchObject({ file: { kind: "job" } });
+  });
+
+  it("refuses a CV outside applications/", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const { status, body } = await call("PATCH", ROW, { cv_file: "../../etc/passwd", comments: "x" });
+    expect(status).toBe(400);
+    expect(body.error).toContain("not a PDF or DOCX");
+  });
+
+  it("serves the page, the tracker and files under applications/ only", async () => {
+    const { root, apps, bank } = setup();
+    write(join(root, "secret.md"), "secret");
+    const { base, call } = await start(apps, bank);
+    expect(await (await fetch(`${base}/`)).text()).toContain("<html");
+    const tracker = await call("GET", "/api/tracker");
+    expect(tracker.body).toHaveProperty("upcoming");
+    expect(tracker.body).toHaveProperty("today");
+    const file = await fetch(`${base}/files/acme/job/Staff%20Engineer%20at%20Acme.md`);
+    expect(await file.text()).toContain("Staff Engineer");
+    expect((await fetch(`${base}/files/..%2Fsecret.md`)).status).toBe(404);
+  });
+
+  it("rescans on request", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    write(join(apps, "beta/job/Engineer at Beta.md"), "Engineer\n");
+    const { body } = await call("POST", "/api/rescan");
+    expect((body.rows as TrackerRow[]).map((row) => row.id)).toContain("beta::engineer");
+  });
+
+  it("marks an unsent row expired when its posting is closed", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank, async () => "closed");
+    const { body } = await call("POST", `${ROW}/check-availability`);
+    expect(body.result).toBe("closed");
+    expect(savedRow(apps)).toMatchObject({ status: "expired" });
+    expect(savedRow(apps).cancel_reason).toContain("Posting no longer available");
+  });
+});

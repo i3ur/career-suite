@@ -30,18 +30,14 @@ export const TOOLS: readonly Tool[] = [
     command: ["npm", "run", "gap"],
   },
   {
-    // The Applications dashboard (apps/applications): the same two steps as `npm run applications`, without opening a browser.
+    // The Applications dashboard (apps/applications): `npm run applications` without opening a browser.
     id: "applications-tracker",
     name: "Applications dashboard",
     host: "127.0.0.1",
     port: 8765,
     url: "http://127.0.0.1:8765/",
-    cwd: "apps/applications",
-    command: [
-      "sh",
-      "-c",
-      "uv run --quiet python tools/update_applications_tracker.py && exec uv run --quiet python tools/serve_tracker.py --port 8765",
-    ],
+    cwd: ".",
+    command: ["npm", "run", "--silent", "applications:serve"],
   },
   {
     // The Self Education dashboard (apps/self-education): `learn serve`.

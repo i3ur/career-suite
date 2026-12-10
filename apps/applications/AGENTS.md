@@ -1,7 +1,8 @@
 # Applications: agent notes
 
-- Python 3.14, standard library only, run with `uv`. Run commands from the career-suite root with the `npm run applications*` scripts; `npm run check` runs these tests too.
-- Tests use temp folders and the fixture bank in `tests/fixtures/`. Never put real names, employers or CV files in tests: use Ada Example, Acme, Northwind.
-- The data folder is read through `tools/data_paths.py` (CAREER_DATA, else `.career-data` in the career-suite root). Never write the user's data from tests.
-- `tools/validate_bank.py` and `tools/bank_store.py` read Bank v2 for interview prep. The bank's own checks are `npm run bank -- check` in TypeScript; don't grow this Python copy, port it instead.
+- TypeScript, run with `tsx` from the career-suite root through the `npm run applications*` scripts (`src/cli.ts`). Its tests are part of `npm test`.
+- `tracker.json` in `<data>/applications/` is the source; `tracker.md` is an export the scan writes. Keep the tracker.json shape: the dashboard page (`web/index.html`), the skills and `mark-sent` read it.
+- A row's CV is only its `cv_file`, which the user names. The scan never guesses a CV from file names.
+- Interview prep reads the bank with `@career/core` (`v2.readBankV2`), positioning profiles from `<data>/cv-letters/positioning/`, and the requirement list from the saved job in `<data>/jobs/`. Don't copy bank reading code here.
+- Tests use temp folders and the synthetic data in `test/fixtures/data`. Never put real names, employers or CV files in tests: use Ada Example, Acme, Northwind. Never write the user's data from tests.
 - Skills: `skills/applications-tracker`, `skills/interview-prep`.
