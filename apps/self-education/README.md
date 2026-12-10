@@ -54,7 +54,7 @@ learn add https://example.com/great-article                  # type and title gu
 learn add https://youtu.be/abc123 -p next --tags ai-agents   # becomes a video
 learn add books/new-book.pdf --id short-id --title "Proper Title"
 ```
-URLs get their page title fetched (use `--no-fetch` offline). Files must be inside this app folder, normally in `books/`. Duplicates are refused.
+URLs get their page title fetched (use `--no-fetch` offline). Files must be inside the files root (the data folder, or this app folder without one), normally in `books/`. Duplicates are refused.
 
 **Change things**
 ```bash
@@ -146,9 +146,9 @@ Fields left at their default are omitted. Prefer `learn` commands for field chan
 
 | Path | What | In git |
 |---|---|---|
-| `library/` | Item files, the source of truth: a link to `<data folder>/library` | no |
-| `books/` | PDFs and other binaries; items point at them via `file:` | no |
-| `inbox/` | Drop zone for new files; `inbox/inbox.md` for URLs | only `inbox.md` |
+| `library/` | Item files, the source of truth. A link to `<data folder>/library` | no |
+| `books/` | PDFs and other binaries; items point at them via `file:`. A link to `<data folder>/books` | no |
+| `inbox/` | Drop zone for new files; `inbox/inbox.md` for URLs. A link to `<data folder>/inbox` | no |
 | `site/` | Generated dashboard | no |
 | `src/core/` | Shared logic: schema, store, queries, stats | yes |
 | `extension/` | Chrome extension (plain JS) | yes |
@@ -158,7 +158,13 @@ Fields left at their default are omitted. Prefer `learn` commands for field chan
 
 ## Tips
 
-- **Shared data folder:** set `CAREER_DATA=~/work/career-data` (or write that path into the `.career-data` file in the career-suite root) and items are read from and written to `~/work/career-data/library/`, next to the Evidence Bank. PDFs stay in this app's `books/`.
+- **Shared data folder:** set `CAREER_DATA=~/work/career-data` (or write that path into the `.career-data` file in the career-suite root) and items, PDFs and the inbox live in `~/work/career-data/library/`, `books/` and `inbox/`, next to the Evidence Bank. Link them into this app folder so `./bin/learn add books/…` and the skills find them:
+
+  ```bash
+  for d in library books inbox; do ln -s ~/work/career-data/$d $d; done
+  ```
+
+  Keep `books/` out of the data folder's git (add it to its `.gitignore`): PDFs are large and need no history.
 - **Try things safely:** `LEARN_ROOT=/tmp/copy learn ...` runs against a copy of the repo layout instead of the real library.
 - **Book files are never renamed:** an item's id and title are independent of the file name, so `book2.pdf` can stay `book2.pdf`.
 - **Commit your library changes in the data folder's git repo.** Its history is your reading log, and your undo.

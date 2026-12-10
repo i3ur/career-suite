@@ -11,15 +11,15 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 - `priority`: `today` (read today) | `next` (should be next) | `someday` (interesting, maybe sometime; default) | `note` (just keep a note)
 - `id`: short 2–5 word kebab slug, e.g. `unity-profiling-guide`; also the file name
 - `title`, `author`, `summary` (one line), `tags` (lowercase kebab, reuse existing ones: see `./bin/learn stats`), `goal` (why I'm reading it)
-- `url` (web source) or `file` (repo-relative path to a local binary, e.g. `books/foo.pdf`)
+- `url` (web source) or `file` (path to a local binary relative to the files root, e.g. `books/foo.pdf`)
 - `added`, `started`, `finished`: YYYY-MM-DD, set by the CLI
 - `related`: ids of related items
 
 ## Where things live
 
-- `library/` — items. When `CAREER_DATA` (or the gitignored `.career-data` file in the career-suite root) is set, items live in the shared data folder instead, `~/work/career-data/library/`; `books/`, `inbox/` and `site/` stay here and `file:` paths stay relative to this app folder. `library` here is a gitignored link to that folder
-- `books/` — PDF binaries, gitignored; items point at them via `file:`
-- `inbox/` — drop zone for new files (gitignored); `inbox/inbox.md` holds URLs to process
+- `library/`, `books/`, `inbox/` — your data. When `CAREER_DATA` (or the gitignored `.career-data` file in the career-suite root) is set, they live in the shared data folder (`~/work/career-data/library/`, `books/`, `inbox/`) and `file:` paths are relative to it. Here they are gitignored links to those folders, so the paths below work from this app folder. Without a data folder they are plain folders here. `site/` is always generated here
+- `books/` — PDF binaries; items point at them via `file:`. Not in git (the data folder ignores them too)
+- `inbox/` — drop zone for new files; `inbox/inbox.md` holds URLs to process
 - `site/` — generated dashboard, gitignored
 - `src/core` shared logic, `src/cli` the CLI, `src/site` dashboard builder, `src/server` local web app + JSON API (`learn serve`; `/api` contract is relied on by the Chrome extension, don't change shapes), `tools/pdf_meta.py` PDF metadata (`uv run -q tools/pdf_meta.py FILE...`)
 - `.claude/skills/` — `/learn-intake`, `/learn-triage`, `/learn-next`

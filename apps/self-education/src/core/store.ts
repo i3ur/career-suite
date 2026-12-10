@@ -65,24 +65,26 @@ export function today(): string {
 export class Store {
   /**
    * @param root folder holding `library/` (the item files)
-   * @param filesRoot folder that item `file:` paths are relative to (books/, inbox/, site/); defaults to `root`
+   * @param filesRoot folder that item `file:` paths are relative to (books/, inbox/); defaults to `root`
+   * @param siteRoot folder that holds the generated `site/`; defaults to `filesRoot`
    */
   constructor(
     readonly root: string = REPO_ROOT,
     readonly filesRoot: string = root,
+    readonly siteRoot: string = filesRoot,
   ) {}
 
   /**
    * The store the CLI and server use:
    * - LEARN_ROOT: a scratch copy holding everything (library/, books/, ...);
-   * - else the shared data folder (CAREER_DATA, or a `.career-data` file in the career-suite root) holds library/,
-   *   while books/, inbox/ and site/ stay in this repo;
-   * - else everything in this repo.
+   * - else the shared data folder (CAREER_DATA, or a `.career-data` file in the career-suite root) holds
+   *   library/, books/ and inbox/, while the generated site/ stays in this app folder;
+   * - else everything in this app folder.
    */
   static fromEnv(env: NodeJS.ProcessEnv = process.env): Store {
     if (env.LEARN_ROOT) return new Store(env.LEARN_ROOT);
     const data = dataRoot(env);
-    return data ? new Store(data, REPO_ROOT) : new Store(REPO_ROOT);
+    return data ? new Store(data, data, REPO_ROOT) : new Store(REPO_ROOT);
   }
 
   get libraryDir() {

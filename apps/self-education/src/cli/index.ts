@@ -121,7 +121,7 @@ program
   .option("--open", "open the page in the default browser (macOS)")
   .action((o) => {
     for (const e of store.loadAll().errors) console.error(`warning: ${e.message}`);
-    const { path, count } = buildSite(store, o.out ? resolve(o.out) : join(store.filesRoot, "site"));
+    const { path, count } = buildSite(store, o.out ? resolve(o.out) : join(store.siteRoot, "site"));
     console.log(`wrote ${path} (${count} items)`);
     if (o.open) spawn("open", [path], { stdio: "ignore", detached: true }).unref();
   });
