@@ -341,7 +341,7 @@ export function buildDraft(options: {
     const role = roleOf(c, roles)!;
     perRole.set(role, [...(perRole.get(role) ?? []), c]);
   }
-  // Only the Summary Claims the fit or setup picks; a job CV's Summary is written by the summary writer (cv-letters summary.ts).
+  // Only the Summary Claims the fit or setup picks; a job CV's Summary is written by the summary writer (the CV app's summary.ts).
   const summaryClaims = summary;
 
   const draftRoles: DraftRole[] = [];

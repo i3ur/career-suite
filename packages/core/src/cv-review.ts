@@ -8,7 +8,7 @@ import { fieldList, fieldText } from "./fields.ts";
 /**
  * Review of a CV draft (roadmap 1.5), part one: the code check. It checks only
  * what has an exact yes or no ("CV review rules" doc, roadmap 0.9); every
- * question of meaning goes to the faithfulness judge (cv-letters judge.ts).
+ * question of meaning goes to the faithfulness judge (the CV app's judge.ts).
  * Every finding blocks.
  *
  *   - every printed line cites at least one Claim

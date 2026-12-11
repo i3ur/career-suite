@@ -6,7 +6,7 @@ import { commaTokens, fieldValues, firstField } from "../bank/parse.ts";
 import { serializeEntity, type EntityFile, type Fields } from "./file.ts";
 import { kindOfId } from "./kinds.ts";
 import { writeBankFile, writeEntity } from "./write.ts";
-import { cvLettersFolder, dataFolder } from "../data-folder.ts";
+import { cvFolder, dataFolder } from "../data-folder.ts";
 
 /**
  * Personal choices the converter can't make from the data: where each open
@@ -20,7 +20,7 @@ export interface ConversionPlan {
   projects?: { id: string; name: string; role?: string; personal?: boolean; claims?: string[] }[];
   /** Role id → its `cv_note`, a short CV instruction such as "Compress unless relevant". */
   roleNotes?: Record<string, string>;
-  /** Old file → name of a note kept for CV and Letters under cv-letters/notes/, from the text at the top of that file. */
+  /** Old file → name of a note kept for the CV app under cv/notes/, from the text at the top of that file. */
   keepFileNotes?: Record<string, string>;
 }
 
@@ -61,7 +61,7 @@ function claimType(file: string): string {
 const PROSE_FILES: Record<string, string> = {
   "SCHEMA.md": "dropped: replaced by the JSON Schemas in career-suite",
   "INDEX.md": "dropped: the app and bank check replace it",
-  "generation-policy.md": cvLettersFolder(dataFolder("").cvLetters).generationPolicy,
+  "generation-policy.md": cvFolder(dataFolder("").cv).generationPolicy,
   "guardrails.md": "dropped with the Guardrails",
   "evidence-backlog.md": "split: see Backlog",
 };
@@ -71,15 +71,15 @@ const RETIRED = "rejected/deprecated";
 /**
  * Converts a bank in today's format into Bank v2 under `outDir`:
  *   outDir/bank/                         the new bank
- *   outDir/cv-letters/positioning/       Positioning, which leaves the Bank
- *   outDir/cv-letters/generation-policy.md
+ *   outDir/cv/positioning/               Positioning, which leaves the Bank
+ *   outDir/cv/generation-policy.md
  *   outDir/to-gaps/, outDir/to-tracker/  open Backlog items for Self Education and the Tracker
  * Text is carried over word for word; only structure changes.
  */
 export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}): ConversionLog {
   if (existsSync(outDir) && readdirSync(outDir).length > 0) throw new Error(`output folder is not empty: ${outDir}`);
   const out = dataFolder(outDir);
-  const cvLetters = cvLettersFolder(out.cvLetters);
+  const cvFiles = cvFolder(out.cv);
   const bankDir = out.bank;
   const log: ConversionLog = {
     written: {},
@@ -348,7 +348,7 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     }
   }
 
-  const positioningDir = cvLetters.positioning;
+  const positioningDir = cvFiles.positioning;
   for (const record of old.ofKind("Positioning")) {
     mkdirSync(positioningDir, { recursive: true });
     const fields: Fields = {};
@@ -388,10 +388,10 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
     const stripped = preamble.replace(/^# .*$/m, "").trim();
     if (firstRecord && stripped && !preamble.startsWith("## ")) {
       const keep = plan.keepFileNotes?.[file];
-      log.filePreambles.push({ file, text: stripped, ...(keep ? { keptAs: relative(outDir, join(cvLetters.notes, `${keep}.md`)) } : {}) });
+      log.filePreambles.push({ file, text: stripped, ...(keep ? { keptAs: relative(outDir, join(cvFiles.notes, `${keep}.md`)) } : {}) });
       if (keep) {
-        mkdirSync(cvLetters.notes, { recursive: true });
-        writeFileSync(join(cvLetters.notes, `${keep}.md`), `${stripped}\n`);
+        mkdirSync(cvFiles.notes, { recursive: true });
+        writeFileSync(join(cvFiles.notes, `${keep}.md`), `${stripped}\n`);
       }
     }
     if (!firstRecord) log.proseFiles.push({ file, to: PROSE_FILES[file] ?? "dropped (no records)" });
@@ -403,8 +403,8 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
   }
   const policy = join(old.dir, "generation-policy.md");
   if (existsSync(policy)) {
-    mkdirSync(out.cvLetters, { recursive: true });
-    copyFileSync(policy, cvLetters.generationPolicy);
+    mkdirSync(out.cv, { recursive: true });
+    copyFileSync(policy, cvFiles.generationPolicy);
   }
 
   mkdirSync(join(bankDir, "sources"), { recursive: true });

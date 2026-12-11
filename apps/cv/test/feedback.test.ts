@@ -154,7 +154,7 @@ describe("critique run with feedback", () => {
 
   it("skips the pass without a doc, or with --no-feedback, and says so", async () => {
     const none = await run(setup()).p;
-    expect(none.feedback).toEqual({ skipped: "the CV feedback doc (cv-letters/cv-feedback.md) has no items" });
+    expect(none.feedback).toEqual({ skipped: "the CV feedback doc (cv/cv-feedback.md) has no items" });
     expect(none.report).not.toContain("feedback: f1");
     expect(none.report).toContain("Not checked: the CV feedback doc");
     const off = run(setup(DOC), { noFeedback: true });

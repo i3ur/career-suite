@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cvDraftId, cvLettersFolder, cvsDir, dataFolder, dataRootOf, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, renderInput } from "@career/core";
+import { cvDraftId, cvFolder, cvsDir, dataFolder, dataRootOf, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, renderInput } from "@career/core";
 import { isModelId } from "@career/gap-checker";
 import { critiqueCv, critiqueMarkdown, type Critique } from "./critique.ts";
 import { FEEDBACK_VERSION, feedbackCv, feedbackMarkdown, readFeedback, type Feedback } from "./feedback.ts";
@@ -30,7 +30,7 @@ export type CritiqueOptions = {
   today?: string;
   /** Called before the model call, with the CV id and model. */
   onStart?: (cv: string, model: string) => void;
-  /** The CV feedback doc; defaults to cv-letters/cv-feedback.md next to the cvs folder. */
+  /** The CV feedback doc; defaults to cv/cv-feedback.md next to the cvs folder. */
   feedbackFile?: string;
   /** Skip the employer feedback pass. */
   noFeedback?: boolean;
@@ -42,7 +42,7 @@ export type CritiqueOptions = {
 export type CritiqueRun = { critique: Critique; feedback: Feedback | { skipped: string }; report: string; out?: string };
 
 export function feedbackFile(cvs: string): string {
-  return cvLettersFolder(dataFolder(dataRootOf(cvs)).cvLetters).feedback;
+  return cvFolder(dataFolder(dataRootOf(cvs)).cv).feedback;
 }
 
 export async function runCritique(o: CritiqueOptions): Promise<CritiqueRun> {
@@ -88,7 +88,7 @@ export async function runCritique(o: CritiqueOptions): Promise<CritiqueRun> {
   if (o.noFeedback) feedback = { skipped: "--no-feedback" };
   else {
     const items = readFeedback(o.feedbackFile ?? feedbackFile(cvs));
-    feedback = items.length ? await (o.feedback ?? feedbackCv)({ cv, posting, items, model }) : { skipped: "the CV feedback doc (cv-letters/cv-feedback.md) has no items" };
+    feedback = items.length ? await (o.feedback ?? feedbackCv)({ cv, posting, items, model }) : { skipped: "the CV feedback doc (cv/cv-feedback.md) has no items" };
   }
   const report = critiqueMarkdown(critique, { ...about, date: today }, {
     front: "skipped" in feedback ? [] : [`feedback: ${FEEDBACK_VERSION}`],

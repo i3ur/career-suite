@@ -7,7 +7,7 @@ import { visibleText } from "./critique.ts";
  * Employer feedback: the second pass of the on-demand critique. The 22 rules
  * (critique.ts) are general recruiter rules; this pass checks the CV against
  * reasons real employers gave for rejecting the user, kept in the user's
- * "CV feedback" doc (`cv-letters/cv-feedback.md` in the data folder).
+ * "CV feedback" doc (`cv/cv-feedback.md` in the data folder).
  *
  * Each item has a scope: `all`, or a condition in plain words ("product
  * startups"). The judge decides from the posting whether an item applies, and

@@ -10,7 +10,7 @@
  * the job's or setup's title, or the posting's first line.
  *
  * Then it checks the CV against the employer feedback doc
- * (cv-letters/cv-feedback.md, src/feedback.ts); --no-feedback skips that.
+ * (cv/cv-feedback.md, src/feedback.ts); --no-feedback skips that.
  *
  * With a job or setup id it reads the draft (or, with --revision, an approved
  * version) from the data folder and writes cvs/critiques/CRITIQUE-<id>-r<n>.md.

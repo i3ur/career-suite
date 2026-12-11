@@ -6,7 +6,7 @@ import { afterEach } from "vitest";
 import { updateTracker } from "../src/scan.ts";
 import type { Tracker, TrackerRow } from "../src/tracker.ts";
 
-/** A synthetic data folder: bank/ and cv-letters/positioning/. */
+/** A synthetic data folder: bank/ and cv/positioning/. */
 export const FIXTURE_DATA = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "data");
 
 const made: string[] = [];

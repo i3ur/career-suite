@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applicationsFolder, cvLettersFolder, cvsFolder, DATA_FOLDERS, dataFolder, dataRootOf, findDataRoot } from "../src/index.ts";
+import { applicationsFolder, cvFolder, cvsFolder, DATA_FOLDERS, dataFolder, dataRootOf, findDataRoot } from "../src/index.ts";
 
 describe("dataFolder", () => {
   it("names every top folder of the data folder", () => {
@@ -15,34 +15,34 @@ describe("dataFolder", () => {
       fits: "/data/fits",
       cvs: "/data/cvs",
       applications: "/data/applications",
-      cvLetters: "/data/cv-letters",
+      cv: "/data/cv",
       library: "/data/library",
     });
   });
 
-  it("names the folders and files inside cvs/, applications/ and cv-letters/", () => {
+  it("names the folders and files inside cvs/, applications/ and cv/", () => {
     expect(cvsFolder("/data/cvs")).toEqual({ setups: "/data/cvs/setups", versions: "/data/cvs/versions" });
     expect(applicationsFolder("/data/applications")).toEqual({
       tracker: "/data/applications/tracker.json",
       trackerExport: "/data/applications/tracker.md",
       learnDecisions: "/data/applications/learn-decisions.toml",
     });
-    expect(cvLettersFolder("/data/cv-letters")).toEqual({
-      positioning: "/data/cv-letters/positioning",
-      notes: "/data/cv-letters/notes",
-      feedback: "/data/cv-letters/cv-feedback.md",
-      generationPolicy: "/data/cv-letters/generation-policy.md",
+    expect(cvFolder("/data/cv")).toEqual({
+      positioning: "/data/cv/positioning",
+      notes: "/data/cv/notes",
+      feedback: "/data/cv/cv-feedback.md",
+      generationPolicy: "/data/cv/generation-policy.md",
     });
   });
 
   it("finds the data folder from one of its top folders", () => {
     expect(dataRootOf("/data/bank")).toBe("/data");
     expect(dataRootOf("/data/cvs/")).toBe("/data");
-    expect(dataFolder(dataRootOf("/data/bank")).cvLetters).toBe("/data/cv-letters");
+    expect(dataFolder(dataRootOf("/data/bank")).cv).toBe("/data/cv");
   });
 
   it("data init makes every top folder the apps write into, except bank/ (it has its own setup)", () => {
-    expect([...DATA_FOLDERS]).toEqual(["applications", "cv-letters", "cvs", "fits", "gaps", "jobs", "library"]);
+    expect([...DATA_FOLDERS]).toEqual(["applications", "cv", "cvs", "fits", "gaps", "jobs", "library"]);
   });
 });
 

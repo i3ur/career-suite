@@ -1,6 +1,6 @@
 /**
  * CV app (roadmap phase 1). Server side: the API the home screen
- * mounts under /api/cv. The page is `@career/cv-letters/client`.
+ * mounts under /api/cv. The page is `@career/cv/client`.
  */
 export * from "./api.ts";
 export * from "./fit.ts";

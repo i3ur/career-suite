@@ -12,7 +12,7 @@ const TOP = {
   fits: "fits",
   cvs: "cvs",
   applications: "applications",
-  cvLetters: "cv-letters",
+  cv: "cv",
   library: "library",
 } as const;
 
@@ -46,13 +46,13 @@ export function applicationsFolder(applications: string): { tracker: string; tra
   };
 }
 
-/** Inside cv-letters/. */
-export function cvLettersFolder(cvLetters: string): { positioning: string; notes: string; feedback: string; generationPolicy: string } {
+/** Inside cv/. */
+export function cvFolder(dir: string): { positioning: string; notes: string; feedback: string; generationPolicy: string } {
   return {
-    positioning: join(cvLetters, "positioning"),
-    notes: join(cvLetters, "notes"),
-    feedback: join(cvLetters, "cv-feedback.md"),
-    generationPolicy: join(cvLetters, "generation-policy.md"),
+    positioning: join(dir, "positioning"),
+    notes: join(dir, "notes"),
+    feedback: join(dir, "cv-feedback.md"),
+    generationPolicy: join(dir, "generation-policy.md"),
   };
 }
 

@@ -6,7 +6,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { cvLettersFolder, dataFolder, dataRootOf, readJobs, v2, type Job } from "@career/core";
+import { cvFolder, dataFolder, dataRootOf, readJobs, v2, type Job } from "@career/core";
 import { cleanUrl, listJobFiles, roleFromJobFile } from "./scan.ts";
 import { findRow, readTracker, TrackerError, type TrackerRow } from "./tracker.ts";
 
@@ -23,7 +23,7 @@ export class PrepError extends Error {
 export interface PrepPaths {
   /** applications/ in the data folder. */
   applications: string;
-  /** The Evidence Bank; positioning profiles are read from ../cv-letters/positioning beside it. */
+  /** The Evidence Bank; positioning profiles are read from ../cv/positioning beside it. */
   bank: string;
   /** Saved jobs (`jobs save`); default: jobs/ beside applications/. */
   jobs?: string;
@@ -91,14 +91,14 @@ export function loadRecords(bankDir: string): Map<string, BankRecord> {
   if (issue) throw new PrepError(`${issue.file}: ${issue.message} (npm run bank -- check lists every problem)`, 2);
   const records = new Map<string, BankRecord>();
   for (const entity of bank.entities) if (!records.has(entity.id)) records.set(entity.id, toRecord(entity));
-  const positioning = cvLettersFolder(dataFolder(dataRootOf(bankDir)).cvLetters).positioning;
+  const positioning = cvFolder(dataFolder(dataRootOf(bankDir)).cv).positioning;
   if (existsSync(positioning)) {
     for (const name of readdirSync(positioning).filter((n) => n.endsWith(".md")).sort()) {
       try {
         const entity = v2.parseEntityFile(readFileSync(join(positioning, name), "utf8"));
         if (!records.has(entity.id)) records.set(entity.id, toRecord(entity));
       } catch (error) {
-        throw new PrepError(`cv-letters/positioning/${name}: ${(error as Error).message}`, 2);
+        throw new PrepError(`cv/positioning/${name}: ${(error as Error).message}`, 2);
       }
     }
   }

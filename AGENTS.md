@@ -10,7 +10,7 @@
 - Change the data folder through the CLIs: `npm run bank` for the bank, `npm run cv -- draft save` for CVs. A hook blocks Edit/Write on those files; Bash writes get past it, so write them with the CLI only.
 - Skills live in `packages/core/skills/<name>/` (`.claude/skills` links there); edit them there. A skill's `rules.md` is also a model prompt read by code: changing it fails a hash test, whose comment says what to check before you put in the new hash.
 - UI: React served by Vite (`npm start`). Use `@career/ui` components and `--ck-*` colour tokens; move a component into `@career/ui` once a second app needs it. UI tests render static markup with `react-dom/server`.
-- `packages/core`, `apps/applications`, `apps/cv-letters`, `apps/self-education`, `services/gap-checker` and `tools/cv-render` have their own `AGENTS.md`: read it before changing code there.
+- `packages/core`, `apps/applications`, `apps/cv`, `apps/self-education`, `services/gap-checker` and `tools/cv-render` have their own `AGENTS.md`: read it before changing code there.
 
 ## Agent skills
 

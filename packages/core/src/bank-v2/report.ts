@@ -34,7 +34,7 @@ export function renderReport(input: {
   const summary = summarize(issues);
   const out: string[] = [];
   out.push(`# Bank v2 conversion, ${input.date}`, "");
-  out.push(`From \`${input.from}\` to Bank v2: \`bank/\` and \`cv-letters/\`. Statements, wordings, notes and stories are copied word for word; only the structure changes.`, "");
+  out.push(`From \`${input.from}\` to Bank v2: \`bank/\` and \`cv/\`. Statements, wordings, notes and stories are copied word for word; only the structure changes.`, "");
   out.push(
     `**bank check on the result:** ${summary.errors} errors, ${summary.warnings} warnings.`,
     "",
@@ -53,7 +53,7 @@ export function renderReport(input: {
         ["Confirmed notes", String(oldCounts.notes ?? 0), "notes/ (one file each)", String(written.note ?? 0)],
         ["Guardrail", String(oldCounts.Guardrail ?? 0), "dropped", "0"],
         ["Backlog", String(oldCounts.Backlog ?? 0), "review/questions/, to-gaps/, to-tracker/", `${written.question ?? 0} questions`],
-        ["Positioning", String(oldCounts.Positioning ?? 0), "cv-letters/positioning/", String(written.positioning ?? 0)],
+        ["Positioning", String(oldCounts.Positioning ?? 0), "cv/positioning/", String(written.positioning ?? 0)],
         ["(new)", "", "projects/", String(written.project ?? 0)],
       ],
     ),
@@ -91,7 +91,7 @@ export function renderReport(input: {
   out.push(table(["Role", "Text"], log.roleBodies.map((r) => [r.id, short(r.body.replace(/\s+/g, " ").trim(), 300)])));
   out.push(`Roles given a \`cv_note\` by the plan (${log.cvNotes.length}):`, "");
   out.push(table(["Role", "cv_note"], log.cvNotes.map((r) => [r.id, r.note])));
-  out.push("Notes at the top of files (decided: drop, unless the plan keeps one for CV and Letters):", "");
+  out.push("Notes at the top of files (decided: drop, unless the plan keeps one for the CV app):", "");
   out.push(table(["File", "Text", "Kept as"], log.filePreambles.map((p) => [p.file, short(p.text, 300), p.keptAs ?? "dropped"])));
   out.push("Prose files:", "");
   out.push(table(["File", "Goes"], log.proseFiles.map((p) => [p.file, p.to])));

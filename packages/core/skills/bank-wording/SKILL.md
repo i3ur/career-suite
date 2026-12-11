@@ -46,7 +46,7 @@ Use this ladder only for yourself, never show it: *helped / contributed / used* 
 
 ## Wording rules
 
-Follow `<data folder>/cv-letters/generation-policy.md` (section Wording). In short:
+Follow `<data folder>/cv/generation-policy.md` (section Wording). In short:
 
 - A wording prints as is on a CV or in a letter: short, no full stop at the end.
 - It says nothing the statement doesn't: no new tool, employer, title or scope word (flagship, end-to-end, daily).

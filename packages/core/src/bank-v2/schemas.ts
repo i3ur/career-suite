@@ -190,7 +190,7 @@ export const positioningSchema = z
     compress: z.array(text).optional(),
     links: z.array(z.string()).optional(),
   })
-  .describe("CV positioning profile: lives with CV and Letters (cv-letters/positioning/), not in the Bank, until step 1.3");
+  .describe("CV positioning profile: lives with the CV app (cv/positioning/), not in the Bank, until step 1.3");
 
 export const SCHEMAS = {
   bank: bankSchema,

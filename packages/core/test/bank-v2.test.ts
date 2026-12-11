@@ -310,8 +310,8 @@ describe("convertBank", () => {
       "bank/situation/SIT-CURRENT.md",
       "bank/sources/.gitkeep",
       "bank/stories/STORY-ACME-OUTAGE.md",
-      "cv-letters/notes/acme.md",
-      "cv-letters/positioning/POS-STAFF-TL.md",
+      "cv/notes/acme.md",
+      "cv/positioning/POS-STAFF-TL.md",
       "to-gaps/BLG-ACME-CLOUD-01.md",
     ]);
     expect(log.claimsDeleted).toEqual([{ id: "CLM-ACME-OLD-01", supersededBy: "CLM-ACME-API-01" }]);

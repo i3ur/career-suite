@@ -42,7 +42,7 @@ Evidence Bank ─► approved wordings ──────┤
 | 8 | Send it on the employer's site | you |
 | 9 | Mark it sent. Later, your hand edits can become new first Wordings | you |
 
-Commands and details: [apps/cv-letters/README.md](apps/cv-letters/README.md).
+Commands and details: [apps/cv/README.md](apps/cv/README.md).
 
 ## Privacy
 
@@ -102,7 +102,7 @@ Then you approve a Wording for each Claim (`bank-wording`). After that the fit, 
 | --- | --- |
 | [home/](home/README.md) | The home page that `npm start` opens. It links every app. |
 | [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. |
-| [apps/cv-letters/](apps/cv-letters/README.md) | CV: JDs, fit, CV drafts. |
+| [apps/cv/](apps/cv/README.md) | CV: JDs, fit, CV drafts. |
 | [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
 | [apps/gap-checker/](apps/gap-checker/README.md) | Gap Checker page (at `/gap` on the home screen) and its eval, on top of the Gap Checker service. |
 | [apps/self-education/](apps/self-education/README.md) | Self Education: a learning library with the `learn` CLI, a dashboard and a Chrome extension. |

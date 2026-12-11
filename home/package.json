@@ -6,7 +6,7 @@
   "description": "Home screen: starts the suite and links every product",
   "dependencies": {
     "@career/core": "*",
-    "@career/cv-letters": "*",
+    "@career/cv": "*",
     "@career/evidence-bank": "*",
     "@career/gap-checker-app": "*",
     "@career/ui": "*",

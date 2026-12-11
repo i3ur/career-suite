@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppShell, Badge, Button, Card, Grid, Message, Page, Section, Stat, Stats, StatusDot, Table } from "@career/ui";
-import { cvNav } from "@career/cv-letters/client";
+import { cvNav } from "@career/cv/client";
 import { BANK_COUNTS, PRODUCTS, TOOLS, type BankSummary, type Product, type Summary, type Tool, type ToolStatus } from "../products.ts";
 
 type Load = { state: "loading" } | { state: "ready"; data: Summary } | { state: "failed"; error: string };

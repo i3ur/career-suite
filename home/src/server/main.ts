@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createServer as createViteServer } from "vite";
-import { handleCvApi } from "@career/cv-letters";
+import { handleCvApi } from "@career/cv";
 import { handleBankApi } from "@career/evidence-bank";
 import { handleGapApi } from "@career/gap-checker-app";
 import { HOME_PID_FILE, type HomePidFile } from "./home-pid.ts";

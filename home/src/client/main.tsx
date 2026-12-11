@@ -1,11 +1,11 @@
 import "@career/ui/styles.css";
 import "./home.css";
-import "@career/cv-letters/cv.css";
+import "@career/cv/cv.css";
 import "@career/evidence-bank/bank.css";
 import "@career/gap-checker-app/gap.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CvApp } from "@career/cv-letters/client";
+import { CvApp } from "@career/cv/client";
 import { BankApp } from "@career/evidence-bank/client";
 import { GapApp } from "@career/gap-checker-app/client";
 import { App } from "./App.tsx";

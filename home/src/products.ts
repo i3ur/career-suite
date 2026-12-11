@@ -54,7 +54,7 @@ export const TOOLS: readonly Tool[] = [
 /** The same command as a line for a terminal. */
 export const commandLine = (tool: Tool): string => (tool.cwd === "." ? "" : `cd ${tool.cwd} && `) + tool.command.join(" ");
 
-export type ProductId = "evidence-bank" | "cv-letters" | "applications" | "self-education" | "gap-checker";
+export type ProductId = "evidence-bank" | "cv" | "applications" | "self-education" | "gap-checker";
 
 export interface Product {
   id: ProductId;
@@ -80,7 +80,7 @@ export const PRODUCTS: readonly Product[] = [
     href: "/bank",
   },
   {
-    id: "cv-letters",
+    id: "cv",
     name: "CV",
     description: "A CV for a job, built only from Claims that match it.",
     phase: "Phase 1",
