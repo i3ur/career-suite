@@ -4,7 +4,7 @@ A personal library for everything I want to learn from: books, links, videos, po
 
 ## Setup
 
-Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/). Install from the career-suite root, which also sets up the data folder (see the [root README](../../README.md#quick-start)):
+Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/). Install from the career-suite root, which also sets up the data folder (see [Get started](../../README.md#get-started) in the root README):
 
 ```bash
 npm install

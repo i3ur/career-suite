@@ -2,7 +2,35 @@
 
 Makes a CV for a job description (JD) from the Evidence Bank. Every line cites the Claims it comes from. Open it with `npm start`, then CV on the home page (`/cv`). Agents use the same functions through `npm run cv`.
 
-The steps, from JD to sent CV, are in the [root README](../../README.md#how-a-cv-is-made). Words in bold are in [GLOSSARY.md](../../GLOSSARY.md).
+Words in bold are in [GLOSSARY.md](../../GLOSSARY.md).
+
+## How a CV is made
+
+A CV is picked, not written. Every line is an approved Wording of the Claims it cites, word for word. Code and a model check it. Only you approve it. If a fact is missing from the bank, it becomes a new Claim first, from your own words.
+
+```
+job description ─► requirements ─► fit (strong / partial / gap)
+                                         │
+Evidence Bank ─► approved wordings ──────┤
+                                         ▼
+ 1 skeleton ─► 2 pick lines ─► 3 summary ─► 4 review (code check + judge)
+                                                │            ▲
+                                                │   5 edit ──┘  (each save = new revision)
+                                                ▼
+        6 you approve ─► 7 export PDF + DOCX ─► 8 you send it ─► 9 mark sent ─► later: learn
+```
+
+| # | Step | Who |
+| --- | --- | --- |
+| 1 | Skeleton: header, education, languages, role headings and dates | code |
+| 2 | Pick lines from the bank, guided by the fit | agent |
+| 3 | Write the headline and the Professional Summary | model |
+| 4 | **Review**: a code check of exact facts, and a **Judge** that flags lines that say more than their Claims | code + model |
+| 5 | Edit and review again, until you are happy | agent, on your words |
+| 6 | Approve this **Revision** | you |
+| 7 | Export PDF and DOCX | code |
+| 8 | Send it on the employer's site | you |
+| 9 | Mark it sent. Later, your hand edits can become new first Wordings | you |
 
 ## Two ways to pick lines
 

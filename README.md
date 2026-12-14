@@ -1,139 +1,100 @@
 # Career Suite
 
-Career Suite collects your professional facts into one checked **Evidence Bank** on your own computer. Tools use those facts. The first one makes a CV for each job description, where every line comes from a fact you approved.
+**Your whole career, remembered. Your words, your machine.**
 
-Words in **bold** are defined in [GLOSSARY.md](GLOSSARY.md).
+Career Suite is your career memory: a private, checked Evidence Bank of everything you have done, kept on your own computer. Save each fact once, whenever you remember it. Then use it for a tailored CV, a brag book for your next review, your own reflections, or a learning plan.
 
-## What it does today
+It is free, open source, and made for anyone who needs to show their own track record.
 
-- **Evidence Bank page.** Browse your **Claims** and what they link to. Edit their **Wordings**. Delete Claims.
-- **CV.** Save a **job description (JD)**. See its **Fit**: each **Requirement** rated strong, partial or gap, with the Claims behind it. Make a CV **Draft**, review it, approve it and export it as PDF and DOCX. Learn better Wordings from the CVs you sent.
-- **Gap Checker.** A page, plus a small HTTP service and CLI behind it, that checks a JD against your bank and reports the gaps with citations.
-- **Applications.** Track the jobs you saved: stages, the CV you sent, interview prep packs and an outcome report, on a local dashboard (`npm run applications`).
-- **Self Education.** Keep what you want to learn from: books, links, videos, podcasts, courses and projects. A `learn` CLI, a dashboard and a Chrome extension (`npm run learn`).
+![The Evidence Bank page with made-up data: a list of facts, and one fact with its approved wordings, job and evidence.](docs/images/evidence-bank.png)
 
-You work with it in two ways: a local web page (`npm start`), and an AI agent ([Claude Code](https://claude.com/claude-code)) that runs the steps for you through skills, when you ask in chat.
+## The problem
 
-## How a CV is made
+- Your track record is scattered across old CVs, review forms, chat threads and your memory.
+- After 20+ years of work, you can't recall every fact you need when it matters.
+- A win comes back to you at a random moment, and there is nowhere to keep it.
+- You retype the same facts for every CV, review and bio, and AI tools inflate them.
 
-A CV is picked, not written. Every line is an approved Wording of the Claims it cites, word for word. Code and a model check it. Only you approve it. If a fact is missing from the bank, it becomes a new Claim first, from your own words.
+## The Evidence Bank
 
-```
-job description ─► requirements ─► fit (strong / partial / gap)
-                                         │
-Evidence Bank ─► approved wordings ──────┤
-                                         ▼
- 1 skeleton ─► 2 pick lines ─► 3 summary ─► 4 review (code check + judge)
-                                                │            ▲
-                                                │   5 edit ──┘  (each save = new revision)
-                                                ▼
-        6 you approve ─► 7 export PDF + DOCX ─► 8 you send it ─► 9 mark sent ─► later: learn
-```
+The bank is the product. It holds:
 
-| # | Step | Who |
+- **Facts you checked.** Each fact (a Claim) is confirmed by you and backed by your own account of what happened (a Note).
+- **Your words.** You approve the exact wordings each fact may appear in.
+- **Your history.** Facts are kept by job and project, with longer Stories for interviews and reviews.
+
+You build it from what you have: an old CV, or an interview with your AI agent. Nothing goes in without your yes.
+
+## Tools that read the bank
+
+Every tool reads from the one bank. None keeps its own copy of your facts.
+
+| Tool | What it does | Status |
 | --- | --- | --- |
-| 1 | Skeleton: header, education, languages, role headings and dates | code |
-| 2 | Pick lines from the bank, guided by the fit | agent |
-| 3 | Write the headline and the Professional Summary | model |
-| 4 | **Review**: a code check of exact facts, and a **Judge** that flags lines that say more than their Claims | code + model |
-| 5 | Edit and review again, until you are happy | agent, on your words |
-| 6 | Approve this **Revision** | you |
-| 7 | Export PDF and DOCX | code |
-| 8 | Send it on the employer's site | you |
-| 9 | Mark it sent. Later, your hand edits can become new first Wordings | you |
+| **CV** | A CV for each job, picked from your approved wordings and checked line by line. Export as PDF and DOCX. | Works today |
+| **Gap Checker** | Paste a job. See each requirement rated strong, partial or gap, with the facts behind it. | Works today |
+| **Applications** | Every job by stage, the exact CV you sent, and interview prep from your Stories. | Works today |
+| **Self Education** | A library of books, courses and projects to close your gaps. | Works today |
+| **Quick capture** | Save a memory in seconds, then review it into a checked fact. | Next |
+| **Brag book** | Your results from a chosen period, for a review or promotion case. | Planned |
+| **Reflections** | Regular look-backs that cite what you did and what you learned. | Planned |
+| **AI assistant connector** | Let the AI assistant you already use answer from your approved facts. | Planned |
 
-Commands and details: [apps/cv/README.md](apps/cv/README.md).
+## Why you can trust it
 
-## Privacy
+- **Facts strict, wording flexible.** An output may reword a fact but never say more than it.
+- **You approve.** Nothing enters the bank, and nothing goes out, without your yes.
+- **Checked twice.** Code checks exact facts such as dates and numbers. A second AI model flags any line that says more than the facts it cites.
+- **Measured.** In the latest eval on 12 real job postings, fit reports made 0 citations to facts that don't exist, out of 790. With the large model, 98% of lines stayed faithful to the facts they cite. Details: [Gap Checker eval](apps/gap-checker/README.md#eval).
 
-Your data stays on your computer, in a **data folder** outside this repo. Nothing is uploaded. The only data that leaves your computer is the text sent to the AI model: JD text, the Claims and Notes used for a fit, CV lines, your Motivation, and any file your AI agent reads when you ask it to.
+## Your data stays yours
 
-Keep the data folder in its own private git repo, or in no repo. Never put it inside this one.
+- Your bank is a folder of plain Markdown files on your computer, outside this repo. You can read, back up or delete it.
+- There is no Career Suite server, and nothing is uploaded to one.
+- The only data that leaves your computer is the text of each AI task (for example a job description and the facts used for it), sent to the AI model you use.
+- Coming: a fully local model mode, and per-tool access so each tool sees only the facts it needs.
 
-## What you need
+## Get started
 
-- macOS. Linux may work, but it is not tested.
-- Node 22.18 or newer.
-- [Claude Code](https://claude.com/claude-code), signed in. The fit check, the review judge, and the summary call it with `claude -p`.
-- For PDF and DOCX export: [uv](https://docs.astral.sh/uv/), LibreOffice (`soffice`), poppler (`pdftotext`) and the IBM Plex Serif font.
+Career Suite is early, built by one person, and tested on macOS only. The data format and commands can still change.
 
-## Quick start
+You need:
 
-Install:
+- Node 22.18 or newer
+- [Claude Code](https://claude.com/claude-code), signed in. Other AI providers are on the roadmap.
+- For PDF and DOCX export only: [uv](https://docs.astral.sh/uv/), LibreOffice, poppler and the IBM Plex Serif font
+
+Install, make a data folder outside every git repo, and open the home page at http://127.0.0.1:5170:
 
 ```bash
 npm install
-```
-
-```bash
-(cd tools/cv-render && uv sync)
-```
-
-Make an empty data folder (outside every git repo) and point Career Suite at it:
-
-```bash
+(cd tools/cv-render && uv sync)    # only for PDF and DOCX export
 npm run bank -- init ~/career-data
-```
-
-```bash
 echo ~/career-data > .career-data
-```
-
-Check it, then open the home page at http://127.0.0.1:5170:
-
-```bash
-npm run --silent data-root -- --json
-```
-
-```bash
 npm start
 ```
 
-The bank starts empty. There is no demo data: invented facts would show nothing about you. You build your own with Claude Code. Open it in this folder. There are two ways to start, and in both the `bank-intake` skill asks and you confirm every fact:
+### Your first session
 
-1. **You have a CV, a resume or any text about yourself.** Say "Build my bank from this CV" and give the file, the link or the text. Claude Code lists what it found, asks about what is missing, and writes your Roles and Claims after you say yes.
-2. **You have a job description.** Say "I want to apply for this job" and give the text, the file or the link. Claude Code sees the bank is empty and interviews you first. It cannot check a fit without your facts.
+The bank starts empty. There is no demo data: invented facts would show nothing about you. Open Claude Code in this folder and start in one of two ways:
 
-Then you approve a Wording for each Claim (`bank-wording`). After that the fit, the CV draft and the review work on your data (the `apply` skill, and the page from `npm start`).
+1. **From a CV or any text about yourself.** Say "Build my bank from this CV" and give the file, link or text. Claude Code lists what it found, asks about what is missing, and saves your facts after you say yes.
+2. **From a job you want.** Say "I want to apply for this job" and give the posting. Claude Code sees the bank is empty and interviews you first.
 
-## Repo layout
+Then approve a wording for each fact. After that, ask for a fit check or a CV, or open the tools on the home page.
 
-| Folder | What it is |
-| --- | --- |
-| [home/](home/README.md) | The home page that `npm start` opens. It links every app. |
-| [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. |
-| [apps/cv/](apps/cv/README.md) | CV: JDs, fit, CV drafts. |
-| [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
-| [apps/gap-checker/](apps/gap-checker/README.md) | Gap Checker page (at `/gap` on the home screen) and its eval, on top of the Gap Checker service. |
-| [apps/self-education/](apps/self-education/README.md) | Self Education: a learning library with the `learn` CLI, a dashboard and a Chrome extension. |
-| [packages/core/](packages/core/README.md) | The data format and file access every app uses. Also the agent skills. |
-| [packages/ui/](packages/ui/README.md) | Shared React components. |
-| [services/gap-checker/](services/gap-checker/README.md) | Gap Checker: a JD in, a cited gap report out. |
-| [tools/cv-render/](tools/cv-render/README.md) | Python renderer: a CV draft to DOCX and PDF. |
+## What's next
 
-## Development
+- **Next: early access, bank first.** Quick capture, a review queue, a bank health view, a first-session CV import, and any AI provider with your own key.
+- **Later: any professional.** A brag book, reflections, an AI assistant connector, per-tool access, a fully local model mode, and a desktop installer.
 
-TypeScript runs directly with `tsx` and `vitest`. There is no build step.
+The full roadmap is in [issue #29](../../issues/29).
 
-```bash
-npm run check
-```
+## Try it and tell me
 
-This runs the typecheck, the tests, and the Python tests of the renderer.
+Early access is open. Build your bank from your last CV, add to it as you go, and [open an issue](../../issues) about where you got stuck or what made you stop.
 
-`npm install` also turns on git hooks that keep personal data out of commits, since this repo is public. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
-
-- [AGENTS.md](AGENTS.md): rules for AI agents that change this repo.
-- [GLOSSARY.md](GLOSSARY.md): the words this project uses.
-- [docs/adr/](docs/adr/): design decisions and why.
-
-## Status and plans
-
-This is one person's tool, and it is early. The data format and the commands can still change.
-
-Plans:
-
-- Work with other AI agents, not only Claude Code.
+Developers: see [CONTRIBUTING.md](CONTRIBUTING.md) for the repo layout, development and how personal data is kept out of commits.
 
 ## License
 
