@@ -41,3 +41,11 @@ export function classifyTab(url, stats = {}) {
   if (learned === "skip") return { group: r.group === "work" ? "work" : "other", ticked: false, reason: "you usually skip these", siteKey };
   return { group: r.group, ticked: r.group === "suggested", reason: r.reason, siteKey };
 }
+
+/**
+ * URLs ticked when the popup opens, in both modes: not already in the library,
+ * and ticked by classifyTab. info: Map(url -> classifyTab result).
+ */
+export function initialSelection(tabs, savedUrls, info) {
+  return tabs.filter((t) => !savedUrls.has(t.url) && info.get(t.url)?.ticked).map((t) => t.url);
+}

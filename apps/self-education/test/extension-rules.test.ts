@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classify, siteOf } from "../extension/rules.js";
-import { classifyTab, decide, record, recordAll, type Stats } from "../extension/learning.js";
+import { classifyTab, decide, initialSelection, record, recordAll, type Stats } from "../extension/learning.js";
 
 describe("rules.classify", () => {
   const table: [string, string][] = [
@@ -101,5 +101,17 @@ describe("learning", () => {
     const stats = obs("github.com/i3ur", [true, true, true]);
     expect(classifyTab("https://github.com/i3ur/repo", stats)).toMatchObject({ group: "suggested", ticked: true });
     expect(classifyTab("https://github.com/other/repo", stats)).toMatchObject({ group: "call", ticked: false });
+  });
+
+  it("initialSelection ticks only ticked tabs not already in the library", () => {
+    const tabs = [
+      { url: "https://example.com/blog/a" },
+      { url: "https://example.com/blog/b" },
+      { url: "https://mail.google.com/" },
+      { url: "https://www.youtube.com/watch?v=x" },
+    ];
+    const info = new Map(tabs.map((t) => [t.url, classifyTab(t.url)]));
+    const saved = new Map([["https://example.com/blog/b", "b"]]);
+    expect(initialSelection(tabs, saved, info)).toEqual(["https://example.com/blog/a"]);
   });
 });

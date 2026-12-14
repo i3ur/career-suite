@@ -25,7 +25,7 @@ Permissions: `tabs`, `storage`, `clipboardWrite`, and host access to `http://127
 
 Click the toolbar icon.
 
-- **This tab** / **All tabs in window**: a checklist of http(s) tabs. `chrome://`, `about:`, `file://` tabs are left out, and tabs already in the library are shown as "in library: <id>" and unticked. Untick anything you want to skip.
+- **This tab** / **All tabs in window**: a checklist of http(s) tabs. `chrome://`, `about:`, `file://` tabs are left out, and tabs already in the library are shown as "in library: <id>" and unticked. Both modes pre-tick with the same rules (see below). Tick or untick anything before you save.
 - Pick a **priority** (default `someday`) and optional comma-separated **tags**, then **Save**.
 - Each row shows the result: `saved: <id>`, `already in library: <id>` (409), or `error: <message>`.
 
@@ -33,9 +33,9 @@ Click the toolbar icon.
 
 **Options** (⚙ in the popup): server URL, default `http://127.0.0.1:7878`. For another host or port, also add it to `host_permissions` in `manifest.json`.
 
-## Smart pre-ticking (All tabs mode)
+## Smart pre-ticking
 
-In "All tabs in window" mode the list is grouped, and only some tabs start ticked. "This tab" mode just ticks the tab you clicked. The extension never reads page content, only URLs.
+Only tabs that look like learning material start ticked, in both modes. "All tabs in window" groups the list; "This tab" names the group under the tab instead. The extension never reads page content, only URLs.
 
 | Group | Meaning | Ticked |
 |---|---|---|

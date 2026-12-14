@@ -2,7 +2,7 @@ import {
   DEFAULT_SERVER, checkHealth, findItems, inboxText,
   normalizeServer, parseTags, saveTab, savableTabs,
 } from "./api.js";
-import { classifyTab, recordAll } from "./learning.js";
+import { classifyTab, initialSelection, recordAll } from "./learning.js";
 
 const $ = (id) => document.getElementById(id);
 const state = { base: DEFAULT_SERVER, online: false, mode: "tab", tabs: [], saved: new Map(), selected: new Set(), info: new Map(), stats: {} };
@@ -27,10 +27,8 @@ async function loadTabs() {
     }));
   }
   state.info = new Map(state.tabs.map((t) => [t.url, classifyTab(t.url, state.stats)]));
-  // "This tab" mode: the user clicked it, so tick it. Window mode: tick what looks like learning material.
-  state.selected = new Set(state.tabs
-    .filter((t) => !state.saved.has(t.url) && (state.mode === "tab" || state.info.get(t.url).ticked))
-    .map((t) => t.url));
+  // Both modes: tick only what looks like learning material and is not in the library yet.
+  state.selected = new Set(initialSelection(state.tabs, state.saved, state.info));
   render();
 }
 
@@ -59,7 +57,10 @@ function makeRow(t) {
   url.className = "url";
   url.textContent = t.url;
   body.append(title, url);
-  const reason = state.mode === "window" ? state.info.get(t.url)?.reason : "";
+  // Window mode shows the group as a heading; "This tab" mode names it in the reason.
+  const info = state.info.get(t.url);
+  const reason = state.mode === "window" ? info?.reason
+    : info && [GROUP_TITLES[info.group], info.reason].filter(Boolean).join(": ");
   if (reason) {
     const r = document.createElement("div");
     r.className = "reason";

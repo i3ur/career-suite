@@ -9,3 +9,8 @@ export function record(stats: Stats, key: string, saved: boolean): Stats;
 export function recordAll(stats: Stats, observations: { key: string; saved: boolean }[]): Stats;
 export function decide(entry?: Entry): "tick" | "skip" | null;
 export function classifyTab(url: string, stats?: Stats): { group: Group; ticked: boolean; reason: string; siteKey: string };
+export function initialSelection(
+  tabs: { url: string }[],
+  savedUrls: { has(url: string): boolean },
+  info: Map<string, { ticked: boolean }>,
+): string[];
