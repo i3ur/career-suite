@@ -380,6 +380,7 @@ def docx_reader_text(path: Path) -> str:
     return "\n".join(chunks)
 
 
+_DASHES = ("-", "‐", "‑", "–", "—")
 _WRAPPED_DASH = re.compile(r"([\u2010\u2011\u2013\u2014-])(?:\r?\n|\f)")
 
 
@@ -396,22 +397,26 @@ def join_wrapped_hyphens(text: str) -> str:
 def _pdf_word_span(docx_word: str, pdf_words: list[str], index: int) -> int | None:
     """How many PDF words equal this DOCX word.
 
-    LibreOffice breaks at an ASCII hyphen, and pdftotext then yields the
-    pieces as separate words. Those pieces are the same reader text.
+    LibreOffice breaks after a hyphen or dash (as in "2011–2012"), and
+    pdftotext then yields the pieces as separate words. Those pieces are the
+    same reader text.
     """
     if index < len(pdf_words) and pdf_words[index] == docx_word:
         return 1
-    if "-" not in docx_word:
-        return None
     assembled = ""
     count = 0
     while index + count < len(pdf_words):
         piece = pdf_words[index + count]
-        assembled = piece if count == 0 else f"{assembled}-{piece}"
+        if count:
+            dash = docx_word[len(assembled) : len(assembled) + 1]
+            if dash not in _DASHES:
+                return None
+            assembled = f"{assembled}{dash}"
+        assembled = f"{assembled}{piece}"
         count += 1
         if assembled == docx_word:
             return count
-        if len(assembled) >= len(docx_word) or not docx_word.startswith(f"{assembled}-"):
+        if len(assembled) >= len(docx_word) or not docx_word.startswith(assembled):
             return None
     return None
 

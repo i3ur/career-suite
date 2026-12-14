@@ -141,3 +141,20 @@ class RenderTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReaderWordMismatchTest(unittest.TestCase):
+    def test_pieces_split_at_a_hyphen_match(self) -> None:
+        from cvrender.render import reader_word_mismatch
+
+        self.assertIsNone(reader_word_mismatch(["end-to-end"], ["end", "to-end"]))
+
+    def test_pieces_split_at_an_en_dash_match(self) -> None:
+        from cvrender.render import reader_word_mismatch
+
+        self.assertIsNone(reader_word_mismatch(["2011–2012", "Beeplex"], ["2011", "2012", "Beeplex"]))
+
+    def test_other_pieces_still_fail(self) -> None:
+        from cvrender.render import reader_word_mismatch
+
+        self.assertIsNotNone(reader_word_mismatch(["2011–2012"], ["2011", "2013"]))
