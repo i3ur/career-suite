@@ -58,30 +58,83 @@ Every tool reads from the one bank. None keeps its own copy of your facts.
 
 Career Suite is early, built by one person, and tested on macOS only. The data format and commands can still change.
 
-You need:
+You set it up and use it by talking to an AI coding agent that can run commands on your computer. Today that is [Claude Code](https://claude.com/claude-code). Other agents and AI providers are on the roadmap.
 
-- Node 22.18 or newer
-- [Claude Code](https://claude.com/claude-code), signed in. Other AI providers are on the roadmap.
-- For PDF and DOCX export only: [uv](https://docs.astral.sh/uv/), LibreOffice, poppler and the IBM Plex Serif font
+### 1. Set it up
 
-Install, make a data folder outside every git repo, and open the home page at http://127.0.0.1:5170:
+Open your agent in the folder where you keep your projects, and paste this prompt:
 
-```bash
-npm install
-(cd tools/cv-render && uv sync)    # only for PDF and DOCX export
-npm run bank -- init ~/career-data
-echo ~/career-data > .career-data
-npm start
+```text
+Set up Career Suite for me from https://github.com/i3ur/career-suite.
+
+1. Clone the repo, then read its README.md and AGENTS.md.
+2. Check that Node 22.18 or newer is installed. If not, tell me how to install it and wait.
+3. Run `npm install`.
+4. Make my private data folder at ~/career-data, outside every git repo:
+   `npm run bank -- init ~/career-data`, then `echo ~/career-data > .career-data`.
+   Check it with `npm run --silent data-root -- --json`.
+5. Ask me if I want PDF and DOCX export. If yes, check for uv, LibreOffice,
+   poppler and the IBM Plex Serif font. Tell me what is missing and how to
+   install it, and wait for my yes before you install anything.
+   Then run `(cd tools/cv-render && uv sync)`.
+6. Start the home page with `npm start` and give me the link.
+
+Tell me what you did after each step.
 ```
 
-### Your first session
+### 2. Build your bank
 
-The bank starts empty. There is no demo data: invented facts would show nothing about you. Open Claude Code in this folder and start in one of two ways:
+The bank starts empty. There is no demo data: invented facts would show nothing about you. Open your agent in the `career-suite` folder and paste one of these.
 
-1. **From a CV or any text about yourself.** Say "Build my bank from this CV" and give the file, link or text. Claude Code lists what it found, asks about what is missing, and saves your facts after you say yes.
-2. **From a job you want.** Say "I want to apply for this job" and give the posting. Claude Code sees the bank is empty and interviews you first.
+From a CV or any text about yourself (attach the file, or paste the text or a link):
 
-Then approve a wording for each fact. After that, ask for a fit check or a CV, or open the tools on the home page.
+```text
+Build my Evidence Bank from this CV. List the facts you found, ask me about
+what is missing, and save only the facts I confirm.
+```
+
+From a job you want:
+
+```text
+I want to apply for this job: <link or text>. My bank is empty, so interview
+me first, then check my fit.
+```
+
+Then approve how each fact may be worded:
+
+```text
+Help me approve a wording for each fact in my bank that has none.
+```
+
+### 3. Use it
+
+Ask in your own words. Some prompts to start with:
+
+| You want to | Paste |
+| --- | --- |
+| Keep a fact you just remembered | `I just remembered something I did: <one line>. Add it to my bank.` |
+| See how well you fit a job | `Check my fit for this job: <link>` |
+| Get a CV for a job | `Make a CV for this job and show me what the review found.` |
+| Prepare for an interview | `Prepare me for my interview for <job>.` |
+| Decide what to learn | `What should I learn next?` |
+
+You can also open the home page at http://127.0.0.1:5170 (`npm start`) to browse your bank and use the tools.
+
+<details>
+<summary>Set it up by hand</summary>
+
+You need Node 22.18 or newer and Claude Code, signed in. For PDF and DOCX export: [uv](https://docs.astral.sh/uv/), LibreOffice, poppler and the IBM Plex Serif font.
+
+```bash
+git clone https://github.com/i3ur/career-suite && cd career-suite
+npm install
+(cd tools/cv-render && uv sync)    # only for PDF and DOCX export
+npm run bank -- init ~/career-data # your data folder, outside every git repo
+echo ~/career-data > .career-data
+npm start                          # http://127.0.0.1:5170
+```
+
+</details>
 
 ## What's next
 
