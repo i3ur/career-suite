@@ -7,7 +7,8 @@ import { dataFolder, resolveDataRoot, type Job } from "@career/core";
  * also puts a copy of its files under the names they are sent with.
  *
  * The folder is the one whose job/ holds this job's description file
- * (`<Title> at <Company>.md`, as job-create-jd names it), else the one named
+ * (`<Title> at <Company>.md`, as job-create-jd names it; punctuation and
+ * case are ignored), else the one named
  * after the company (lower case, words joined by hyphens). No folder: no copy;
  * an export never makes one.
  */
@@ -30,14 +31,20 @@ export function companyFolderName(company: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** A file name without its punctuation: a title's "(m/f/d)" is "(m-f-d)" on disk. */
+const loose = (name: string) => name.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}+#]+/gu, " ").trim();
+
 const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory();
 
 export function applicationFolder(job: Pick<Job, "title" | "company">, deps: ApplicationDeps): string | undefined {
   const root = applicationsRoot(deps);
   if (!isDir(root)) return undefined;
   const listed = readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name);
-  const jd = `${job.title} at ${job.company}.md`;
-  const byJd = listed.filter((f) => existsSync(join(root, f, "job", jd)));
+  const jd = loose(`${job.title} at ${job.company}.md`);
+  const byJd = listed.filter((f) => {
+    const dir = join(root, f, "job");
+    return isDir(dir) && readdirSync(dir).some((name) => loose(name) === jd);
+  });
   if (byJd.length === 1) return byJd[0];
   const byName = companyFolderName(job.company ?? "");
   return byName && listed.includes(byName) ? byName : undefined;
