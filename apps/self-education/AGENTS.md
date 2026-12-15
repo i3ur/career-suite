@@ -22,7 +22,7 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 - `inbox/` — drop zone for new files; `inbox/inbox.md` holds URLs to process
 - `site/` — generated dashboard, gitignored
 - `src/core` shared logic, `src/cli` the CLI, `src/site` dashboard builder, `src/server` local web app + JSON API (`learn serve`; `/api` contract is relied on by the Chrome extension, don't change shapes), `tools/pdf_meta.py` PDF metadata (`uv run -q tools/pdf_meta.py FILE...`)
-- `.claude/skills/` — `/learn-intake`, `/learn-triage`, `/learn-next`
+- `skills/` — `/learn-intake`, `/learn-triage`, `/learn-next`
 
 ## Rules
 

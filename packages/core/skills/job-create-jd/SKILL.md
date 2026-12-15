@@ -5,7 +5,7 @@ description: Save a job opening (a link or pasted text) as a job description fil
 
 # Create the job description file
 
-Write the posting, in the employer's words, to one Markdown file in the data folder. Then give the user a link to it. The file is the source for the next step (`job-reqs`) and for later steps (CV, letter, interview prep). Do not summarize it, tailor it, or drop requirements.
+Write the posting, in the employer's words, to one Markdown file in the data folder. Then give the user a link to it. The file is the source for the next step (`job-reqs`) and for later steps (CV, interview prep). Do not summarize it, tailor it, or drop requirements.
 
 Run commands from career-suite. They find the data folder themselves.
 

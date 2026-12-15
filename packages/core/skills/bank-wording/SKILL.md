@@ -48,7 +48,7 @@ Use this ladder only for yourself, never show it: *helped / contributed / used* 
 
 Follow `<data folder>/cv/generation-policy.md` (section Wording). In short:
 
-- A wording prints as is on a CV or in a letter: short, no full stop at the end.
+- A wording prints as is on a CV: short, no full stop at the end.
 - It says nothing the statement doesn't: no new tool, employer, title or scope word (flagship, end-to-end, daily).
 - Keep every qualifier the statement has (approximately, prototype, partial, helping, personal). Rewording a qualifier is fine ("approximately" to "about").
 - Copy numbers exactly as the statement has them. Do not check, round, convert or comment on numbers: the user checks numbers.
