@@ -33,7 +33,7 @@ These are the summary writer's rules (`cv-draft/rules.md`, "Summary writer instr
 
 **Professional Summary**
 - 3 sentences, 45 to 65 words in all. Third person without a subject, or first person without "I". The shape:
-  1. **Who, for the core need.** A role noun and what the user does for the job's core need: the work that most must-haves and duties are about, in the posting's terms. No level word, no years, no list of technologies. Example: "Backend engineer who adds telemetry to production systems and uses it to find problems."
+  1. **Who, for the core need.** A role noun and what the user does for the job's core need: the work that most must-haves and duties are about, in the posting's terms. The role noun comes from a Claim ("full-stack engineer") or is plain "software engineer": the judge flags a narrower noun from the posting ("backend engineer") that no Claim gives. No level word, no years, no list of technologies. Example: "Software engineer who adds telemetry to production systems and uses it to find problems."
   2. **The two strongest pieces of evidence** for that core need, side by side in one sentence, in new words.
   3. **A theme label and a colon**, then the evidence for the other must-haves that the fit rates strong or partial. Example: "Works hands-on with data: SQL on the production database, and Python and SQL to analyse pipeline output."
 - Hedged evidence (prototype, partial, exposure) goes in sentence 3, or is left out.
