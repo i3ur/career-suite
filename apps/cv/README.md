@@ -49,7 +49,7 @@ From the review on, both kinds of draft work the same way.
 ### Draft
 
 - **Draft CV** (`/cv/JOB-…/draft`) saves `cvs/CV-<job>.md`. Claims go into Skills or under their Role, must-have lines first. Each prints its first Wording.
-- **Summary**: two calls use `CV_SUMMARY_MODEL` or the review model. The first writes the headline, descriptor and Professional Summary. It reads the JD, the whole fit, every approved CV-eligible Claim and the CV's other lines. The second edits only the Summary using the cited Claims and additional evidence selected by the writer. Each Summary sentence cites what it uses. `cv draft summary` writes them again as a new revision.
+- **Summary**: the writer and editor each use their own model settings. The writer creates the headline, descriptor and Professional Summary from the JD, the whole fit, every approved CV-eligible Claim and the CV's other lines. The editor revises the Summary using the cited Claims and additional evidence selected by the writer. Each Summary sentence cites what it uses. `cv draft summary` runs both passes and saves a new revision. [Model settings](#choose-models-and-reasoning-effort)
 - **Edit**: change a line's text, reorder, delete, cite another allowed Claim, or add a line from an unused one. Role headings and dates stay as drafted.
 - **Save** refuses a Claim the draft may not cite. It shows the rest as advice: a line citing nothing, a Claim whose Wordings aren't approved, a line in your own words.
 - Each body line ends with the ids it cites: `text <!-- CLM-A CLM-B -->`. A role heading lists its Role id first. Format: `@career/core` `cv-draft.ts`.
@@ -147,18 +147,52 @@ Under `/api/cv` (`src/api.ts`). Writes are accepted only from the page itself.
 
 Both read their cases from a private folder (`--career-tracker DIR`), so they don't run without it yet.
 
+## Choose models and reasoning effort
+
+Put an optional `models.toml` in your private data folder. Run `npm run --silent data-root` to find the folder, or install a first configuration with `npm run cv -- models init --file FILE`. Set model and effort directly under each task. The CV app reads the file each time you start a model-backed action, so edits apply to the next action.
+
+```toml
+[cv.summary.writer]
+model = "gpt-6.3-astra"
+effort = "medium"
+
+[cv.summary.editor]
+model = "gpt-6.2-sol"
+effort = "medium"
+
+[cv.summary.evaluator]
+model = "gpt-6.2-sol"
+effort = "medium"
+
+[cv.review]
+model = "gpt-6.3-astra"
+effort = "medium"
+
+[cv.critique]
+model = "claude-opus-5-5"
+effort = "high"
+```
+
+Include only the tasks and settings you want to configure. Omitted values use the usual settings. Effort can be `low`, `medium`, or `high`. The built-in CV model is Opus. The writer and critique use high effort by default, and the editor, review, and evaluator use medium. The evaluator needs a model when you request it. Critique accepts Claude models.
+
+`--model` and `--effort` override the file for one command. On `draft new` and `draft summary`, they apply to both the writer and editor. `CV_SUMMARY_MODEL` still takes precedence over the file for those two calls. `REVIEW_MODEL` still takes precedence for factual review and accepts Claude model IDs. The writer, editor, and critique use `REVIEW_MODEL` as a fallback when those tasks have no other model choice. For example, `npm run cv -- review JOB-… --effort high` uses the resolved review model with high effort.
+
+GPT uses signed-in Codex CLI sessions. Claude uses the local or remote connection selected by `GAP_MODE`. Keep credentials with your provider. The job fit check uses Gap Checker's existing `GAP_MODEL` setting.
+
 ## Compare Professional Summaries
 
 Run `node --import tsx apps/cv/scripts/compare-summary.ts JOB-… JOB-…` from the repo root. Each job needs a saved draft and fit. This calls the writer and editor once each per job and prints private JSON lines without saving revisions. Keep the output outside the public repo. For a prompt comparison, run the same jobs before and after the edit with the same model. Saved drafts may include user edits.
 
-Compare `beforeEditing` with `summary` alongside the job posting. Which opening addresses the main need? Which contribution is specific and shows impact? What detail makes the candidate memorable? Which version is easier to read in one pass? Record ties and regressions too. Word counts help check length. `citationIssues` lists sentence numbers with missing or ineligible citations. Add `--judge` before the job IDs to check the edited summary against its cited Claims using the writer model. This may make one extra model call per job. The preview does not replace the full CV review.
+Compare `beforeEditing` with `summary` alongside the job posting. Which opening addresses the main need? Which contribution is specific and shows impact? What detail makes the candidate memorable? Which version is easier to read in one pass? Record ties and regressions too. Word counts help check length. `citationIssues` lists sentence numbers with missing or ineligible citations. The output's `settings` shows the resolved model and effort of each requested call.
+
+Add `--judge` to check the edited summary against its cited Claims. With a `models.toml` file, it uses the factual review settings. Without a file, it uses the writer's model at medium effort as before.
 
 ### Try GPT and an independent reader
 
-Use a signed-in Codex CLI for GPT. Both `gpt-6.3-astra` and `gpt-6.2-sol` run locally through `codex exec` regardless of `GAP_MODE`. The CLI sends the input to OpenAI. Each call uses a fresh ephemeral session. The default models are unchanged. Set `CV_SUMMARY_MODEL` for the writer and editor, or pass `--model` to a single draft or review command.
+Add `--evaluate` to use the evaluator model from the file or `--evaluator MODEL` to choose a model for this run. Pass `--model` or `--effort` to override both summary passes. GPT calls send input to OpenAI through fresh Codex CLI sessions.
 
 ```sh
-CV_SUMMARY_MODEL=gpt-6.3-astra node --import tsx apps/cv/scripts/compare-summary.ts --evaluator gpt-6.2-sol --judge JOB-…
+node --import tsx apps/cv/scripts/compare-summary.ts --model gpt-6.3-astra --evaluator gpt-6.2-sol --judge JOB-…
 ```
 
 The optional evaluator makes two separate calls. Each receives only the posting and one plain-text summary. Compare `evaluation.before` and `evaluation.after` for the main takeaway, strongest evidence, distinctive details, distractions and whether the reader would continue. This feedback stays in the preview and has no effect on approval. The factual judge checks citations separately.

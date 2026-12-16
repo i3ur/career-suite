@@ -58,7 +58,7 @@ Every tool reads from the one bank. None keeps its own copy of your facts.
 
 Career Suite is early, built by one person, and tested on macOS only. The data format and commands can still change.
 
-You set it up and use it by talking to an AI coding agent that can run commands on your computer. Today that is [Claude Code](https://claude.com/claude-code). Other agents and AI providers are on the roadmap.
+You can set up and use Career Suite by talking to Claude Code. The CV app also lets you choose which tasks use GPT through a signed-in Codex CLI. [Claude Code](https://claude.com/claude-code) · [CV model settings](apps/cv/README.md#choose-models-and-reasoning-effort)
 
 ### 1. Set it up
 
@@ -124,6 +124,8 @@ You can also open the home page at http://127.0.0.1:5170 (`npm start`) to browse
 <summary>Set it up by hand</summary>
 
 You need Node 22.18 or newer and Claude Code, signed in. For PDF and DOCX export: [uv](https://docs.astral.sh/uv/), LibreOffice, poppler and the IBM Plex Serif font.
+
+To use GPT for supported CV tasks, sign in to the Codex CLI and set the model for each task. [CV model settings](apps/cv/README.md#choose-models-and-reasoning-effort)
 
 ```bash
 git clone https://github.com/i3ur/career-suite && cd career-suite

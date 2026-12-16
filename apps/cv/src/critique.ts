@@ -1,4 +1,5 @@
-import { generateStructured, type ModelId } from "@career/gap-checker";
+import { generateStructured, type StructuredModel } from "@career/gap-checker";
+import type { ModelEffort } from "./model-settings.ts";
 import { z } from "zod";
 
 /**
@@ -493,7 +494,7 @@ export function scoreCritique(out: CritiqueOutput, extra: Pick<Critique, "model"
 }
 
 /** `jobTitle` defaults to the posting's first line. */
-export async function critiqueCv(options: { cv: string; posting: string; model: ModelId; jobTitle?: string }): Promise<Critique> {
+export async function critiqueCv(options: { cv: string; posting: string; model: StructuredModel; effort?: ModelEffort; jobTitle?: string }): Promise<Critique> {
   const visible = visibleText(options.cv);
   const facts = cvFacts(visible);
   const result = await generateStructured({
@@ -502,7 +503,7 @@ export async function critiqueCv(options: { cv: string; posting: string; model: 
     prompt: critiquePrompt(visible, options.posting, facts),
     schema: critiqueSchema,
     model: options.model,
-    effort: "high",
+    effort: options.effort ?? "high",
   });
   const out = applyLevelCheck(result.output, levelHeadline(visible, facts.headline), options.jobTitle ?? postingTitle(options.posting));
   return scoreCritique(out, { model: result.model, mode: result.mode });

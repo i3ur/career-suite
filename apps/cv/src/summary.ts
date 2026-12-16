@@ -1,7 +1,7 @@
 import { citableIn, cvEligible, formatRoleDate, readSkillRules, summaryCitable, type CvDraft, type DraftLine, type Fit, type Job, type v2 } from "@career/core";
-import { generateStructured, isStructuredModel, type StructuredModel } from "@career/gap-checker";
+import { generateStructured } from "@career/gap-checker";
 import { z } from "zod";
-import { reviewModel } from "./review.ts";
+import type { ModelSettings } from "./model-settings.ts";
 
 /**
  * The summary writer: a model writes a job CV's headline, descriptor and
@@ -89,14 +89,13 @@ export function summaryPrompt(input: SummaryInput, bank: v2.BankV2): string {
   ].join("\n");
 }
 
-export async function draftSummaryText(input: SummaryInput, bank: v2.BankV2, model: StructuredModel) {
+export async function draftSummaryText(input: SummaryInput, bank: v2.BankV2, settings: ModelSettings) {
   const result = await generateStructured({
     kind: "summary-writer",
     system: SUMMARY_INSTRUCTIONS,
     prompt: summaryPrompt(input, bank),
     schema: summarySchema,
-    model,
-    effort: "high",
+    ...settings,
   });
   return result.output;
 }
@@ -106,7 +105,7 @@ const editorSchema = summarySchema.pick({ summary: true });
 export async function editSummaryText(
   { job, fit }: Pick<SummaryInput, "job" | "fit">,
   bank: v2.BankV2,
-  model: StructuredModel,
+  settings: ModelSettings,
   first: z.infer<typeof summarySchema>,
 ): Promise<WrittenSummary> {
   const allowed = summaryCitable(bank);
@@ -127,7 +126,7 @@ export async function editSummaryText(
       draft: first.summary.map(({ text, cites }) => ({ text, cites: cites.filter(id => ids.has(id)) })),
       claims,
     }),
-    model,
+    ...settings,
     schema: editorSchema,
   });
   const { summary } = result.output;
@@ -138,16 +137,9 @@ export async function editSummaryText(
   return { headline: first.headline, descriptor: first.descriptor, summary, model: result.model };
 }
 
-export async function writeSummaryText(input: SummaryInput, bank: v2.BankV2, model: StructuredModel): Promise<WrittenSummary> {
-  const first = await draftSummaryText(input, bank, model);
-  return editSummaryText(input, bank, model, first);
-}
-
-/** The writer's model: CV_SUMMARY_MODEL, else the judge's (Opus). */
-export function summaryModel(): StructuredModel {
-  const value = process.env.CV_SUMMARY_MODEL ?? reviewModel();
-  if (!isStructuredModel(value)) throw new Error(`CV_SUMMARY_MODEL must be a known model id, got "${value}"`);
-  return value;
+export async function writeSummaryText(input: SummaryInput, bank: v2.BankV2, settings: { writer: ModelSettings; editor: ModelSettings }): Promise<WrittenSummary> {
+  const first = await draftSummaryText(input, bank, settings.writer);
+  return editSummaryText(input, bank, settings.editor, first);
 }
 
 const MAX_HEADLINE = 160;

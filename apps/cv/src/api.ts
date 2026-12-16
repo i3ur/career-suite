@@ -19,11 +19,12 @@ import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
  *   GET  /api/cv/jobs/<id>            → JobView: the job and its fit view
  *   POST /api/cv/jobs/<id>/check {model?} → JobView after a new check (writes gaps/ and fits/)
  *   GET  /api/cv/jobs/<id>/draft      → DraftView: the job's CV draft with its checks
- *   POST /api/cv/jobs/<id>/draft {relocation?, replace?} → DraftView: a new draft from the fit (writes cvs/)
+ *   POST /api/cv/jobs/<id>/draft {relocation?, replace?, model?, effort?} → DraftView: a new draft from the fit (writes cvs/)
+ *   POST /api/cv/jobs/<id>/draft/summary {revision?, model?, effort?} → DraftView after rewriting the Summary
  *   PUT  /api/cv/jobs/<id>/draft {revision, draft: DraftEdit} → DraftView after saving the edits
  *   POST /api/cv/jobs/<id>/claims/<CLM-id> {revision?} → DraftView after adding a bank Claim to this draft on purpose (the user's say-so)
  *   DELETE /api/cv/jobs/<id>/claims/<CLM-id> {revision?} → DraftView after taking an added Claim back
- *   POST /api/cv/jobs/<id>/review {model?} → DraftView after reviewing the saved draft (writes cvs/REVIEW-<job>.md)
+ *   POST /api/cv/jobs/<id>/review {model?, effort?} → DraftView after reviewing the saved draft (writes cvs/REVIEW-<job>.md)
  *   GET  /api/cv/templates            → TemplatesResponse: the renderer's CV templates
  *   POST /api/cv/jobs/<id>/export {template?, revision?} → DraftView after exporting (writes cvs/CV-<job>.docx, .pdf, EXPORT-<job>.md)
  *   GET  /api/cv/jobs/<id>/export/docx|pdf → the exported file, as a download

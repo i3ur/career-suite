@@ -27,6 +27,7 @@ import {
   type Job,
   wordingApproved,
   writeDraft,
+  dataRootOf,
   type CvDraft,
   type CvExport,
   type CvReview,
@@ -35,8 +36,9 @@ import {
   type Fit,
   type v2,
 } from "@career/core";
-import { GapError, isStructuredModel, type StructuredModel } from "@career/gap-checker";
-import { summaryModel, withSummary, writeSummaryText } from "./summary.ts";
+import { GapError } from "@career/gap-checker";
+import { loadCvModelSettings, summarySettings, type ModelOverride } from "./model-settings.ts";
+import { withSummary, writeSummaryText } from "./summary.ts";
 import type { DraftClaim, DraftEdit, DraftView } from "./view.ts";
 
 /**
@@ -186,14 +188,10 @@ export function loadDraft(target: string, deps: DraftDeps): DraftView | undefine
   return draftView(draft, source, bank, x.review, x.exported, x.versions);
 }
 
-function modelOf(body: { model?: unknown }): StructuredModel {
-  if (body.model !== undefined && !isStructuredModel(body.model)) throw new GapError(`Unknown model ${String(body.model)}.`, 400);
-  return (body.model as StructuredModel | undefined) ?? summaryModel();
-}
-
 /** Apply the writer and editor output to a job CV. */
-async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefined }, bank: v2.BankV2, model: StructuredModel, deps: DraftDeps): Promise<CvDraft> {
-  const written = await (deps.summaryWriter ?? writeSummaryText)({ job: source.job, fit: source.fit, draft }, bank, model);
+async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefined }, bank: v2.BankV2, override: ModelOverride, deps: DraftDeps): Promise<CvDraft> {
+  const { resolve } = loadCvModelSettings(dataRootOf(deps.cvsDir()));
+  const written = await (deps.summaryWriter ?? writeSummaryText)({ job: source.job, fit: source.fit, draft }, bank, summarySettings(resolve, override));
   return withSummary(draft, written, bank, sourceClaims(source, bank, draft));
 }
 
@@ -206,7 +204,7 @@ async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefi
  */
 export async function createDraft(
   target: string,
-  body: { relocation?: unknown; replace?: unknown; model?: unknown; skeleton?: unknown },
+  body: ModelOverride & { relocation?: unknown; replace?: unknown; skeleton?: unknown },
   deps: DraftDeps,
 ): Promise<DraftView> {
   const { source, bank } = inputs(target, deps);
@@ -214,7 +212,6 @@ export async function createDraft(
   if (old && body.replace !== true) throw new GapError("This CV already has a draft. Draft again only to replace it and lose your edits.", 409);
   const skeleton = body.skeleton === true;
   if (skeleton && source.setup) throw new GapError("A skeleton is for a job CV: a generic CV's lines come from its setup.", 400);
-  const model = source.setup || skeleton ? undefined : modelOf(body);
   const relocation = body.relocation === true;
   const today = deps.today();
   // A generic CV takes its setup's headline; a job CV's comes from the summary writer (this one stays if it can't use the writer's).
@@ -234,7 +231,7 @@ export async function createDraft(
     const condensed = (old.condensed ?? []).filter((id) => draft.roles.some((r) => r.role === id));
     if (condensed.length && !condensedProblem({ roles: draft.roles, condensed })) draft.condensed = condensed;
   }
-  if (!source.setup && !skeleton) draft = await writtenTop(draft, source, bank, model!, deps);
+  if (!source.setup && !skeleton) draft = await writtenTop(draft, source, bank, body, deps);
   writeDraft(draft, deps.cvsDir());
   const x = extras(target, draft, deps);
   return draftView(draft, source, bank, x.review, x.exported, x.versions);
@@ -244,15 +241,14 @@ export async function createDraft(
  * Writes a job CV's headline, descriptor and Summary again and
  * saves them as a new revision; the rest of the draft stays as it is.
  */
-export async function rewriteSummary(target: string, body: { revision?: unknown; model?: unknown }, deps: DraftDeps): Promise<DraftView> {
+export async function rewriteSummary(target: string, body: ModelOverride & { revision?: unknown }, deps: DraftDeps): Promise<DraftView> {
   const { source, bank } = inputs(target, deps);
   if (source.setup) throw new GapError("The summary writer needs a job: a generic CV's Summary comes from its setup.", 400);
   const old = readDraft(target, deps.cvsDir());
   if (!old) throw new GapError("This CV has no draft yet.", 404);
   if (body.revision !== undefined && body.revision !== old.revision)
     throw new GapError("The draft changed since this page loaded it. Reload to see it.", 409);
-  const model = modelOf(body);
-  const written = await writtenTop(old, source, bank, model, deps);
+  const written = await writtenTop(old, source, bank, body, deps);
   const next: CvDraft = { ...written, revision: old.revision + 1, edited: deps.today() };
   writeDraft(next, deps.cvsDir());
   const x = extras(target, next, deps);

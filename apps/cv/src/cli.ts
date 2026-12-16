@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { dataRootOf } from "@career/core";
 import { GapError } from "@career/gap-checker";
 import { defaultCvDeps, listJobs, listSetups, loadJobView, type CvDeps } from "./api.ts";
 import { PART_NAMES, PARTS } from "./critique.ts";
@@ -9,6 +10,7 @@ import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary
 import { exportedFile, exportSavedDraft } from "./export.ts";
 import { decideLearn, listLearn } from "./learn.ts";
 import { approveDraft, listApplications, markSent, versionDownload } from "./lifecycle.ts";
+import { initCvModelSettings } from "./model-settings.ts";
 import { draftNext } from "./next.ts";
 import { reviewSavedDraft } from "./review.ts";
 import type { DraftEdit, DraftView, LearnResponse } from "./view.ts";
@@ -35,6 +37,7 @@ type Values = {
   file?: string;
   text?: string;
   model?: string;
+  effort?: string;
   template?: string;
   accept?: string[];
   application?: string;
@@ -213,25 +216,25 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "draft new",
-    args: "<JOB-id | SETUP-id> [--relocation] [--replace] [--skeleton] [--model M]",
+    args: "<JOB-id | SETUP-id> [--relocation] [--replace] [--skeleton] [--model M] [--effort E]",
     about:
       "a new draft from the job's fit or the setup; for a job the summary writer writes the headline and Summary (model call; --replace drops the old draft and its edits). --skeleton: a job CV with the fixed parts only, for the agent to fill (cv-draft skill); it may cite any CV-eligible Claim",
     routes: both("POST", "draft"),
     writes: true,
     run: async ({ args, values, deps }) =>
       draftResult(
-        await createDraft(args[0]!, { relocation: values.relocation, replace: values.replace, model: values.model, skeleton: values.skeleton }, deps),
+        await createDraft(args[0]!, values, deps),
         values.skeleton ? "Skeleton drafted: pick the lines, then draft summary." : "Drafted.",
       ),
   },
   {
     name: "draft summary",
-    args: "<JOB-id> [--revision N] [--model M]",
+    args: "<JOB-id> [--revision N] [--model M] [--effort E]",
     about: "write the job CV's headline, descriptor and Summary again from the posting, fit and bank (model call); a new revision",
     routes: ["POST /api/cv/jobs/:job/draft/summary"],
     writes: true,
     run: async ({ args, values, deps }) =>
-      draftResult(await rewriteSummary(args[0]!, { revision: revision(values), model: values.model }, deps), "Summary written."),
+      draftResult(await rewriteSummary(args[0]!, { revision: revision(values), model: values.model, effort: values.effort }, deps), "Summary written."),
   },
   {
     name: "draft save",
@@ -260,12 +263,12 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "review",
-    args: "<JOB-id | SETUP-id> [--model M]",
+    args: "<JOB-id | SETUP-id> [--model M] [--effort E]",
     about: "code check and faithfulness judge on the saved draft (model call)",
     routes: both("POST", "review"),
     writes: true,
     run: async ({ args, values, deps }) => {
-      const review = await reviewSavedDraft(args[0]!, { model: values.model }, deps);
+      const review = await reviewSavedDraft(args[0]!, values, deps);
       return draftResult(mustDraft(args[0]!, deps), `Reviewed revision ${review.revision}: ${review.result} (${review.code.length} code, ${review.judge.length} judge).`);
     },
   },
@@ -364,8 +367,19 @@ export const COMMANDS: Command[] = [
     run: ({ args, deps }) => learnResult(decideLearn(args[0]!, "decline", deps)),
   },
   {
+    name: "models init",
+    args: "--file FILE",
+    about: "validate and install a private models.toml",
+    routes: [],
+    writes: true,
+    run: ({ values, deps }) => {
+      if (!values.file) throw new GapError("Pass a TOML file with --file.", 400);
+      return fileResult({ path: initCvModelSettings(values.file, dataRootOf(deps.cvsDir())), name: "models.toml" });
+    },
+  },
+  {
     name: "critique",
-    args: "<JOB-id | SETUP-id | cv.md> [--revision N] [--posting FILE] [--title T] [--model M] [--out FILE]",
+    args: "<JOB-id | SETUP-id | cv.md> [--revision N] [--posting FILE] [--title T] [--model M] [--effort E] [--out FILE]",
     about: "on-demand recruiter critique (a model call); only when the user asks, never part of review or approve",
     routes: [],
     writes: true,
@@ -376,6 +390,7 @@ export const COMMANDS: Command[] = [
         posting: values.posting,
         title: values.title,
         model: values.model,
+        effort: values.effort,
         out: values.out,
         cvsDir: deps.cvsDir(),
         jobsDir: deps.jobsDir(),
@@ -433,6 +448,7 @@ export async function runCv(argv: string[], deps: CvCliDeps = defaultCvDeps, io:
         file: { type: "string" },
         text: { type: "string" },
         model: { type: "string" },
+        effort: { type: "string" },
         template: { type: "string" },
         accept: { type: "string", multiple: true },
         application: { type: "string" },

@@ -25,7 +25,9 @@ Follow [Get started](README.md#get-started) in the README. To check the data fol
 npm run --silent data-root -- --json
 ```
 
-You work with it in two ways: the local web page (`npm start`), and an AI agent ([Claude Code](https://claude.com/claude-code)) that runs the steps through skills when you ask in chat. The fit check, the review judge and the summary call Claude Code with `claude -p`. PDF and DOCX export use LibreOffice (`soffice`) and poppler (`pdftotext`).
+Use the local web page (`npm start`) or ask Claude Code to run the steps through skills. PDF and DOCX export use LibreOffice (`soffice`) and poppler (`pdftotext`). [Claude Code](https://claude.com/claude-code)
+
+The fit check uses Claude. The CV writer, editor, evaluator and factual review also support GPT through the signed-in Codex CLI. Set their model and reasoning effort in your private `models.toml`. [CV model settings](apps/cv/README.md#choose-models-and-reasoning-effort)
 
 ## Development
 

@@ -1,9 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cvDraftId, cvsDir, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, renderInput } from "@career/core";
-import { isModelId } from "@career/gap-checker";
+import { cvDraftId, cvsDir, dataRootOf, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, renderInput } from "@career/core";
 import { critiqueCv, critiqueMarkdown, type Critique } from "./critique.ts";
-import { reviewModel } from "./review.ts";
+import { loadCvModelSettings } from "./model-settings.ts";
 
 /**
  * One on-demand critique (roadmap 1.10), shared by `npm run cv:critique` and
@@ -20,6 +19,7 @@ export type CritiqueOptions = {
   posting?: string;
   title?: string;
   model?: string;
+  effort?: string;
   out?: string;
   cvsDir?: string;
   jobsDir?: string;
@@ -33,10 +33,9 @@ export type CritiqueOptions = {
 export type CritiqueRun = { critique: Critique; report: string; out?: string };
 
 export async function runCritique(o: CritiqueOptions): Promise<CritiqueRun> {
-  const model = o.model ?? reviewModel();
-  if (!isModelId(model)) throw new Error(`--model must be a known model id, got ${model}`);
   const today = o.today ?? new Date().toISOString().slice(0, 10);
   const cvs = o.cvsDir ?? cvsDir();
+  const settings = loadCvModelSettings(dataRootOf(cvs)).resolve("cv.critique", o);
   const jobs = o.jobsDir ?? jobsDir();
 
   let cv: string;
@@ -69,8 +68,8 @@ export async function runCritique(o: CritiqueOptions): Promise<CritiqueRun> {
     out ??= join(cvs, "critiques", `CRITIQUE-${o.target}-r${draft.revision}.md`);
   }
 
-  o.onStart?.(about.cv, model);
-  const critique = await (o.critique ?? critiqueCv)({ cv, posting, model, jobTitle });
+  o.onStart?.(about.cv, settings.model);
+  const critique = await (o.critique ?? critiqueCv)({ cv, posting, ...settings, jobTitle });
   const report = critiqueMarkdown(critique, { ...about, date: today });
   if (out) {
     mkdirSync(join(out, ".."), { recursive: true });

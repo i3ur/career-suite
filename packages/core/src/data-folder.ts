@@ -16,12 +16,12 @@ const TOP = {
   library: "library",
 } as const;
 
-export type DataFolder = { root: string } & { [K in keyof typeof TOP]: string };
+export type DataFolder = { root: string; models: string } & { [K in keyof typeof TOP]: string };
 
-/** Top folders of the data folder at `root`. */
+/** Top-level paths of the data folder at `root`. */
 export function dataFolder(root: string): DataFolder {
   const paths = Object.fromEntries(Object.entries(TOP).map(([key, name]) => [key, join(root, name)]));
-  return { root, ...paths } as DataFolder;
+  return { root, models: join(root, "models.toml"), ...paths } as DataFolder;
 }
 
 /** Folders that `data init` makes (and the apps write into); bank/ has its own setup. */

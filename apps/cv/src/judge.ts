@@ -1,6 +1,7 @@
 import { cvEligible, readSkillRules, reviewLines, type CvDraft, type JudgeFinding, type ReviewLine, type v2 } from "@career/core";
 import { generateStructured, type StructuredModel } from "@career/gap-checker";
 import { z } from "zod";
+import type { ModelEffort } from "./model-settings.ts";
 
 /**
  * Review of a CV draft (roadmap 1.5), part two: the faithfulness judge. It
@@ -74,10 +75,10 @@ export function judgePrompt(lines: ReviewLine[], bank: v2.BankV2): string {
   return `<claims>\n${claims.join("\n")}\n</claims>\n\n<cv-lines>\n${out.join("\n")}\n</cv-lines>\n\nAnswer once for every line id.`;
 }
 
-export async function judgeDraft(draft: CvDraft, bank: v2.BankV2, model: StructuredModel): Promise<JudgeResult> {
+export async function judgeDraft(draft: CvDraft, bank: v2.BankV2, model: StructuredModel, effort?: ModelEffort): Promise<JudgeResult> {
   const lines = linesToJudge(draft, bank);
   if (!lines.length) return { findings: [], judged: 0 };
-  const result = await generateStructured({ kind: "cv-judge", system: JUDGE_INSTRUCTIONS, prompt: judgePrompt(lines, bank), schema: judgeSchema, model });
+  const result = await generateStructured({ kind: "cv-judge", system: JUDGE_INSTRUCTIONS, prompt: judgePrompt(lines, bank), schema: judgeSchema, model, effort });
   const byId = new Map(result.output.lines.map((l) => [l.id, l]));
   const missing = lines.filter((l) => !byId.has(l.at));
   if (missing.length) throw new Error(`The judge left out line${missing.length > 1 ? "s" : ""} ${missing.map((l) => l.at).join(", ")}; review again.`);

@@ -1,9 +1,11 @@
-import { codeCheck, v2, writeFit, writeJob } from "@career/core";
+import { writeFileSync } from "node:fs";
+import { codeCheck, dataFolder, dataRootOf, v2, writeFit, writeJob } from "@career/core";
 import * as gap from "@career/gap-checker";
 import { expect, test, vi } from "vitest";
 import type { CvDeps } from "../src/api.ts";
+import { runCv } from "../src/cli.ts";
 import { sourceClaims } from "../src/draft.ts";
-import { editSummaryText, summaryModel, summaryPrompt, type WrittenSummary } from "../src/summary.ts";
+import { editSummaryText, summaryPrompt, type WrittenSummary } from "../src/summary.ts";
 import type { DraftView } from "../src/view.ts";
 import { approved, bankV2, deps, entity, fit, job, withServer } from "./helpers.ts";
 
@@ -98,6 +100,55 @@ test("draft summary: writes the headline, descriptor and Summary again as a new 
   });
 });
 
+test("the CLI and API pass each task's effective settings to the model call", async () => {
+  const d = { ...setup(undefined), judge: undefined };
+  writeFileSync(dataFolder(dataRootOf(d.cvsDir())).models, `
+    [cv.summary.writer]
+    model = "gpt-6.3-astra"
+    effort = "high"
+    [cv.summary.editor]
+    model = "claude-sonnet-5-5"
+    effort = "low"
+    [cv.summary.evaluator]
+    model = "gpt-6.2-sol"
+    [cv.review]
+    model = "gpt-6.2-sol"
+    effort = "high"
+  `);
+  const summary = [{ text: "Builds internal Go services.", cites: ["CLM-GO-01"] }];
+  const first = { headline: "Developer", descriptor: "Go", summary, supporting_cites: [], headline_cites: [] };
+  const call = vi.spyOn(gap, "generateStructured").mockImplementation(async ({ kind, model, prompt, schema }) => {
+    const lines = [...prompt.matchAll(/<line id="([^"]+)"/g)].map(([, id]) => ({ id, verdict: "supported", reason: "" }));
+    const output = kind === "summary-writer" ? first : kind === "summary-editor" ? { summary } : { lines };
+    return { output: schema.parse(output), model, mode: "local", usage: {} };
+  });
+  vi.stubEnv("CV_SUMMARY_MODEL", undefined);
+  vi.stubEnv("REVIEW_MODEL", undefined);
+  try {
+    const cli = { out: vi.fn(), err: vi.fn() };
+    expect(await runCv(["draft", "new", job.id], d, cli)).toBe(0);
+    await withServer(d, async (url) => {
+      const request = await fetch(`${url}/api/cv/jobs/${job.id}/draft/summary`, {
+        method: "POST",
+        body: JSON.stringify({ model: "claude-opus-5-5", effort: "medium" }),
+      });
+      expect(request.status).toBe(200);
+      expect(await request.json()).toMatchObject({ draft: { revision: 2 } });
+    });
+    expect(await runCv(["review", job.id, "--effort", "low"], d, cli)).toBe(0);
+    expect(call.mock.calls.map(([r]) => [r.kind, r.model, r.effort])).toEqual([
+      ["summary-writer", "gpt-6.3-astra", "high"],
+      ["summary-editor", "claude-sonnet-5-5", "low"],
+      ["summary-writer", "claude-opus-5-5", "medium"],
+      ["summary-editor", "claude-opus-5-5", "medium"],
+      ["cv-judge", "gpt-6.2-sol", "low"],
+    ]);
+  } finally {
+    call.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});
+
 test("a headline the page could not save keeps the draft's own; an empty Summary sentence is dropped", async () => {
   const d = setup(writes({ headline: "**Bold** headline", descriptor: "x".repeat(200), summary: [{ text: "  ", cites: ["CLM-GO-01"] }] }));
   await withServer(d, async (url) => {
@@ -118,7 +169,7 @@ test("the editor uses selected evidence and preserves the writer's headline and 
   ];
   const call = vi.spyOn(gap, "generateStructured");
   try {
-    const run = () => editSummaryText({ job, fit }, bank, summaryModel(), first);
+    const run = () => editSummaryText({ job, fit }, bank, { model: "claude-opus-5-5", effort: "medium" }, first);
     call.mockResolvedValueOnce({ output: { summary }, mode: "local", usage: {} });
     expect(await run()).toMatchObject({ headline: first.headline, descriptor: first.descriptor, summary });
     const request = call.mock.calls[0]![0];

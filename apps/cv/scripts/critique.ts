@@ -3,7 +3,7 @@
  * job, rule by rule (src/critique.ts). You run it when you want a second
  * opinion; nothing in the drafting flow calls it or blocks on it.
  *
- *   npm run cv:critique -- <JOB-… | SETUP-…> [--revision N] [--model ID]
+ *   npm run cv:critique -- <JOB-… | SETUP-…> [--revision N] [--model ID] [--effort E]
  *   npm run cv:critique -- <file.md> --posting <posting.md> [--title TEXT] [--out FILE]
  *
  * --title is the job title for the headline-level check (T1); it defaults to
@@ -26,12 +26,13 @@ const { values, positionals } = parseArgs({
     posting: { type: "string" },
     title: { type: "string" },
     model: { type: "string" },
+    effort: { type: "string" },
     out: { type: "string" },
   },
 });
 const target = positionals[0];
 if (!target) {
-  console.error("Usage: npm run cv:critique -- <JOB-… | SETUP-… | file.md> [--revision N] [--posting FILE] [--title TEXT] [--model ID] [--out FILE]");
+  console.error("Usage: npm run cv:critique -- <JOB-… | SETUP-… | file.md> [--revision N] [--posting FILE] [--title TEXT] [--model ID] [--effort E] [--out FILE]");
   process.exit(2);
 }
 
@@ -41,6 +42,7 @@ const { critique, report, out } = await runCritique({
   posting: values.posting,
   title: values.title,
   model: values.model,
+  effort: values.effort,
   out: values.out,
   onStart: (cv, model) => console.error(`Critiquing ${cv} with ${model} …`),
 });

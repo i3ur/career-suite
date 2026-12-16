@@ -10,9 +10,10 @@ test("the independent reader sees only the posting and plain summary, one versio
   const call = vi.spyOn(gap, "generateStructured").mockResolvedValue({ output, mode: "local", usage: {} });
   try {
     for (const summary of ["First text", "Other text"]) {
-      expect(await evaluateSummary("Tooling role", summary, "gpt-6.2-sol")).toEqual(output);
+      expect(await evaluateSummary("Tooling role", summary, { model: "gpt-6.2-sol", effort: "low" })).toEqual(output);
       const request = call.mock.lastCall![0];
       expect(request.model).toBe("gpt-6.2-sol");
+      expect(request.effort).toBe("low");
       expect(JSON.parse(request.prompt)).toEqual({ posting: "Tooling role", summary });
       expect(request.schema.parse(output)).toEqual(output);
     }

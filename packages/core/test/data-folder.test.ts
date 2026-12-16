@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 import { applicationsFolder, cvFolder, cvsFolder, DATA_FOLDERS, dataFolder, dataRootOf, findDataRoot } from "../src/index.ts";
 
 describe("dataFolder", () => {
-  it("names every top folder of the data folder", () => {
+  it("names the top-level paths of the data folder", () => {
     const d = dataFolder("/data");
     expect(d).toEqual({
       root: "/data",
+      models: "/data/models.toml",
       bank: "/data/bank",
       jobs: "/data/jobs",
       gaps: "/data/gaps",
