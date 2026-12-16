@@ -32,14 +32,17 @@ These are the summary writer's rules (`cv-draft/rules.md`, "Summary writer instr
 - Each item is an area or technology that a Claim names, and that matters for this job.
 
 **Professional Summary**
-- 2 to 4 sentences, 45 to 90 words in all. Write it in the third person without a subject, or in the first person without "I" ("Backend engineer with …", "Builds …").
-- The first sentence says who the user is for the job's core need: the work that most of the must-have requirements are about. Then give the two or three strongest pieces of evidence for those must-haves.
-- Put hedged evidence (prototype, partial, exposure) after the strong evidence, or leave it out. Never put it in the first sentence.
-- It sums up and connects. It does not list employers, titles or dates.
+- 3 sentences, 45 to 65 words in all. Third person without a subject, or first person without "I". The shape:
+  1. **Who, for the core need.** A role noun and what the user does for the job's core need: the work that most must-haves and duties are about, in the posting's terms. No level word, no years, no list of technologies. Example: "Backend engineer who adds telemetry to production systems and uses it to find problems."
+  2. **The two strongest pieces of evidence** for that core need, side by side in one sentence, in new words.
+  3. **A theme label and a colon**, then the evidence for the other must-haves that the fit rates strong or partial. Example: "Works hands-on with data: SQL on the production database, and Python and SQL to analyse pipeline output."
+- Hedged evidence (prototype, partial, exposure) goes in sentence 3, or is left out.
+- No employers, titles or dates.
 - It never repeats a CV line. A sentence that follows a bullet's words or structure, even in shorter form, breaks critique rule W3 ("Placement"). Combine facts from two or more Claims instead, or name what they show in fewer, different words.
 - It never claims a requirement that the fit marks as a gap.
 - No motivation or wish ("seeking", "eager to", "excited to join"). That goes in a cover letter.
 - No clichés: "passionate", "proven track record", "results-driven", "team player", "perfect fit".
+- Patterns from generic CV guides that the judge flags: years joined to a stack or a role ("Senior X with 8+ years of experience building Y"), "Spearheaded" or "architected" where the Claim says "built", and "scalable" or "high-throughput" with no number.
 
 **Citations**
 - Each sentence cites every Claim it uses. A sentence with no Claim is not allowed.
@@ -50,7 +53,7 @@ These are the summary writer's rules (`cv-draft/rules.md`, "Summary writer instr
 
 The judge flags these the most. Check every sentence for them before you save.
 
-- **Tenure figures** (years, from a `CLM-TENURE-…` Claim). A tenure figure gets a sentence of its own, which cites only tenure Claims. Never join it to other work ("Data engineer with 15+ years of …", "drawing on 8 years of …"). Keep every hedge and split in its wording ("about 2 years prototyping"). When in doubt, leave the years out: a Summary does not need them.
+- **Tenure figures** (years, from a `CLM-TENURE-…` Claim). A tenure figure gets a sentence of its own, which cites only tenure Claims. Never join it to other work ("Data engineer with 15+ years of …", "drawing on 8 years of …"). Keep every hedge and split in its wording ("about 2 years prototyping"). Leave the years out unless a must-have asks for 10 or more years. Then they go in a short fourth sentence of their own.
 - **Dropped hedges.** Keep "about", "prototype", "partial", "contributed" and similar words from the closest wording.
 - **Cause words.** Do not say "through", "by", "thanks to", "resulting in" or "to improve" between facts unless one cited Claim states that link. Results from different Claims can stand side by side.
 - **Stronger verbs.** Do not write "led" or "owned" where the Claim says "built" or "contributed".
@@ -59,9 +62,9 @@ The judge flags these the most. Check every sentence for them before you save.
 
 | The user says | You do |
 | --- | --- |
-| "Make it shorter" | Remove the weakest sentence, or join two sentences into one. Keep at least 2 sentences and 45 words. |
+| "Make it shorter" | Shorten sentence 3 first. Keep the three-sentence shape and at least 45 words. |
 | "Lead with X" | Make X the first sentence, if X is the job's core need and a Claim shows it. If X is a side area, say so in one line and ask again. |
 | "Add Y" | Find the Claim that states Y and cite it. If no Claim states Y, use `bank-claim`. |
-| "Remove the years" | Remove the tenure sentence and its tenure Claims. |
+| "Add the years" | Only when a must-have asks for 10 or more years: a fourth sentence with the tenure wording as it is. |
 | "Sounds too generic" | Replace general words with the strongest number or result from the fit's must-have Claims. |
 | "Start over" | Use the summary writer (way 1). Ask first if the user edited the top by hand. |

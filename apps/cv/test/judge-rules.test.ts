@@ -14,7 +14,7 @@ const JUDGE_SHA256 = "c3040cc96ab18af6a3563bfcb2086d3e78a96d9c1be7990f57480b5296
 // ("## Summary writer instructions"), first written 2026-12-08. A change fails
 // here on purpose: write the Summary for a few saved jobs with it
 // (`npm run cv -- draft summary <JOB-id>`), compare, then put the new hash here.
-const SUMMARY_SHA256 = "bc7b17ccad1d8cd02940d5c8e446869a583a4d1f1f92c3ca1c6032f44eb174f9";
+const SUMMARY_SHA256 = "aeada7d7821414c9aa5bc16774d075e1c2597409ad73ec6079fa087f7bc55e26";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 

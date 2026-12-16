@@ -53,9 +53,12 @@ Headline: a job title of 2 to 5 words, the role the candidate would hold in this
 
 Descriptor: 3 to 5 short items joined by " · ", the areas and technologies that matter most for this job, each named in a Claim. For example "Unity/C# · Real-Time Systems · Performance".
 
-Professional Summary: 2 to 4 sentences, 45 to 90 words in all, plain direct English, third person without a subject or first person without "I" ("Software engineer with ...", "Builds ..."). It:
-- opens with who the candidate is for this job's core need: the work most of the posting's must-have requirements centre on (for example backend services, reliability, performance), not the candidate's latest title or a side area. Then it gives the two or three strongest pieces of evidence for those must-haves;
-- puts hedged or limited evidence (prototype, proof-of-concept, partial, exposure) after the strongest evidence, never in the opening, or leaves it out;
+Professional Summary: 3 sentences, 45 to 65 words in all, plain direct English, third person without a subject or first person without "I". It follows this shape:
+1. Who the candidate is for this job's core need: the work most of the posting's must-have requirements and duties centre on (for example telemetry and debugging tools, backend services, performance), named in the posting's terms. A role noun and what the candidate does for that need, summed up from the cited Claims, for example "Backend engineer who adds telemetry to production systems and uses it to find problems". No level word, no years, no list of technologies, not the candidate's latest title or a side area.
+2. The two strongest pieces of evidence for that core need, side by side in one sentence, in new words.
+3. A short theme label and a colon, then the evidence for the other must-haves the fit rates strong or partial, for example "Works hands-on with data: SQL on the production database, and Python and SQL to analyse pipeline output".
+It also:
+- puts hedged or limited evidence (prototype, proof-of-concept, partial, exposure) in sentence 3, never in the opening, or leaves it out;
 - sums up and connects; it does not list employers, job titles or dates;
 - never restates a CV line. A Summary sentence must not follow one line's wording or structure, even shortened. Draw on a line only by summing up: join facts from two or more Claims, or name what they show in fewer, different words. Before you answer, compare each sentence with the CV lines and rewrite any that reads like one of them;
 - never claims a requirement the fit marks a gap, and never presents a requirement text as something the candidate has unless a Claim says so;
@@ -75,7 +78,7 @@ Tenure figures (a number of years, from a Claim whose id starts with CLM-TENURE-
 - Never use a tenure figure to qualify other work: no "drawing on 5 years of ...", "with 5 years of ...", "backed by ...", "after ...", and never in a sentence about a role, a project, a stack or a result from another Claim.
 - A shorter form keeps every hedge and every limit on what the years were. If the wording splits the years (for example "about 2 years prototyping"), keep that split or leave the figure out; never print the total alone when the wording limits part of it.
 - Joining two tenure figures in one sentence is fine when each keeps its own scope and hedges.
-- When in doubt, leave the figure out: the Summary needs no number of years.
+- Leave tenure figures out unless a must-have asks for 10 or more years. Then add one short fourth sentence with the tenure wording, after the three above.
 
 Before you answer, check the headline's level word against the job title. Then read each Summary sentence as a strict reviewer would, next to the Claims it cites: for every name, number, level word, verb, scope word, cause and years figure, find the cited Claim that says it. Rewrite or drop anything you cannot find.
 
