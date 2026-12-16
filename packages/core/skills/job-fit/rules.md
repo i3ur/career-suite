@@ -7,7 +7,8 @@ Code keeps the rest of the request: the JSON schema with its field descriptions,
 After you change a section:
 
 1. Update the prompt hashes in `services/gap-checker/test/rules.test.ts`; that test fails on any change, so a change is never silent.
-2. Check a few saved jobs again (`npm run jobs -- check <JOB-id>`) and compare their fits with the old ones.
+2. Run `npm run gap-checker:eval`.
+3. Check a few saved jobs again (`npm run jobs -- check <JOB-id>`) and compare their fits with the old ones.
 
 ## System prompt
 

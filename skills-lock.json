@@ -1,12 +1,5 @@
 {
   "skills": {
-    "ask-matt": {
-      "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "computedHash": "516f7650d0077f3f473aa21f3cdda6d7525c06c1163dfd7ce152405a8bac52e5",
-      "skillPath": "skills/engineering/ask-matt/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "lavish": {
       "commit": "952b80866d6076773667e1b2ff2abe22eb79fd97",
       "computedHash": "70cc3775fd9619f383d152fc949346a010c8317a336a5205671adb4aae3e0c61",

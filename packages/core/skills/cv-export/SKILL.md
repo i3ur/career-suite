@@ -49,8 +49,6 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 ## Rules
 
 - Approvals are the user's only. Never approve, and never accept a judge flag, without the user's yes in chat for this revision.
-- Never write an `approved` field by hand, and never write files in `cvs/` or `cvs/versions/`.
-- Never edit files in `cvs/` of the data folder. A hook blocks Edit and Write there; never write them from Bash either. Changes go through `cv-edit`.
+- Never write an `approved` field by hand. Never edit or write files in `cvs/` or `cvs/versions/` of the data folder: a hook blocks Edit and Write there, and Bash writes are off limits too. Changes go through `cv-edit`.
 - Export never runs a critique. A critique runs only when the user asks (`cv-critique`), and is never part of approve or export.
-- Do not run `cv sent` here.
 - Do not commit in the data folder unless the user asks.

@@ -31,7 +31,7 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 6. **Say what changed.** In one line each:
    - The DOCX and PDF of the sent revision are kept in `cvs/versions/`, so later exports do not replace them.
    - The PDF is copied into `applications/<folder>/`. A different file with the same name stays; the new one gets `_rN` in its name. The CV's `accepted` file there names the sent CV.
-7. **Record the CV in the tracker.** Every application that went out needs its CV in the tracker; the tracker never guesses it. Find the row: its id is `<folder>::<role slug>`, listed by `npm run --silent applications:cv -- --json list <row-id>` (read `applications/tracker.json` to find ids; never edit it).
+7. **Record the CV in the tracker.** Every application that went out needs its CV in the tracker; the tracker never guesses it. First run `npm run applications:scan`, so a newly saved job has a row. Find the row: its id is `<folder>::<role slug>`, listed by `npm run --silent applications:cv -- --json list <row-id>` (read `applications/tracker.json` to find ids; never edit it).
    - After step 5: the list's newest PDF is the one `cv sent` just copied. Run `npm run --silent applications:cv -- --json set <row-id> <that path> --applied`.
    - The user named the file ("applied with Y"): match it to a path in the list and `set` it with `--applied`.
    - No file named and no CV sent here: show the list numbered, newest first, and ask "Which CV did you send?" Then `set <row-id> <number> --applied`. Not in the list: ask the user to put the file into `applications/<folder>/` first.
