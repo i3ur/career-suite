@@ -21,16 +21,7 @@ npm run --silent bank -- new claim --from <file.json> [--dry-run] --json
 npm run --silent bank -- check
 ```
 
-## First, find the data folder
-
-Run `npm run --silent data-root -- --json` and read `state`:
-
-- `ok`: go on; `path` is the data folder.
-- `no-folder`: say so in one line. Ask if the user already has a data folder; if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If not, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) and then the same pointer.
-- `folder-missing`: show the path (see `source`) and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
-
-Never make a folder or write `.career-data` without the user's yes. Do not go on until the state is `ok`.
+First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Two ways in
 

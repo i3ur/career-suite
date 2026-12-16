@@ -33,7 +33,7 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 ## Tuning
 
 - How the agent talks (order, verdict wording): this file.
-- How lines are rated: the model prompt in `rules.md` next to this file. Code reads it word for word (`services/gap-checker/src/report.ts`). After a change, update the prompt hashes in `services/gap-checker/test/rules.test.ts`, then check a few saved jobs again and compare their fits with the old ones.
+- How lines are rated: the model prompt in `rules.md` next to this file. Code reads it word for word (`services/gap-checker/src/report.ts`). After a change, update the prompt hashes in `services/gap-checker/test/rules.test.ts`, run `npm run gap-checker:eval`, then check a few saved jobs again and compare their fits with the old ones.
 - The JSON schema and its field descriptions stay in `report.ts`.
 
 ## Rules
