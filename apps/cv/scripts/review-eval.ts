@@ -19,7 +19,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { codeCheck, resolveBankDir, roleHeading, v2, type CvDraft, type DraftLine, type DraftRole, type JudgeFinding, type ReviewFinding } from "@career/core";
-import { isModelId, type ModelId } from "@career/gap-checker";
+import { isStructuredModel, type StructuredModel } from "@career/gap-checker";
 import { judgeDraft } from "../src/judge.ts";
 
 const { values } = parseArgs({
@@ -31,8 +31,8 @@ const { values } = parseArgs({
     "career-tracker": { type: "string", default: join(homedir(), "work", "career-tracker") },
   },
 });
-if (!isModelId(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
-const model: ModelId = values.model;
+if (!isStructuredModel(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
+const model: StructuredModel = values.model;
 const ct = values["career-tracker"]!;
 const evals = join(ct, "evals");
 const python = existsSync(join(ct, ".venv", "bin", "python")) ? join(ct, ".venv", "bin", "python") : "python3";
@@ -74,7 +74,7 @@ export function fromTracker(text: string, bank: v2.BankV2): CvDraft {
   for (const m of rest.split(/^## /m)[0]!.matchAll(/^- ([\w-]+):\s*(.+)$/gm)) map.set(m[1]!, m[2]!.split(/,\s*/).map((s) => s.trim()).filter(Boolean));
   const cites = (anchor: string | undefined) => (anchor ? (map.get(anchor) ?? []) : []);
 
-  const draft: CvDraft = { id: "CV-EVAL", job: "JOB-EVAL", fit: "", relocation: false, revision: 1, created: "", edited: "", header: [], summary: [], skills: [], roles: [], education: [], languages: [] };
+  const draft: CvDraft = { id: "CV-EVAL", job: "JOB-EVAL", setup: "", headline: "", descriptor: "", fit: "", relocation: false, revision: 1, created: "", edited: "", header: [], summary: [], skills: [], roles: [], education: [], languages: [] };
   let section: string = "header";
   let anchor: string | undefined;
   let pending: string[] = [];

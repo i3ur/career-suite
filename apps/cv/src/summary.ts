@@ -1,5 +1,5 @@
 import { citableIn, cvEligible, formatRoleDate, readSkillRules, summaryCitable, type CvDraft, type DraftLine, type Fit, type Job, type v2 } from "@career/core";
-import { generateStructured, isModelId, type ModelId } from "@career/gap-checker";
+import { generateStructured, isStructuredModel, type StructuredModel } from "@career/gap-checker";
 import { z } from "zod";
 import { reviewModel } from "./review.ts";
 
@@ -12,15 +12,17 @@ import { reviewModel } from "./review.ts";
  * the user's own words. The headline and descriptor cite nothing (they are
  * positioning, as on the page).
  *
- * Its system prompt is packages/core/skills/cv-draft/rules.md,
- * "## Summary writer instructions"; the request around it stays here.
+ * The writer and editor prompts live in packages/core/skills/cv-draft/rules.md.
  */
 
-export const SUMMARY_INSTRUCTIONS = readSkillRules("cv-draft", ["Summary writer instructions"])["Summary writer instructions"];
+const prompts = readSkillRules("cv-draft", ["Summary writer instructions", "Summary editor instructions"]);
+export const SUMMARY_INSTRUCTIONS = prompts["Summary writer instructions"];
+export const EDITOR_INSTRUCTIONS = prompts["Summary editor instructions"];
 
 export const summarySchema = z.object({
   headline: z.string().describe("The job title under the candidate's name, 2 to 5 words, plain text."),
   descriptor: z.string().describe('3 to 5 short items joined by " · ", plain text.'),
+  supporting_cites: z.array(z.string()).describe("Additional evidence for the editor, if relevant."),
   headline_cites: z.array(z.string()).describe("Claim ids that support the headline and descriptor."),
   summary: z.array(
     z.object({
@@ -87,7 +89,7 @@ export function summaryPrompt(input: SummaryInput, bank: v2.BankV2): string {
   ].join("\n");
 }
 
-export async function writeSummaryText(input: SummaryInput, bank: v2.BankV2, model: ModelId): Promise<WrittenSummary> {
+export async function draftSummaryText(input: SummaryInput, bank: v2.BankV2, model: StructuredModel) {
   const result = await generateStructured({
     kind: "summary-writer",
     system: SUMMARY_INSTRUCTIONS,
@@ -96,14 +98,55 @@ export async function writeSummaryText(input: SummaryInput, bank: v2.BankV2, mod
     model,
     effort: "high",
   });
-  const { headline, descriptor, summary } = result.output;
-  return { headline, descriptor, summary, model: result.model };
+  return result.output;
+}
+
+const editorSchema = summarySchema.pick({ summary: true });
+
+export async function editSummaryText(
+  { job, fit }: Pick<SummaryInput, "job" | "fit">,
+  bank: v2.BankV2,
+  model: StructuredModel,
+  first: z.infer<typeof summarySchema>,
+): Promise<WrittenSummary> {
+  const allowed = summaryCitable(bank);
+  const eligible = cvEligible(bank);
+  const ids = new Set([...first.summary.flatMap(line => line.cites), ...first.supporting_cites].filter(id => allowed.has(id)));
+  const claims = [...ids].map(id => {
+    const { statement, wording } = eligible.get(id)!;
+    return { id, statement, wording };
+  });
+  const result = await generateStructured({
+    kind: "summary-editor",
+    system: EDITOR_INSTRUCTIONS,
+    prompt: JSON.stringify({
+      title: job.title, posting: job.posting,
+      requirements: fit.lines.map(({ ref, verdict }) => ({
+        requirement: job.requirements?.find(r => r.id === ref)?.requirement ?? ref, verdict,
+      })),
+      draft: first.summary.map(({ text, cites }) => ({ text, cites: cites.filter(id => ids.has(id)) })),
+      claims,
+    }),
+    model,
+    schema: editorSchema,
+  });
+  const { summary } = result.output;
+  if (!summary.length || summary.some(line => !line.text.trim() || /<!--|-->/.test(line.text) ||
+      !line.cites.length || line.cites.some(id => !ids.has(id)))) {
+    throw new Error("The summary editor returned empty text or invalid citations. No revision saved.");
+  }
+  return { headline: first.headline, descriptor: first.descriptor, summary, model: result.model };
+}
+
+export async function writeSummaryText(input: SummaryInput, bank: v2.BankV2, model: StructuredModel): Promise<WrittenSummary> {
+  const first = await draftSummaryText(input, bank, model);
+  return editSummaryText(input, bank, model, first);
 }
 
 /** The writer's model: CV_SUMMARY_MODEL, else the judge's (Opus). */
-export function summaryModel(): ModelId {
+export function summaryModel(): StructuredModel {
   const value = process.env.CV_SUMMARY_MODEL ?? reviewModel();
-  if (!isModelId(value)) throw new Error(`CV_SUMMARY_MODEL must be a known model id, got "${value}"`);
+  if (!isStructuredModel(value)) throw new Error(`CV_SUMMARY_MODEL must be a known model id, got "${value}"`);
   return value;
 }
 

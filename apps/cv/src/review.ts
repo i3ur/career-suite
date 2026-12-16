@@ -1,5 +1,5 @@
 import { codeCheck, cvReviewId, readDraft, writeReview, type CvReview } from "@career/core";
-import { GapError, isModelId, type ModelId } from "@career/gap-checker";
+import { GapError, isModelId, isStructuredModel, type ModelId, type StructuredModel } from "@career/gap-checker";
 import { draftCitations, draftSource, type DraftDeps } from "./draft.ts";
 import { judgeDraft } from "./judge.ts";
 
@@ -28,8 +28,8 @@ export async function reviewSavedDraft(target: string, body: { model?: unknown }
   const draft = readDraft(target, deps.cvsDir());
   if (!draft) throw new GapError("This CV has no draft yet.", 404);
   const source = draftSource(target, deps);
-  if (body.model !== undefined && !isModelId(body.model)) throw new GapError(`Unknown model ${String(body.model)}.`, 400);
-  const model: ModelId = (body.model as ModelId | undefined) ?? reviewModel();
+  if (body.model !== undefined && !isStructuredModel(body.model)) throw new GapError(`Unknown model ${String(body.model)}.`, 400);
+  const model: StructuredModel = (body.model as StructuredModel | undefined) ?? reviewModel();
   const bank = deps.readBank();
   const code = codeCheck(draft, bank, draftCitations("review", source, bank, draft).allowed);
   const judged = await (deps.judge ?? judgeDraft)(draft, bank, model);

@@ -35,7 +35,7 @@ import {
   type Fit,
   type v2,
 } from "@career/core";
-import { GapError, isModelId, type ModelId } from "@career/gap-checker";
+import { GapError, isStructuredModel, type StructuredModel } from "@career/gap-checker";
 import { summaryModel, withSummary, writeSummaryText } from "./summary.ts";
 import type { DraftClaim, DraftEdit, DraftView } from "./view.ts";
 
@@ -58,7 +58,7 @@ export type DraftDeps = {
   cvsDir: () => string;
   readBank: () => v2.BankV2;
   today: () => string;
-  /** The summary writer (a model call); tests pass a fake. */
+  /** Tests can replace both model calls with a single fake. */
   summaryWriter?: typeof writeSummaryText;
 };
 
@@ -186,20 +186,20 @@ export function loadDraft(target: string, deps: DraftDeps): DraftView | undefine
   return draftView(draft, source, bank, x.review, x.exported, x.versions);
 }
 
-function modelOf(body: { model?: unknown }): ModelId {
-  if (body.model !== undefined && !isModelId(body.model)) throw new GapError(`Unknown model ${String(body.model)}.`, 400);
-  return (body.model as ModelId | undefined) ?? summaryModel();
+function modelOf(body: { model?: unknown }): StructuredModel {
+  if (body.model !== undefined && !isStructuredModel(body.model)) throw new GapError(`Unknown model ${String(body.model)}.`, 400);
+  return (body.model as StructuredModel | undefined) ?? summaryModel();
 }
 
-/** A job CV's headline, descriptor and Summary, written by the summary writer (a model call). */
-async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefined }, bank: v2.BankV2, model: ModelId, deps: DraftDeps): Promise<CvDraft> {
+/** Apply the writer and editor output to a job CV. */
+async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefined }, bank: v2.BankV2, model: StructuredModel, deps: DraftDeps): Promise<CvDraft> {
   const written = await (deps.summaryWriter ?? writeSummaryText)({ job: source.job, fit: source.fit, draft }, bank, model);
   return withSummary(draft, written, bank, sourceClaims(source, bank, draft));
 }
 
 /**
  * A new draft from the job's fit or the setup. For a job CV the summary
- * writer then writes the headline, descriptor and Summary (a model call); a
+ * writer then writes the headline, descriptor and Summary; a
  * generic CV keeps its setup's headline and the Summary Claims it lists.
  * `skeleton`: a job CV with the fixed parts only, for the agent to fill
  * (`selection: "agent"`); no model call, the Summary comes after the lines.
@@ -241,7 +241,7 @@ export async function createDraft(
 }
 
 /**
- * Writes a job CV's headline, descriptor and Summary again (a model call) and
+ * Writes a job CV's headline, descriptor and Summary again and
  * saves them as a new revision; the rest of the draft stays as it is.
  */
 export async function rewriteSummary(target: string, body: { revision?: unknown; model?: unknown }, deps: DraftDeps): Promise<DraftView> {

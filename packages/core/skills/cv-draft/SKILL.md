@@ -5,7 +5,7 @@ description: Make the CV draft for a saved job: pick its lines from the bank, gu
 
 # Make the CV
 
-Make a CV draft for one saved job, run the review, and show the result. Code makes a skeleton (`draft new --skeleton`); you pick its lines from the whole bank, guided by the fit, as approved wordings word for word; then the summary writer (one model call) writes the headline, descriptor and Professional Summary.
+Make a CV draft for one saved job, run the review, and show the result. Code makes a skeleton (`draft new --skeleton`); you pick its lines from the whole bank, guided by the fit, as approved wordings word for word; then the writer drafts the headline, descriptor and Professional Summary, and a second model call edits the Summary.
 
 Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
 
@@ -24,7 +24,7 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 5. **Make the draft.**
    1. Run `cv draft new <JOB-id> --skeleton [--relocation] [--replace] --json`: the fixed parts only, marked `selection: agent`, so it may cite any CV-eligible Claim.
    2. Pick the lines: follow [SELECTION.md](SELECTION.md).
-   3. Say it takes about a minute (one Opus call), then run `cv draft summary <JOB-id> --json`: the summary writer writes the headline, descriptor and Summary from the posting, the fit, the bank and your lines. Its prompt is `rules.md` in this folder ("## Summary writer instructions").
+   3. Explain that the writer and editor run in sequence (two model calls), then run `cv draft summary <JOB-id> --json`: the summary writer writes the headline, descriptor and Summary from the posting, the fit, the bank and your lines. The editor refines the Summary from selected evidence. Both prompts live in `rules.md` in this folder.
 6. **Run the review.** Say first that it takes about a minute (one Opus call). Run `cv review <JOB-id> --json`. It runs the code check and the faithfulness judge on the saved draft. The judge's prompt is `rules.md` in this folder.
 7. **Show the result.** From the `review` output (the same view as `draft show`, with `next`):
    - A link to the CV file: a Markdown link with the absolute path `<data folder>/cvs/<draft.id>.md` (for example `cvs/CV-<job id without JOB->.md`; take the name from `draft.id`).
