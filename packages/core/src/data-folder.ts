@@ -47,11 +47,10 @@ export function applicationsFolder(applications: string): { tracker: string; tra
 }
 
 /** Inside cv/. */
-export function cvFolder(dir: string): { positioning: string; notes: string; feedback: string; generationPolicy: string } {
+export function cvFolder(dir: string): { positioning: string; notes: string; generationPolicy: string } {
   return {
     positioning: join(dir, "positioning"),
     notes: join(dir, "notes"),
-    feedback: join(dir, "cv-feedback.md"),
     generationPolicy: join(dir, "generation-policy.md"),
   };
 }

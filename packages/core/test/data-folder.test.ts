@@ -30,7 +30,6 @@ describe("dataFolder", () => {
     expect(cvFolder("/data/cv")).toEqual({
       positioning: "/data/cv/positioning",
       notes: "/data/cv/notes",
-      feedback: "/data/cv/cv-feedback.md",
       generationPolicy: "/data/cv/generation-policy.md",
     });
   });
