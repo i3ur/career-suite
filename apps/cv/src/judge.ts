@@ -1,5 +1,5 @@
 import { cvEligible, readSkillRules, reviewLines, type CvDraft, type JudgeFinding, type ReviewLine, type v2 } from "@career/core";
-import { generateStructured, type ModelId } from "@career/gap-checker";
+import { generateStructured, type StructuredModel } from "@career/gap-checker";
 import { z } from "zod";
 
 /**
@@ -74,7 +74,7 @@ export function judgePrompt(lines: ReviewLine[], bank: v2.BankV2): string {
   return `<claims>\n${claims.join("\n")}\n</claims>\n\n<cv-lines>\n${out.join("\n")}\n</cv-lines>\n\nAnswer once for every line id.`;
 }
 
-export async function judgeDraft(draft: CvDraft, bank: v2.BankV2, model: ModelId): Promise<JudgeResult> {
+export async function judgeDraft(draft: CvDraft, bank: v2.BankV2, model: StructuredModel): Promise<JudgeResult> {
   const lines = linesToJudge(draft, bank);
   if (!lines.length) return { findings: [], judged: 0 };
   const result = await generateStructured({ kind: "cv-judge", system: JUDGE_INSTRUCTIONS, prompt: judgePrompt(lines, bank), schema: judgeSchema, model });

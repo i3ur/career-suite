@@ -3,13 +3,21 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { withModelLog } from "./call-log.ts";
 import { runClaudeCli } from "./claude-cli.ts";
-import type { ModelId } from "./models.ts";
+import { runCodexCli } from "./codex-cli.ts";
+import { isModelId, type ModelId } from "./models.ts";
 import { isStructuredOutputFailure, mode, type Mode } from "./report.ts";
+
+const codexModels = ["gpt-6.2-sol", "gpt-6.3-astra"] as const;
+export type StructuredModel = ModelId | (typeof codexModels)[number];
+
+export function isStructuredModel(value: unknown): value is StructuredModel {
+  return isModelId(value) || codexModels.some(id => value === id);
+}
 
 /**
  * One structured-output call for other apps (the CV review's faithfulness
- * judge): the same local (`claude -p`) or remote (API) path as the report,
- * picked by GAP_MODE, with one retry when the CLI gives up on the schema.
+ * judge). GPT uses the signed-in Codex CLI. GAP_MODE selects the local
+ * or remote path for Claude.
  */
 export type StructuredResult<T> = {
   output: T;
@@ -24,12 +32,19 @@ export async function generateStructured<S extends z.ZodType>(options: {
   system: string;
   prompt: string;
   schema: S;
-  model: ModelId;
+  model: StructuredModel;
   effort?: "low" | "medium" | "high";
 }): Promise<StructuredResult<z.infer<S>>> {
+  if (!isStructuredModel(options.model)) throw new Error("Unknown structured model");
   const effort = options.effort ?? "medium";
   const once = async (): Promise<StructuredResult<z.infer<S>>> => {
     const kind = options.kind ?? "structured";
+    if (!isModelId(options.model)) {
+      const schema = z.toJSONSchema(options.schema);
+      const request = { kind, mode: "local" as const, model: options.model, effort, system: options.system, prompt: options.prompt, schema };
+      const result = await withModelLog(request, () => runCodexCli({ ...request, jsonSchema: schema }));
+      return { ...result, mode: "local", output: options.schema.parse(result.output) };
+    }
     if (mode() === "local") {
       const jsonSchema = { ...z.toJSONSchema(options.schema), $schema: undefined };
       const log = { kind, mode: "local" as const, model: options.model, effort, system: options.system, prompt: options.prompt, schema: jsonSchema };

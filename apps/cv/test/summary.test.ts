@@ -1,8 +1,9 @@
 import { codeCheck, v2, writeFit, writeJob } from "@career/core";
-import { expect, test } from "vitest";
+import * as gap from "@career/gap-checker";
+import { expect, test, vi } from "vitest";
 import type { CvDeps } from "../src/api.ts";
 import { sourceClaims } from "../src/draft.ts";
-import { summaryPrompt, type WrittenSummary } from "../src/summary.ts";
+import { editSummaryText, summaryModel, summaryPrompt, type WrittenSummary } from "../src/summary.ts";
 import type { DraftView } from "../src/view.ts";
 import { approved, bankV2, deps, entity, fit, job, withServer } from "./helpers.ts";
 
@@ -103,4 +104,32 @@ test("a headline the page could not save keeps the draft's own; an empty Summary
     const view = (await (await fetch(`${url}/api/cv/jobs/${job.id}/draft`, { method: "POST", body: "{}" })).json()) as DraftView;
     expect([view.draft.headline, view.draft.descriptor, view.draft.summary]).toEqual(["", "", []]);
   });
+});
+
+test("the editor uses selected evidence and preserves the writer's headline and descriptor", async () => {
+  const first = {
+    headline: "Developer", descriptor: "Go", headline_cites: [],
+    summary: [{ text: "Writes Go services.", cites: ["CLM-GO-01"] }],
+    supporting_cites: ["CLM-TENURE-SOFTWARE-01", "CLM-PRIVATE-01"],
+  };
+  const summary = [
+    { text: "Software developer with 20+ years of experience.", cites: ["CLM-TENURE-SOFTWARE-01"] },
+    ...first.summary,
+  ];
+  const call = vi.spyOn(gap, "generateStructured");
+  try {
+    const run = () => editSummaryText({ job, fit }, bank, summaryModel(), first);
+    call.mockResolvedValueOnce({ output: { summary }, mode: "local", usage: {} });
+    expect(await run()).toMatchObject({ headline: first.headline, descriptor: first.descriptor, summary });
+    const request = call.mock.calls[0]![0];
+    expect(request.kind).toBe("summary-editor");
+    expect(JSON.parse(request.prompt).claims.map((c: { id: string }) => c.id)).toEqual(["CLM-GO-01", "CLM-TENURE-SOFTWARE-01"]);
+    expect(request.prompt).not.toContain("CLM-PRIVATE-01");
+    for (const invalid of [[], [{ text: "No evidence", cites: [] }], [{ text: "Private", cites: ["CLM-PRIVATE-01"] }]]) {
+      call.mockResolvedValueOnce({ output: { summary: invalid }, mode: "local", usage: {} });
+      await expect(run()).rejects.toThrow("No revision saved");
+    }
+  } finally {
+    call.mockRestore();
+  }
 });

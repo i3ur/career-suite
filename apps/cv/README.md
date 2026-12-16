@@ -49,7 +49,7 @@ From the review on, both kinds of draft work the same way.
 ### Draft
 
 - **Draft CV** (`/cv/JOB-…/draft`) saves `cvs/CV-<job>.md`. Claims go into Skills or under their Role, must-have lines first. Each prints its first Wording.
-- **Summary**: one model call (`CV_SUMMARY_MODEL`, else the review's model) writes the headline, descriptor and Professional Summary. It reads the JD, the whole fit, every approved CV-eligible Claim and the CV's other lines. Each Summary sentence cites what it uses. `cv draft summary` writes them again as a new revision.
+- **Summary**: two calls use `CV_SUMMARY_MODEL` or the review model. The first writes the headline, descriptor and Professional Summary. It reads the JD, the whole fit, every approved CV-eligible Claim and the CV's other lines. The second edits only the Summary using the cited Claims and additional evidence selected by the writer. Each Summary sentence cites what it uses. `cv draft summary` writes them again as a new revision.
 - **Edit**: change a line's text, reorder, delete, cite another allowed Claim, or add a line from an unused one. Role headings and dates stay as drafted.
 - **Save** refuses a Claim the draft may not cite. It shows the rest as advice: a line citing nothing, a Claim whose Wordings aren't approved, a line in your own words.
 - Each body line ends with the ids it cites: `text <!-- CLM-A CLM-B -->`. A role heading lists its Role id first. Format: `@career/core` `cv-draft.ts`.
@@ -64,7 +64,7 @@ Runs after every save and on the Review button. It saves `cvs/REVIEW-<job>.md`: 
   - no Claim the draft may not cite;
   - role headings and dates match the Role;
   - every number in a line is in a cited Claim ("five" = "5").
-- **Judge** (`src/judge.ts`, one `claude -p` call; Opus unless `REVIEW_MODEL` says otherwise): reads each line next to its cited Claims and flags one that says more. For example: a new name or tool, a skill or level word, a stronger verb, added scope, a dropped hedge, or a tenure figure moved to another role. Lines that copy a Wording or Statement are not sent. Its prompt is `packages/core/skills/cv-draft/rules.md` ("## Judge instructions").
+- **Judge** (`src/judge.ts`, one model call, Opus by default): reads each line next to its cited Claims and flags one that says more. For example: a new name or tool, a skill or level word, a stronger verb, added scope, a dropped hedge, or a tenure figure moved to another role. Lines that copy a Wording or Statement are not sent. Its prompt is `packages/core/skills/cv-draft/rules.md` ("## Judge instructions").
 
 A code finding always blocks approval. A judge flag blocks unless you tick "I disagree" on it.
 
@@ -146,3 +146,19 @@ Under `/api/cv` (`src/api.ts`). Writes are accepted only from the page itself.
 - `npm run cv:critique-eval` compares the critique's scores with your own ratings.
 
 Both read their cases from a private folder (`--career-tracker DIR`), so they don't run without it yet.
+
+## Compare Professional Summaries
+
+Run `node --import tsx apps/cv/scripts/compare-summary.ts JOB-… JOB-…` from the repo root. Each job needs a saved draft and fit. This calls the writer and editor once each per job and prints private JSON lines without saving revisions. Keep the output outside the public repo. For a prompt comparison, run the same jobs before and after the edit with the same model. Saved drafts may include user edits.
+
+Compare `beforeEditing` with `summary` alongside the job posting. Which opening addresses the main need? Which contribution is specific and shows impact? What detail makes the candidate memorable? Which version is easier to read in one pass? Record ties and regressions too. Word counts help check length. `citationIssues` lists sentence numbers with missing or ineligible citations. Add `--judge` before the job IDs to check the edited summary against its cited Claims using the writer model. This may make one extra model call per job. The preview does not replace the full CV review.
+
+### Try GPT and an independent reader
+
+Use a signed-in Codex CLI for GPT. Both `gpt-6.3-astra` and `gpt-6.2-sol` run locally through `codex exec` regardless of `GAP_MODE`. The CLI sends the input to OpenAI. Each call uses a fresh ephemeral session. The default models are unchanged. Set `CV_SUMMARY_MODEL` for the writer and editor, or pass `--model` to a single draft or review command.
+
+```sh
+CV_SUMMARY_MODEL=gpt-6.3-astra node --import tsx apps/cv/scripts/compare-summary.ts --evaluator gpt-6.2-sol --judge JOB-…
+```
+
+The optional evaluator makes two separate calls. Each receives only the posting and one plain-text summary. Compare `evaluation.before` and `evaluation.after` for the main takeaway, strongest evidence, distinctive details, distractions and whether the reader would continue. This feedback stays in the preview and has no effect on approval. The factual judge checks citations separately.
