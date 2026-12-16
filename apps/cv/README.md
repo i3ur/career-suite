@@ -125,7 +125,7 @@ In `packages/core/skills/<name>/SKILL.md`:
 | `job-create-jd`, `job-reqs`, `job-fit` | Save a JD, fix its requirement list, check the fit. |
 | `bank-claim` | Turns your story behind a gap into a new Claim and Note, only when the story is real evidence. |
 | `bank-wording` | Writes Wordings and asks you to approve them. |
-| `cv-draft`, `cv-edit`, `cv-export` | Draft and review; change the draft; approve and export. |
+| `cv-draft`, `cv-edit`, `cv-export` | Draft and review; change the draft, with a guide per section (Summary, Skills, Experience); approve and export. |
 | `cv-critique` | A critique, only when you ask. |
 | `mark-sent` | Marks the CV sent after you sent it. |
 | `cv-learn` | Shows proposed Wordings from sent CVs. The bank changes only on your yes. |
