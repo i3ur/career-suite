@@ -1,29 +1,17 @@
 #!/usr/bin/env node
-/**
- * `npm run bank -- <command>`
- *   stats [--bank DIR] [--json]              entity counts of a Bank v2 folder, by kind
- *   show <ID> [--bank DIR]                   one Bank v2 entity (Claim, Role, note ...), as JSON
- *   check [--bank DIR] [--strict] [--json]   check a Bank v2 folder; exit 1 on errors
- *   fmt [--bank DIR]                         rewrite every Bank v2 entity in canonical form
- *   approve <CLM-ID>... | --all [--bank DIR] stamp Claims' current wordings as approved
- *   new claim --from FILE [--dry-run] [--bank DIR] [--json]
- *                                            add one Claim and the note it cites (bank-claim skill); no wording, no approval
- *   new role --from FILE [--dry-run] [--bank DIR] [--json]
- *                                            add one Role (bank-intake skill); code picks the id
- *   convert --to DIR [--bank DIR] [--plan FILE]
- *                                            convert today's bank into Bank v2 under DIR, with REPORT.md
- *   init <DIR>                               make a new data folder with an empty Bank v2, and git init it
- * The bank defaults to <data folder>/bank (see resolveDataRoot).
- */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { detectBankFormat } from "./bank-format.ts";
+import { inspect, maintain } from "./bank-v3/cli.ts";
+import { FORMAT as V3 } from "./bank-v3/schemas.ts";
+import { rejectMixedV2 } from "./versioned-bank.ts";
 import { readBank } from "./bank/read.ts";
 import { approveClaims } from "./bank-v2/approve.ts";
 import { checkBank, summarize } from "./bank-v2/check.ts";
 import { convertBank, type ConversionPlan } from "./bank-v2/convert.ts";
 import { serializeEntity } from "./bank-v2/file.ts";
-import { KINDS } from "./bank-v2/kinds.ts";
+import { BANK_FILE, KINDS } from "./bank-v2/kinds.ts";
 import { newClaim, NewClaimError, newRole, type NewClaimInput, type NewRoleInput } from "./bank-v2/new.ts";
 import { readBankV2 } from "./bank-v2/read.ts";
 import { bankStats, showEntity } from "./bank-v2/stats.ts";
@@ -38,6 +26,9 @@ const USAGE = `usage:
   bank show <ID> [--bank DIR]
   bank check [--bank DIR] [--strict] [--json]
   bank fmt [--bank DIR]
+  bank preview --bank DIR --from FILE                 (v3, private JSON)
+  bank apply --bank DIR --from FILE --preview TOKEN --confirmed-by-user
+  bank recover --bank DIR
   bank approve <CLM-ID>... | --all [--bank DIR]
   bank new claim --from FILE [--dry-run] [--bank DIR] [--json]
   bank new role --from FILE [--dry-run] [--bank DIR] [--json]
@@ -49,6 +40,9 @@ function main(argv: string[]): number {
     args: argv,
     allowPositionals: true,
     options: {
+      help: { type: "boolean" },
+      preview: { type: "string" },
+      "confirmed-by-user": { type: "boolean" },
       bank: { type: "string" },
       json: { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
@@ -60,8 +54,36 @@ function main(argv: string[]): number {
     },
   });
   const [command, ...rest] = positionals;
+  if (values.help) {
+    console.log(USAGE);
+    return 0;
+  }
   const bankDir = () => values.bank ?? resolveBankDir();
 
+  try {
+    if (command && ["preview", "apply", "recover"].includes(command)) {
+      if (!values.bank || rest.length || values["dry-run"]) throw new Error(USAGE);
+      const result = maintain(command, values.bank, values.from, values.preview, values["confirmed-by-user"]);
+      console.log(JSON.stringify(result, null, 2));
+      return 0;
+    }
+    if (command && ["stats", "show", "check", "fmt", "new", "approve"].includes(command)) {
+      const dir = bankDir();
+      if (detectBankFormat(dir) === V3) {
+        if (command === "new" || command === "approve") throw new Error("v2 command. Use preview and apply for v3.");
+        if (rest.length !== (command === "show" ? 1 : 0) || values["dry-run"]) throw new Error(USAGE);
+        inspect(command, dir, values.json, rest[0]);
+        return 0;
+      }
+      rejectMixedV2(dir);
+    }
+  } catch (error) {
+    const message = (error as Error).message;
+    if (values.json && command === "check") {
+      console.log(JSON.stringify({ errors: 1, warnings: 0, issues: [{ level: "error", code: "invalid-bank", message }] }));
+    } else console.error(`bank: ${message}`);
+    return 1;
+  }
   if (command === "stats") {
     const bank = readBankV2(bankDir());
     const stats = bankStats(bank);
@@ -159,7 +181,11 @@ function main(argv: string[]): number {
     return 0;
   }
   if (command === "convert" && values.to) {
-    const old = readBank(bankDir());
+    const dir = bankDir();
+    if (existsSync(join(dir, BANK_FILE))) {
+      throw new BankFormatError("convert accepts legacy banks only. This bank already has a format manifest.");
+    }
+    const old = readBank(dir);
     const plan: ConversionPlan = values.plan ? JSON.parse(readFileSync(values.plan, "utf8")) : {};
     const to = resolve(values.to);
     const log = convertBank(old, to, plan);

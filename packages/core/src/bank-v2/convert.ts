@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { checkLocation } from "../bank-location.ts";
 import type { Bank } from "../bank/read.ts";
 import type { BankRecord } from "../bank/parse.ts";
 import { commaTokens, fieldValues, firstField } from "../bank/parse.ts";
@@ -81,6 +82,7 @@ export function convertBank(old: Bank, outDir: string, plan: ConversionPlan = {}
   const out = dataFolder(outDir);
   const cvFiles = cvFolder(out.cv);
   const bankDir = out.bank;
+  checkLocation(bankDir, { createParents: true });
   const log: ConversionLog = {
     written: {},
     claimsKept: [],

@@ -22,7 +22,7 @@ const restricted = z.strictObject({ default: z.literal("restricted"), instructio
 const fields = z.record(fieldPath, z.union([simple, restricted])).optional();
 const disclosure = z.union([simple, z.strictObject({ default: simple, fields }), restricted.extend({ fields })]);
 const fieldSources = z.record(fieldPath, refs("source")).optional();
-const evidence = { sources: refs("source"), field_sources: fieldSources };
+export const evidence = { sources: refs("source"), field_sources: fieldSources };
 const baseline = { confirmed_sources: refs("source"), confirmed_field_sources: fieldSources };
 const stamp = {
   confirmed_at: date,

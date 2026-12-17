@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { checkLocation } from "./bank-location.ts";
 import { KIND_INFO, KINDS, SOURCES_FOLDER } from "./bank-v2/kinds.ts";
 import { writeBankFile } from "./bank-v2/write.ts";
 import { DATA_FOLDERS, dataFolder } from "./data-folder.ts";
@@ -59,6 +60,8 @@ export interface InitResult {
 export function initDataFolder(target: string): InitResult {
   const dir = real(resolve(target));
   if (existsSync(dir) && !statSync(dir).isDirectory()) throw new DataInitError(`${dir} is a file, not a folder`);
+  const bank = dataFolder(dir).bank;
+  checkLocation(bank, { createParents: true });
   const top = gitTop(dir);
   if (top && top !== dir) throw new DataInitError(`${dir} is inside the git repo ${top}; choose a folder outside every repo`);
   const entries = existsSync(dir) ? readdirSync(dir).filter((name) => !IGNORED.has(name)) : [];
@@ -70,7 +73,6 @@ export function initDataFolder(target: string): InitResult {
     writeFileSync(join(dir, folder, ".gitkeep"), "");
     created.push(`${folder}/`);
   };
-  const bank = dataFolder(dir).bank;
   writeBankFile(bank);
   created.push("bank/bank.md");
   for (const folder of [...new Set(KINDS.map((kind) => KIND_INFO[kind].folder)), SOURCES_FOLDER].sort()) keep(join(relative(dir, bank), folder));

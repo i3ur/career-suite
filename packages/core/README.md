@@ -25,9 +25,15 @@ Functions:
   - as warnings: each Wording against its Statement (no number the Statement lacks, no verb stronger than the Statement's), printed Claims without a Wording, files not in canonical form, a passed `review_after`, and facts not `checked` for 12 months.
 - `v2.convertBank(oldBank, outDir, plan)`: converts the older bank format to v2. The plan is personal, so it lives in the data folder.
 
-The older format is still read by `readBank(dir)`, for the conversion.
+The legacy converter uses `readBank(dir)` and refuses banks with a version manifest.
+
+## Bank v3
+
+Use `readVersionedBank(dir)` for checked reads and `v3.previewProposal(dir, input)` for private previews. The [v3 workflow](../../docs/bank-v3.md#confirm-and-maintain-records) covers first intake, corrections, deletions and recovery. Setup and applications remain on v2.
 
 ## Bank CLI
+
+Stats, show, check and fmt select the version from `bank.md`. The Wording rules and new, approve and init commands below apply to v2.
 
 ```bash
 npm run bank -- stats                        # entity counts, by kind

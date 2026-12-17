@@ -67,7 +67,7 @@ Every context record and Claim cites at least one **Source**. A Source can be a 
 1. Keep proposals in the collecting application. Show the person the facts, links, attribution, Sources and disclosure rules together.
 2. Set disclosure on every record. Use `public` for details anyone may see, `restricted` with explicit conditions, or `private` for internal use only.
 3. Give sensitive fields their own rules. A private customer name can coexist with a public recommendation. Context links do not transfer permissions.
-4. After confirmation, let the CLI write the date and hash. Verify the hash before use. Changes to facts, links, attribution, dates or disclosure require confirmation again. Formatting and additional supporting Sources preserve confirmation.
+4. Use the [CLI preview and apply workflow](bank-v3.md#confirm-and-maintain-records). After confirmation, let the CLI write the date and hash. Verify the hash before use. Changes to facts, links, attribution, dates or disclosure require confirmation again. Formatting and extra support preserve confirmation when every field keeps its confirmed evidence, including inherited evidence.
 
 If the figures in the example are for anonymous interviews only, a public CV can still say this.
 

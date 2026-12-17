@@ -50,10 +50,13 @@ describe("checked evidence", () => {
 
   it("uses the nearest evidence override and otherwise keeps record coverage", () => {
     const other = "SOURCE-SECOND";
-    const checked = withRecords(variant(source, { id: other }),
-      variant("PERSON", { sources: [source, other], field_sources: {
-        "education.dispatch_course": [source], "education.dispatch_course.issuer": [other],
-      } }));
+    const fields = { "education.dispatch_course": [source], "education.dispatch_course.issuer": [other] };
+    const replacement = { sources: [source, other], field_sources: fields };
+    expect(() => withRecords(variant(source, { id: other }), variant("PERSON", replacement)))
+      .toThrow(/issuer: missing Source/);
+    const checked = withRecords(variant(source, { id: other }), variant("PERSON", {
+      ...replacement, confirmed_sources: [source, other], confirmed_field_sources: fields,
+    }));
     expect(checked.cite({ id: "PERSON", path: "name" }).sources).toEqual([source, other]);
     expect(checked.cite({ id: "PERSON", path: "education.dispatch_course.course" }).sources).toEqual([source]);
     expect(checked.cite({ id: "PERSON", path: "education.dispatch_course.issuer" }).sources).toEqual([other]);

@@ -1,6 +1,6 @@
 # Bank v3 data schemas and examples
 
-The [design](bank-v3.md) defines the domain. The [Zod schemas](../packages/core/src/bank-v3/schemas.ts) define the I1 file contract and TypeScript types. [Generated JSON Schemas](../packages/core/schemas-v3) describe the input structure. Use the core validator for the remaining checks. The CLI and applications still use v2.
+The [design](bank-v3.md) defines the domain. The [Zod schemas](../packages/core/src/bank-v3/schemas.ts) define the I1 file contract and TypeScript types. [Generated JSON Schemas](../packages/core/schemas-v3) describe the input structure. Use the core validator for the remaining checks. The bank CLI supports both versions. Applications still use v2.
 
 ## File conventions
 
@@ -15,7 +15,7 @@ format: evidence-bank/3
 Use `readVersionedBank(bankDir)` from `@career/core` to dispatch by that file. Omit the argument to use the shared data folder resolver. The result has `format` and `bank`. The new path rejects missing, unsupported and mixed formats. The existing v2 entry point remains available. The v3 reader requires one `person.md` and checks each other Markdown file against its kind folder and ID. See the [synthetic bank](../packages/core/test/fixtures/sample-bank-v3).
 
 - Each record is `{ frontmatter, body }`. Use a YAML map between two lines containing only `---`. Read scalars as strings with the failsafe schema. Duplicate keys, aliases and unknown fields are invalid.
-- Use `v3.Entity<"role">` for one kind or `v3.Entity` for their union. `v3.parseEntityFile` and `v3.validate` check a single record including its confirmation. `v3.serializeEntity` and `v3.writeEntity` accept already stamped records. They never issue a confirmation.
+- Use `v3.Entity<"role">` for one kind or `v3.Entity` for their union. `v3.parseEntityFile` and `v3.validate` check a single record including its confirmation. `v3.serializeEntity` returns canonical text for a valid stamped record. Use CLI preview and apply for all record changes. The public API has no single-record writer.
 - Fixed fields follow Zod declaration order. Free-form map keys sort lexically. Use LF, block lists, no line folding, a blank line before a nonempty body and a final newline. The writer discards YAML comments and presentation choices. It preserves Markdown indentation, hard breaks, inner blank lines and code blocks.
 - Text fields require non-whitespace content. Dates use YYYY, YYYY-MM or YYYY-MM-DD. A period is a date or a map with `from` and optional `to`, which also accepts `present`. Confirmation dates require a full date.
 
@@ -57,13 +57,13 @@ The v1 algorithm uses the following steps.
 1. Parse YAML and normalise Markdown CRLF and CR to LF. Strip only outer newline characters. Preserve other spacing and list order.
 2. Exclude `confirmed_at`, `confirmation_hash`, `sources` and `field_sources`. Include `confirmed_sources` and optional `confirmed_field_sources` on non-Sources. These capture the evidence at confirmation. Sort each baseline ID list as a set. A Source has no evidence fields.
 3. Recursively sort map keys in `{ frontmatter, body }` using JavaScript string order. Encode compact `JSON.stringify` output as UTF-8. Store `v1:` followed by the 64 lowercase hexadecimal digits of SHA-256.
-4. Verify the digest and require every baseline link to remain present at its original scope. Confirmed field links must be subsets of confirmed record links. Extra support may be added or undone. Removing or replacing original evidence requires fresh confirmation.
+4. Verify the digest and require every baseline link to remain present at its original scope. Confirmed field links must be subsets of confirmed record links. A new field override must retain the nearest confirmed ancestor’s Sources or, absent an ancestor, the confirmed record Sources. Extra support may be added or undone. Removing or replacing original evidence requires fresh confirmation.
 
 The hash detects content changes. It cannot establish user consent. The fixture stamps below are synthetic. Documentation placeholders such as `EXAMPLE-ONLY` fail validation.
 
 ### Whole-bank checks
 
-The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, supersession cycles, context conflicts and effective disclosure. The nearest applicable field policy and field Source list take precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. I3 adds the user confirmation workflow and multi-file writes. Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
+The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, supersession cycles, context conflicts and effective disclosure. The nearest applicable field policy and field Source list take precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. See [confirmation and batch writes](bank-v3.md#confirm-and-maintain-records). Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
 
 ## Examples
 

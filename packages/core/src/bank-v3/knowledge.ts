@@ -1,5 +1,6 @@
 import { dimensions, resolveContext, targets, type Citation, type Context, type Link } from "./context.ts";
-import { disclosure, nearest, policy } from "./disclosure.ts";
+import { nearest } from "./confirmation.ts";
+import { disclosure, policy } from "./disclosure.ts";
 import { entityPath, fieldValue, validate } from "./file.ts";
 import type { Entity } from "./schemas.ts";
 import { checkDates, checkSuccessor, validity } from "./time.ts";
@@ -33,6 +34,12 @@ function fact(entity: Entity, path: string) {
 
 /** A checked snapshot for internal queries. Only release() returns external values. */
 export function createKnowledge(entities: readonly Entity[]) {
+  // Public callers can supply mutated records. Validate and copy each one.
+  return indexValidated(entities.map(entity => validate(entity, entityPath(entity))));
+}
+
+/** Internal only. The reader and proposal planner already validated these records. */
+export function indexValidated(entities: readonly Entity[]) {
   const records = new Map<string, Entity>();
   const outgoing = new Map<string, Link[]>();
   const incoming = new Map<string, Link[]>();
@@ -44,9 +51,8 @@ export function createKnowledge(entities: readonly Entity[]) {
     return entity;
   }
 
-  // Revalidate inputs so a caller cannot change facts after file validation.
   for (const input of entities) {
-    const entity = freeze(validate(input, entityPath(input)));
+    const entity = freeze(input);
     const { id } = entity.frontmatter;
     if (records.has(id)) throw new Error(`${id}: duplicate ID`);
     records.set(id, entity);

@@ -96,7 +96,10 @@ export function entityPath({ frontmatter: f }: Entity): string {
 }
 
 export function serializeEntity(entity: Entity): string {
-  const { frontmatter, body } = validate(entity, entityPath(entity));
+  return serializeChecked(validate(entity, entityPath(entity)));
+}
+
+export function serializeChecked({ frontmatter, body }: Entity): string {
   const yaml = stringify(frontmatter, { schema: "failsafe", lineWidth: 0, blockQuote: false });
   return `---\n${yaml}---\n${body ? "\n" + body + "\n" : ""}`;
 }

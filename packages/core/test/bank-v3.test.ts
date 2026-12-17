@@ -41,7 +41,7 @@ describe("explicit bank selection", () => {
     expect(result.format).toBe(v2.FORMAT);
     expect(result.bank.entities).toEqual(v2.readBankV2(old).entities);
     expect(() => v2.readBankV2(dir)).toThrow(v2.BankFormatError);
-    expect(() => v3.writeEntity(copy(old), fixture("person"))).toThrow(/format/);
+    expect(() => v3.readBankV3(copy(old))).toThrow(/format/);
   });
 
   it.each(["", "name: example", "format: evidence-bank/99", "format: evidence-bank/2\nformat: evidence-bank/3"])(
@@ -89,12 +89,13 @@ describe("file contract", () => {
     expect(bank.entities.map(e => e.frontmatter.kind).sort()).toEqual([...v3.kinds].sort());
     expect(bank.entities).toHaveLength(14);
     for (const entity of bank.entities) {
-      const file = v3.writeEntity(dir, entity);
+      const file = v3.entityPath(entity);
+      writeFileSync(join(dir, file), v3.serializeEntity(entity));
       const text = readFileSync(join(dir, file), "utf8");
       expect(text).toBe(readFileSync(join(sample, file), "utf8"));
       const parsed = v3.parseEntityFile(text, file);
       expect(parsed).toEqual(entity);
-      v3.writeEntity(dir, parsed);
+      writeFileSync(join(dir, file), v3.serializeEntity(parsed));
       expect(readFileSync(join(dir, file), "utf8")).toBe(text);
     }
     expect(v3.readBankV3(dir).entities).toEqual(bank.entities);
@@ -189,7 +190,7 @@ describe("confirmation", () => {
       v3.serializeEntity(fixture("person")).replace("private", "public"),
     ]) expect(() => v3.parseEntityFile(changed)).toThrow(/confirmation_hash/);
     e.body += " Changed.";
-    expect(() => v3.writeEntity(copy(), e)).toThrow(/confirmation_hash/);
+    expect(() => v3.serializeEntity(e)).toThrow(/confirmation_hash/);
   });
 
   it("allows extra support but protects original record and field links", () => {

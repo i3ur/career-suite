@@ -5,6 +5,10 @@ description: Start an empty Evidence Bank from the user's own material. Reads a 
 
 # Bank intake
 
+For an explicitly selected v3 bank or a new v3 directory, follow [v3 collection](../bank-claim/v3.md) and stop there. For an existing directory, check the format with `npm run --silent bank -- stats --bank DIR --json`. A failed read requires investigation. Never initialise over an unreadable bank.
+
+## Bank v2
+
 Build the first Evidence Bank from the user's own words. There is no demo data: a bank is worth something only when every fact in it is the user's. You read, ask and draft; the user confirms every fact.
 
 The user is not a native English speaker. Use plain, short sentences. Ask about facts, never which English word fits.

@@ -1,9 +1,13 @@
 ---
 name: bank-claim
-description: Add a Claim and the note it cites to the Evidence Bank from a story the user tells behind a job's gap, only if the story is real evidence, then check the fit again. Use after job-fit when the user says a gap or partial line is wrong, has a story for it, or asks to add a fact to the bank. Step 4 of the apply flow; bank-wording and job-fit come next.
+description: Add or correct confirmed career evidence from the user's account. Use after job-fit when the user says a gap or partial line is wrong, has a story for it, or asks to add a fact to the bank.
 ---
 
 # Bank claim
+
+For an explicitly selected v3 bank, follow [v3 collection](../bank-claim/v3.md) and stop there. For an existing directory, check the format with `npm run --silent bank -- stats --bank DIR --json`. A failed read requires investigation. Never initialise over an unreadable bank.
+
+## Bank v2
 
 Turn the user's story behind a gap into one new Claim (one fact) and one confirmed note (the user's words). Code picks the ids and writes the files; you ask the facts and draft the statement. A Claim is evidence: write only what the user tells you, never a guess.
 

@@ -10,7 +10,7 @@ import { resolveBankDir } from "./data-root.ts";
 
 // V2 ignores other folders and accepts raw Markdown in sources/. Check for
 // v3 files before that reader can silently skip them or flatten shared kinds.
-function rejectMixedV2(dir: string) {
+export function rejectMixedV2(dir: string) {
   const exclusive = Object.values(folders).filter(folder => folder && !["roles", "projects", "sources"].includes(folder));
   for (const file of markdownFiles(dir)) {
     const mixed = () => new BankFormatError(`${file}: mixed bank formats, expected ${V2}`);

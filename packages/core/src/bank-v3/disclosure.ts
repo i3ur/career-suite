@@ -1,3 +1,4 @@
+import { nearest } from "./confirmation.ts";
 import type { Citation } from "./context.ts";
 import { fieldValue } from "./file.ts";
 import type { Entity } from "./schemas.ts";
@@ -10,16 +11,6 @@ export type PermissionRequest = IntendedUse & {
   value: string | string[];
 };
 export type AskUser = (request: PermissionRequest) => Promise<boolean> | boolean;
-
-export function nearest<T>(map: Record<string, T> | undefined, path: string): T | undefined {
-  while (map && path) {
-    if (Object.hasOwn(map, path)) return map[path];
-    const dot = path.lastIndexOf(".");
-    if (dot < 0) break;
-    path = path.slice(0, dot);
-  }
-  return undefined;
-}
 
 export function policy(entity: Entity, path: string) {
   const d = entity.frontmatter.disclosure;
