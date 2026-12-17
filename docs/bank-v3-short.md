@@ -73,7 +73,7 @@ If the figures in the example are for anonymous interviews only, a public CV can
 
 > Reviewed duplicate dispatches and recommended a unique key for each request.
 
-Check that the text, citations and combined details reveal no protected information.
+Use the [Bank API](bank-v3.md#bank-api) for evidence and disclosure. Ask the person each time a restricted detail would be used. They may allow a one-time exception. Private details stay internal. The application writes the answer and checks that the text, citations and combined details reveal no protected information.
 
 ## 5. Preserve history and reuse the facts
 

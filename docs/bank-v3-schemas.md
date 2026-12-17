@@ -61,9 +61,9 @@ The v1 algorithm uses the following steps.
 
 The hash detects content changes. It cannot establish user consent. The fixture stamps below are synthetic. Documentation placeholders such as `EXAMPLE-ONLY` fail validation.
 
-### Later checks
+### Whole-bank checks
 
-I2 checks cross-record identity, target existence and kinds, field paths, time ordering, supersession cycles, context conflicts and effective disclosure. I3 adds the user confirmation workflow and multi-file writes. Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
+The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, supersession cycles, context conflicts and effective disclosure. The nearest applicable field policy and field Source list take precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. I3 adds the user confirmation workflow and multi-file writes. Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
 
 ## Examples
 
@@ -452,5 +452,5 @@ Keep the customer name private and share the results only in anonymous job inter
 
 - **Who employed the reviewer?** Follow Contribution → Project → Engagement → Role. The employer was Acme. The customer name remains private.
 - **Who implemented request keys?** The customer did. The reviewer advised. No implementation credit follows from the Outcome link.
-- **Can the public CV include the figures?** No. An anonymous interview answer can include both figures and must preserve the caveat about the simultaneous changes.
+- **Can the public CV include the figures?** Only with a one-time user exception. An anonymous interview also needs explicit permission for that use. Preserve the caveat about simultaneous changes.
 - **Where was the Skill used?** Combine the workshop entry with the incoming Contribution reference. Return each once and leave proficiency to the consumer.

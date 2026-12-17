@@ -7,7 +7,7 @@ See [Bank v3 data schemas and examples](bank-v3-schemas.md) for the implemented 
 The [implementation plan](bank-v3-implementation.md) covers delivery and testing. The [migration plan](bank-v3-migration.md) covers review, activation and rollback.
 
 **Agreed design · 17 December 2026**
-The [glossary](../GLOSSARY.md) and [Bank v2 schemas](../packages/core/src/bank-v2/schemas.ts) describe the running system. I1 implements the file contract behind explicit version selection. The CLI and applications still use v2. It changes no files in the data folder.
+The [glossary](../GLOSSARY.md) and [Bank v2 schemas](../packages/core/src/bank-v2/schemas.ts) describe the running system. I1 and I2 implement the file contract and evidence queries behind explicit v3 selection. The CLI and applications still use v2. Reading a bank changes no files.
 
 ## What should the bank answer?
 
@@ -93,6 +93,14 @@ Store each relationship once using a named property. Derive the reverse lookup. 
 - Leave genuinely absent context empty. A personal Project needs no employer. Sharing a Skill or Source with another Claim never establishes a shared Role.
 - Preserve confirmed totals as aggregate Claims and link known examples. If a person reports nine audits and describes two individually, the total remains nine. Never assume that the list is exhaustive or add the two examples to the total.
 
+Multiple declared Roles confirm that the fact applies to each. Multiple inherited Roles remain alternatives. For example, a Project spanning Acme and Globex allows a Contribution to specify Acme, Globex or both. A different employer conflicts with that Project. Correct the context before using the bank. Missing context alone is valid. Keep each Product and employer on its original path. Combining two flat lists can put work under the wrong employer.
+
+### Time as evidence
+
+Keep `when` on the record or entry that supplies it. A three-year Project does not establish three years of personal Skill usage. Consumers interpret event dates, recency and duration. A missing date stays unknown. The Bank API does not filter experience by period or calculate tenure.
+
+Use `valid_from`, `valid_until` and `supersedes` to resolve a changing fact or view. Compare dates only at shared precision. A transition in July without a day is uncertain for a date within that month. Preserve gaps and competing successors. An undated replacement supersedes the earlier position for current use but leaves the historical boundary uncertain. `confirmed_at` records confirmation. Historical evidence reconstruction still needs a commit or snapshot.
+
 ### Attribution and precision
 
 Use structured attribution for Responsibilities, Contributions, Decisions and Outcomes where applicable. Record the actor separately from the person's involvement. Actor values are `self`, `team`, `customer`, `organisation`, `other` and `unknown`. Involvement can combine `owned`, `led`, `implemented`, `contributed`, `advised`, `proposed` and `reviewed`. Reserve `none` for confirmed absence of involvement. Use `[unknown]` for unknown involvement.
@@ -105,9 +113,28 @@ Keep quantities, units, bounds, scope and causal nuance in the Statement. Ask fo
 
 Every entity explicitly declares `public`, `restricted` or `private`. The collecting agent will usually propose public. Omitting the decision is invalid. Restricted details need instructions specifying when disclosure is permitted. Private details are for internal reasoning only.
 
-A field can override its entity's policy. **Disclosure does not propagate through context links.** A private customer name can coexist with a public technical result. A private Source can support a separately confirmed public Statement. Readers must check each detail used in an answer, including paraphrases, combinations of facts, rendered citations and identifying IDs. If a restriction cannot be satisfied, omit the protected detail.
+A field can override its entity's policy. **Disclosure does not propagate through context links.** A private customer name can coexist with a public technical result. A private Source can support a separately confirmed public Statement. Readers must check each detail used in an answer, including paraphrases, combinations of facts, rendered citations and identifying IDs. The most specific field rule applies, followed by its nearest parent rule and then the record default.
 
 Keep details with different permissions separate when practical. For example, an Outcome can describe a public improvement while a second, restricted Outcome holds the exact figures. A public answer must not reconstruct those figures from other details.
+
+For every restricted use, the consumer shows the user the exact value, instructions, intended audience and purpose. The user can permit a one-time exception even outside the stated conditions. Silence or refusal withholds the detail. Permission never changes the policy or authorises a future use. Private fields cannot receive an exception. A policy change needs fresh bank confirmation.
+
+## Bank API
+
+Use `readVersionedBank(dir)` from `@career/core`. For `evidence-bank/3`, use `bank.knowledge`. The reader verifies stamps and checks the complete bank before exposing queries. The checked snapshot is immutable. Reopen after changes. This is a local library. Consumers are trusted to use the API and pass through the user's actual decision.
+
+| Internal operation | Result |
+| --- | --- |
+| `get(id)`, `linksFrom(id)`, `linksTo(id)` | Record or named relationships including the field that holds each link. |
+| `cite({ id, path }, asOf?)` | Record or field value with Source IDs, confirmation hash, attribution, dates, validity, policy and context. Omit the path for a whole record. Missing targets or paths fail explicitly. |
+| `context(id)` | Declared IDs, applicable IDs and paths for each dimension. Status is `missing`, `resolved`, `multiple` or `ambiguous`. Conflicts fail validation. |
+| `relatedExperience(id)`, `skillUsage(id)` | Related records and contextual entries, or a Skill's keyed usage plus incoming Claims. Shared Sources never infer experience. |
+| `positions(id, asOf?)` | Applicable and uncertain members of the supersession chain. Supply a full ISO date for a historical view. Omit it for current use. |
+| `checkDisclosure(citation, use)` | Internal review result of `allowed`, `requires-permission` or `denied`. Keep requests and diagnostics private. |
+
+For external use, call `await bank.knowledge.release(citations, { audience, purpose }, askUser)`. Request individual fields such as `body` or `education.dispatch_course.issuer`. Whole records, maps, relationship IDs, Source locators and administrative fields stay internal. Plain lists are single values. Each restricted request carries its citation, exact value, confirmation hash, instructions and intended use. The consumer supplies a callback that asks the user. Only an explicit true response for that request releases the value. No permissions are cached.
+
+The result contains only permitted values with local numbered labels. Keep supporting paths and IDs in the consumer's private evidence record. The consumer selects evidence, writes answers and reviews attribution, indirect identifiers, paraphrases, combinations of facts and rendered citations. A field policy cannot detect a secret repeated in public prose. Never send raw internal query results to an external audience.
 
 ## Worked example
 
@@ -171,7 +198,7 @@ Duplicate dispatches fell from 18 to 3 per week over the next month.
 The effect of each change was never measured separately.
 ```
 
-A public CV could say “Reviewed duplicate dispatches and recommended a unique key for each request.” In an interview the person could also describe the customer's two changes and the observed figures. Neither answer should claim the person implemented the change or that request keys alone caused the reduction.
+A public CV could say “Reviewed duplicate dispatches and recommended a unique key for each request.” With permission for that interview the person could also describe the customer's two changes and the observed figures. Neither answer should claim the person implemented the change or that request keys alone caused the reduction.
 
 ## Consumer responsibilities
 

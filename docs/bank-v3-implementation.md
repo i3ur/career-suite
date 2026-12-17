@@ -1,6 +1,6 @@
 # Bank v3 implementation plan
 
-**I1 complete.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
+**I1 and I2 complete.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
 
 Build a bank that can answer a job interview from confirmed records. Prove it with a synthetic example before touching personal data. Each numbered milestone can ship behind explicit v3 selection. Keep the existing v2 reader, writers, fixtures and default setup working throughout.
 
@@ -35,12 +35,12 @@ After I2, application work can begin against fixtures while the write path is bu
 
 ## I2. Resolve and cite knowledge
 
-- [ ] Build indexes for IDs, named links, reverse references and field citations. Check target kinds, duplicate IDs, field paths, Source coverage, time intervals and supersession cycles. Detect contradictory context paths.
-- [ ] Resolve Role, Product and Engagement through Project links. Preserve several valid candidates until a consumer asks for one. Return ambiguity explicitly. Keep reported totals independent of linked examples.
-- [ ] Expose a shared query interface for a record, related experience, Skill usage and a cited answer as of a date. Return supporting fields and the context path used. Distinguish missing evidence, unknown involvement and confirmed absence.
-- [ ] Separate internal reasoning from disclosure. Require an audience for externally usable results. Enforce explicit entity and field rules. Withhold restricted details if their conditions cannot be established. Context inheritance never transfers disclosure. Check generated prose, combinations of facts, filenames and citations for leaks before release.
+- [x] Index IDs, named links, reverse references and field citations. Check target kinds, duplicate IDs, field paths, Source coverage, time intervals, supersession cycles and contradictory context.
+- [x] Resolve Role, Product and Engagement through Project links. Distinguish declared multiple relationships from inherited alternatives. Preserve paths and keep totals independent of examples.
+- [x] Provide internal queries for records, related experience, Skill usage and cited fields. Return dates as evidence. Resolve validity and supersession with an optional date. Preserve uncertainty and distinguish missing evidence, unknown involvement and confirmed absence.
+- [x] Require a specific audience and purpose for disclosure. Apply field overrides and request the user's permission for each restricted use. Keep private details, file paths and internal citations out of external results. Consumers compose and review final prose and combinations of facts.
 
-**Done when** a public answer gives the consultant's recommendation, an anonymous interview answer can add the restricted figures, and neither gives the customer name or credits the consultant with implementation. Test conflicting Roles, a private Source supporting a public statement and a team Outcome linked to several Contributions.
+**Complete.** [Synthetic consumer tests](../packages/core/test/bank-v3-knowledge.test.ts) show the public recommendation and the additional figures after one-time interview permission. Neither answer names the customer or credits the consultant with implementation. Tests cover conflicting Roles, private supporting Sources, a shared team Outcome and incomplete examples. See the [Bank API](bank-v3.md#bank-api). Consumer integration and permission prompts remain in I5 and I6.
 
 ## I3. Confirm and maintain records
 

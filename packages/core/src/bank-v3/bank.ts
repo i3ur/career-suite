@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { detectBankFormat } from "../bank-format.ts";
 import { entityPath, parseEntityFile, serializeEntity } from "./file.ts";
 import { FORMAT, type Entity } from "./schemas.ts";
+import { createKnowledge } from "./knowledge.ts";
 
 function requireV3(dir: string) {
   if (detectBankFormat(dir) !== FORMAT) throw new Error(`bank.md: format: expected ${FORMAT}`);
@@ -25,7 +26,7 @@ export function readBankV3(bankDir: string) {
     return entity;
   });
   if (!files.includes("person.md")) throw new Error("person.md: missing required Person");
-  return { dir, entities };
+  return { dir, entities, knowledge: createKnowledge(entities) };
 }
 
 /** Write an already stamped file. Never issue or refresh a confirmation here. */
