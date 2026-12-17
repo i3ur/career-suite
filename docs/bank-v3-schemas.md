@@ -1,195 +1,69 @@
 # Bank v3 data schemas and examples
 
-Companion to the [Evidence Bank v3 design](bank-v3.md). This is a proposed file format. The current CLI reads Bank v2.
-
-The [schemas](#schemas) use Zod 4. Read the JavaScript blocks in order. The [examples](#examples) form a single synthetic bank. Start at the [Outcome](#outcome) and follow its references to see who did the work, what they intended and what can be disclosed.
+The [design](bank-v3.md) defines the domain. The [Zod schemas](../packages/core/src/bank-v3/schemas.ts) define the I1 file contract and TypeScript types. [Generated JSON Schemas](../packages/core/schemas-v3) describe the input structure. Use the core validator for the remaining checks. The CLI and applications still use v2.
 
 ## File conventions
 
-Each Markdown file starts with YAML front matter. Parse it as an object, then pass `{ frontmatter, body }` to `schemas[frontmatter.kind]`. The body is the text after the closing delimiter. Its first paragraph is the Statement for a Claim. A Decision can add Markdown sections for rationale and alternatives. A Source preserves the original account in its body or references an original artifact.
+Select the format in `bank.md`. This is the entire v3 settings file.
 
-- Fields are required unless marked `.optional()`. Omit unknown optional fields. Text must contain a non-space character. Dates are strings. Quote them to avoid YAML date conversion.
-- Single references use singular names. For context spanning several records, use the plural instead. Omit redundant context that resolves unambiguously.
-- Every sample hash is a **placeholder**. Real stamps come from the bank CLI after confirmation. The schemas check the presence of the stamp. Verifying its value requires the future canonicalisation rules.
-- Proposed conventions include stable local keys for Person entries, field paths for disclosure and provenance, and explicit `unknown` attribution. These details are open for review.
+```markdown
+---
+format: evidence-bank/3
+---
+```
+
+Use `readVersionedBank(bankDir)` from `@career/core` to dispatch by that file. Omit the argument to use the shared data folder resolver. The result has `format` and `bank`. The new path rejects missing, unsupported and mixed formats. The existing v2 entry point remains available. The v3 reader requires one `person.md` and checks each other Markdown file against its kind folder and ID. See the [synthetic bank](../packages/core/test/fixtures/sample-bank-v3).
+
+- Each record is `{ frontmatter, body }`. Use a YAML map between two lines containing only `---`. Read scalars as strings with the failsafe schema. Duplicate keys, aliases and unknown fields are invalid.
+- Use `v3.Entity<"role">` for one kind or `v3.Entity` for their union. `v3.parseEntityFile` and `v3.validate` check a single record including its confirmation. `v3.serializeEntity` and `v3.writeEntity` accept already stamped records. They never issue a confirmation.
+- Fixed fields follow Zod declaration order. Free-form map keys sort lexically. Use LF, block lists, no line folding, a blank line before a nonempty body and a final newline. The writer discards YAML comments and presentation choices. It preserves Markdown indentation, hard breaks, inner blank lines and code blocks.
+- Text fields require non-whitespace content. Dates use YYYY, YYYY-MM or YYYY-MM-DD. A period is a date or a map with `from` and optional `to`, which also accepts `present`. Confirmation dates require a full date.
 
 ## Schemas
 
-### Shared values and record envelope
+All records require `id`, `kind`, `disclosure`, `confirmed_at` and `confirmation_hash`. IDs use the uppercase kind followed by hyphen-separated uppercase letter or digit groups. Person uses `PERSON`. Optional shared fields are `when`, `valid_from`, `valid_until` and same-kind `supersedes` (except Person). Every record except Source also requires nonempty `sources` and `confirmed_sources`.
 
-```js
-import { z } from "zod";
+| Kind | Required beyond shared fields | Optional details |
+| --- | --- | --- |
+| Person | name | contacts, residence, citizenship, languages, education, credentials, profiles |
+| Role | employer, title, when | location |
+| Product | name | organisation |
+| Engagement | body describing scope | name, customer, role, products |
+| Project | name | roles, products, engagements |
+| Skill | name | aliases, knowledge, limitations, usage |
+| Source | type, title and either body or locator | conversation, personal_account, document or external_reference as type |
+| Problem | Statement | related_problems |
+| Objective | Statement | addresses |
+| Responsibility | Statement, attribution | objectives |
+| Decision | Statement, attribution | addresses, supports, rationale and alternatives in Markdown |
+| Contribution | Statement, attribution | addresses, supports, implements |
+| Outcome | Statement, attribution | related_contributions, related_decisions |
+| Perspective | Statement, type | informed_by Claims. Type is principle, opinion, preference or lesson |
 
-const text = z.string().regex(/\S/);
-const date = z.iso.date();
-const partial = z.union([date, z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/)]);
-const period = z.union([partial, z.strictObject({
-  from: partial, to: z.union([partial, z.literal("present")]).optional()
-})]);
-const id = z.string().regex(/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$/);
-const ref = kind => id.refine(value => value.startsWith(kind.toUpperCase() + "-"));
-const list = item => z.array(item).min(1);
-const refs = kind => list(ref(kind)).refine(xs => new Set(xs).size === xs.length);
-const path = z.string().regex(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/);
+A Claim's first paragraph is its Statement. Claims may include `skills` and `examples`. An aggregate may cite two example Engagements while reporting nine audits. Preserve the reported total, bounds and causal qualifications in prose. Claims and Skill usage can name Role, Engagement, Product and Project context. Use either the singular reference or its plural list for each kind. Reference lists are nonempty and unique.
 
-const simple = z.enum(["public", "private"]);
-const restricted = z.strictObject({
-  default: z.literal("restricted"), instructions: text
-});
-const fieldRule = z.union([simple, restricted]);
-const fields = z.record(path, fieldRule).optional();
-const disclosure = z.union([
-  simple,
-  z.strictObject({ default: simple, fields }),
-  restricted.extend({ fields })
-]);
+Attribution requires an actor and a nonempty list of distinct involvement values. Use `[none]` for confirmed absence and `[unknown]` for missing information. Neither can be combined with another value. See [attribution](bank-v3.md#attribution-and-precision).
 
-const common = {
-  disclosure,
-  confirmed_at: date,
-  confirmation_hash: text,
-  when: period.optional(),
-  valid_from: partial.optional(),
-  valid_until: partial.optional()
-};
+### Paths, evidence and disclosure
 
-const schemas = {};
-function define(kind, properties, body = z.string()) {
-  const evidence = kind === "source" ? {} : {
-    sources: refs("source"),
-    field_sources: z.record(path, refs("source")).optional()
-  };
-  schemas[kind] = z.strictObject({
-    frontmatter: z.strictObject({
-      kind: z.literal(kind),
-      id: kind === "person" ? z.literal("PERSON") : ref(kind),
-      ...common, ...evidence,
-      supersedes: ref(kind).optional(),
-      ...properties
-    }),
-    body
-  });
-}
-```
+Use stable local keys for Person contacts, languages, education, credentials, profiles and Skill usage. Keys start with a lowercase ASCII letter and continue with lowercase letters, digits, underscores or hyphens. Join keys and fields with dots. For example, `v3.fieldValue(person, "education.dispatch_course.issuer")` returns the issuer. Use `body` for Markdown. List positions cannot be cited.
 
-`disclosure` always has an explicit policy. A field rule replaces the default for that field. `restricted` requires instructions even for an individual field. Use the same paths in `field_sources` to identify supporting Sources from the record's `sources` list. The default applies to the Markdown body. Separate assertions when different parts of a body need different permissions.
+Use `public`, `private` or a map with `default` and optional `fields` overrides. A restricted policy requires nonblank `instructions` even on a field. The default covers the body. Split assertions that need different permissions. Optional `field_sources` maps paths to subsets of `sources`.
 
-### Person
+### Confirmation
 
-Use local keys such as `education.dispatch_course` for embedded entries. Keys survive edits and reordering. A citation could name `PERSON`, the path `education.dispatch_course.issuer` and the data commit. The path syntax is a proposal for the open citation question in the design.
+The v1 algorithm uses the following steps.
 
-```js
-const key = z.string().regex(/^[a-z][a-z0-9_-]*$/);
-const entries = item => z.record(key, z.strictObject(item)).optional();
-define("person", {
-  name: text,
-  contacts: entries({ channel: text, value: text }),
-  residence: text.optional(),
-  citizenship: list(text).optional(),
-  languages: entries({ name: text, background: text.optional() }),
-  education: entries({ course: text, issuer: text, when: period.optional() }),
-  credentials: entries({
-    name: text, issuer: text.optional(), issued: partial.optional(),
-    expires: partial.optional()
-  }),
-  profiles: entries({ name: text, url: z.url() })
-});
-```
+1. Parse YAML and normalise Markdown CRLF and CR to LF. Strip only outer newline characters. Preserve other spacing and list order.
+2. Exclude `confirmed_at`, `confirmation_hash`, `sources` and `field_sources`. Include `confirmed_sources` and optional `confirmed_field_sources` on non-Sources. These capture the evidence at confirmation. Sort each baseline ID list as a set. A Source has no evidence fields.
+3. Recursively sort map keys in `{ frontmatter, body }` using JavaScript string order. Encode compact `JSON.stringify` output as UTF-8. Store `v1:` followed by the 64 lowercase hexadecimal digits of SHA-256.
+4. Verify the digest and require every baseline link to remain present at its original scope. Confirmed field links must be subsets of confirmed record links. Extra support may be added or undone. Removing or replacing original evidence requires fresh confirmation.
 
-### Role, Product, Engagement and Project
+The hash detects content changes. It cannot establish user consent. The fixture stamps below are synthetic. Documentation placeholders such as `EXAMPLE-ONLY` fail validation.
 
-```js
-define("role", {
-  employer: text, title: text, when: period, location: text.optional()
-});
-define("product", { name: text, organisation: text.optional() });
-define("engagement", {
-  name: text.optional(), customer: text.optional(),
-  role: ref("role").optional(), products: refs("product").optional()
-}, text);
-define("project", {
-  name: text, roles: refs("role").optional(),
-  products: refs("product").optional(), engagements: refs("engagement").optional()
-});
+### Later checks
 
-const context = {
-  role: ref("role").optional(), roles: refs("role").optional(),
-  engagement: ref("engagement").optional(), engagements: refs("engagement").optional(),
-  product: ref("product").optional(), products: refs("product").optional(),
-  project: ref("project").optional(), projects: refs("project").optional()
-};
-```
-
-### Skill and Source
-
-A Skill's usage entries describe additional experience. The reader also finds Claims referencing the Skill. A Source needs original text or a locator, and never needs to cite itself.
-
-```js
-define("skill", {
-  name: text, aliases: list(text).optional(),
-  knowledge: text.optional(), limitations: text.optional(),
-  usage: list(z.strictObject({
-    ...context, when: period.optional(), description: text
-  })).optional()
-});
-define("source", {
-  type: z.enum(["conversation", "personal_account", "document", "external_reference"]),
-  title: text, locator: text.optional()
-});
-schemas.source = schemas.source.refine(
-  record => Boolean(record.body.trim() || record.frontmatter.locator)
-);
-```
-
-### Seven Claim kinds
-
-The person is the subject of this single-person bank. `actor` identifies who performed the work. `involvement` describes the person's part. Use `[none]` only for confirmed absence of involvement and `[unknown]` for missing information.
-
-```js
-const participation = z.enum([
-  "owned", "led", "implemented", "contributed", "advised", "proposed", "reviewed"
-]);
-const attribution = z.strictObject({
-  actor: z.enum(["self", "team", "customer", "organisation", "other", "unknown"]),
-  involvement: z.union([
-    list(participation).refine(xs => new Set(xs).size === xs.length),
-    z.tuple([z.literal("none")]), z.tuple([z.literal("unknown")])
-  ])
-});
-const claim = {
-  ...context, skills: refs("skill").optional(),
-  examples: list(id).optional()
-};
-const work = { ...claim, attribution };
-const intent = { addresses: refs("problem").optional(), supports: refs("objective").optional() };
-
-define("problem", { ...claim, related_problems: refs("problem").optional() }, text);
-define("objective", { ...claim, addresses: refs("problem").optional() }, text);
-define("responsibility", { ...work, objectives: refs("objective").optional() }, text);
-define("decision", { ...work, ...intent }, text);
-define("contribution", { ...work, ...intent, implements: refs("decision").optional() }, text);
-define("outcome", {
-  ...work, related_contributions: refs("contribution").optional(),
-  related_decisions: refs("decision").optional()
-}, text);
-define("perspective", {
-  ...claim, type: z.enum(["principle", "opinion", "preference", "lesson"]),
-  informed_by: list(id).optional()
-}, text);
-```
-
-For an aggregate Claim, `examples` lists known instances. A Statement reporting nine audits can link two documented Engagements. Readers must preserve the reported total of nine. Store all quantities, bounds and causal qualifications in prose.
-
-## Checks beyond a single file
-
-| Check | Expected behaviour |
-| --- | --- |
-| Identity | Require exactly one Person, unique IDs and existing targets of the correct kind. Reject duplicate references and self-links. `informed_by` targets Claims. `examples` targets relevant context records or Claims. |
-| Context | Reject both singular and plural forms of the same relationship together. Follow context links only. Report conflicting paths and require disambiguation when one answer is needed. Compute reverse links. |
-| Time | Validate interval order where dates are comparable. Reject cycles in `supersedes`. A changed view may supersede an earlier one. Correct ordinary errors through Git history. |
-| Provenance | Resolve every field path and require its Source IDs to be a subset of the record's Sources. Check that the cited material supports the Statement and the person's role. |
-| Confirmation | Verify the CLI stamp before use. Cover the body, facts, relationships, attribution, time and disclosure. Preserve confirmation on formatting changes and supporting Source additions. Handling removals and replacements remains open. |
-| Disclosure | Check every detail used in the response. A linked record's disclosure never changes this record's policy. Keep protected names out of public prose and citations. |
+I2 checks cross-record identity, target existence and kinds, field paths, time ordering, supersession cycles, context conflicts and effective disclosure. I3 adds the user confirmation workflow and multi-file writes. Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
 
 ## Examples
 
@@ -212,12 +86,19 @@ education:
   dispatch_course:
     course: Routing systems
     issuer: Example Academy
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 field_sources:
-  education.dispatch_course: [SOURCE-DISPATCH-INTERVIEW]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+  education.dispatch_course:
+    - SOURCE-DISPATCH-INTERVIEW
 disclosure: private
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:e1466355fa720ec2726b4db046c1feed06a8390276900e47fc7a41bc469815d3
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
+confirmed_field_sources:
+  education.dispatch_course:
+    - SOURCE-DISPATCH-INTERVIEW
 ---
 ```
 
@@ -229,15 +110,18 @@ confirmation_hash: EXAMPLE-ONLY
 ---
 id: ROLE-ACME-2024
 kind: role
+when:
+  from: 2024-01
+  to: 2025-12
 employer: Acme
 title: Software Consultant
-when:
-  from: "2024-01"
-  to: "2025-12"
-sources: [SOURCE-DISPATCH-INTERVIEW]
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:c7503557d83e246fd0c342fe34155e15dd21ea5c66aad15d4c9c4aed673a9a3b
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 ```
 
@@ -250,10 +134,13 @@ confirmation_hash: EXAMPLE-ONLY
 id: PRODUCT-PARCEL-QUEUE
 kind: product
 name: Parcel Queue
-sources: [SOURCE-DISPATCH-INTERVIEW]
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:4591be65801c4510fb37b5fa8a02abce0550ac6e93ee577ed0b281370532dc7f
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 A service that dispatches parcels to carriers.
@@ -267,17 +154,21 @@ A service that dispatches parcels to carriers.
 ---
 id: ENGAGEMENT-DISPATCH
 kind: engagement
+when: 2025-03
 customer: Example Parcel Co
 role: ROLE-ACME-2024
-products: [PRODUCT-PARCEL-QUEUE]
-when: "2025-03"
-sources: [SOURCE-DISPATCH-INTERVIEW]
+products:
+  - PRODUCT-PARCEL-QUEUE
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure:
   default: public
   fields:
     customer: private
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:8971862927912799bf850bd065195db09bd7b29098bd17f4688948c3f531adef
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 Review a parcel dispatch service and recommend changes to its retry policy.
@@ -292,11 +183,15 @@ Review a parcel dispatch service and recommend changes to its retry policy.
 id: PROJECT-RETRY-AUDIT
 kind: project
 name: Retry audit
-engagements: [ENGAGEMENT-DISPATCH]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+engagements:
+  - ENGAGEMENT-DISPATCH
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:cef9b79d467e9d4212546cc0c341885cfc2920888d9c46d2b5757be3c3ea301d
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 Investigate duplicate dispatches and propose a fix.
@@ -314,12 +209,16 @@ name: Distributed systems
 knowledge: How retry policies affect duplicate deliveries.
 limitations: I did not operate the customer's production service.
 usage:
-  - role: ROLE-ACME-2024
+  workshops:
+    role: ROLE-ACME-2024
     description: Ran internal workshops on retry policies.
-sources: [SOURCE-DISPATCH-INTERVIEW]
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:6756c98d0668adf9e6f88241ae83604365b24504001dc4ed832cf2eeea1bf731
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 ```
 
@@ -332,10 +231,13 @@ confirmation_hash: EXAMPLE-ONLY
 id: PROBLEM-DUPLICATES
 kind: problem
 project: PROJECT-RETRY-AUDIT
-sources: [SOURCE-DISPATCH-INTERVIEW]
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:3b3f7737a7a0eee72c616dad2cf57da6a8ddc43080eaf98202b3a7ccb9e562c8
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 The service sometimes dispatched a parcel twice after a timeout.
@@ -350,11 +252,15 @@ The service sometimes dispatched a parcel twice after a timeout.
 id: OBJECTIVE-REDUCE-DUPLICATES
 kind: objective
 project: PROJECT-RETRY-AUDIT
-addresses: [PROBLEM-DUPLICATES]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+addresses:
+  - PROBLEM-DUPLICATES
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:89ed62801fc7e3631b9c162348ac1cb8364d8c965b516bd67733fbecf9aa303f
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 The customer wanted to reduce duplicate dispatches without losing valid requests.
@@ -369,14 +275,19 @@ The customer wanted to reduce duplicate dispatches without losing valid requests
 id: RESPONSIBILITY-AUDIT
 kind: responsibility
 project: PROJECT-RETRY-AUDIT
-objectives: [OBJECTIVE-REDUCE-DUPLICATES]
 attribution:
   actor: self
-  involvement: [owned]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+  involvement:
+    - owned
+objectives:
+  - OBJECTIVE-REDUCE-DUPLICATES
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:d8c0621c2c7c49ef8975546db2e905ccca57ea4b20c1438da4e5c5161ffcbca6
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 I owned the technical review and the delivery of recommendations.
@@ -391,15 +302,21 @@ I owned the technical review and the delivery of recommendations.
 id: DECISION-REQUEST-KEY
 kind: decision
 project: PROJECT-RETRY-AUDIT
-addresses: [PROBLEM-DUPLICATES]
-supports: [OBJECTIVE-REDUCE-DUPLICATES]
 attribution:
   actor: customer
-  involvement: [advised]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+  involvement:
+    - advised
+addresses:
+  - PROBLEM-DUPLICATES
+supports:
+  - OBJECTIVE-REDUCE-DUPLICATES
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:8ece45c4cc15a7ca568e9389d8d7d4222359a20e92892379e7d6f483a8bb04c1
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 The customer decided to reuse the same request key on every retry.
@@ -418,16 +335,24 @@ A delayed response could hide a successful dispatch. The key let the service rec
 id: CONTRIBUTION-RETRY-REVIEW
 kind: contribution
 project: PROJECT-RETRY-AUDIT
-skills: [SKILL-DISTRIBUTED-SYSTEMS]
-addresses: [PROBLEM-DUPLICATES]
-supports: [OBJECTIVE-REDUCE-DUPLICATES]
+skills:
+  - SKILL-DISTRIBUTED-SYSTEMS
 attribution:
   actor: self
-  involvement: [reviewed, advised]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+  involvement:
+    - reviewed
+    - advised
+addresses:
+  - PROBLEM-DUPLICATES
+supports:
+  - OBJECTIVE-REDUCE-DUPLICATES
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:3f5c32e9c674e1240e9f14dca19c2b0d9b2dd2034cb6786015677f3adcc342ef
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 I reviewed duplicate dispatches and recommended a unique key for each request.
@@ -442,17 +367,23 @@ I reviewed duplicate dispatches and recommended a unique key for each request.
 id: OUTCOME-DUPLICATE-DISPATCHES
 kind: outcome
 project: PROJECT-RETRY-AUDIT
-related_contributions: [CONTRIBUTION-RETRY-REVIEW]
-related_decisions: [DECISION-REQUEST-KEY]
 attribution:
   actor: customer
-  involvement: [advised]
-sources: [SOURCE-DISPATCH-INTERVIEW]
+  involvement:
+    - advised
+related_contributions:
+  - CONTRIBUTION-RETRY-REVIEW
+related_decisions:
+  - DECISION-REQUEST-KEY
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure:
   default: restricted
   instructions: May be discussed anonymously in a job interview.
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:02ea9fd3df0b8a322adebdbf219f64aab6f40eb8b8cd2b3152907cacc742afad
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 The customer added request keys and changed its retry schedule.
@@ -468,13 +399,18 @@ The effect of each change was never measured separately.
 ---
 id: PERSPECTIVE-RETRY-LESSON
 kind: perspective
+valid_from: 2025-03
 type: lesson
-informed_by: [PROBLEM-DUPLICATES, DECISION-REQUEST-KEY]
-valid_from: "2025-03"
-sources: [SOURCE-DISPATCH-INTERVIEW]
+informed_by:
+  - PROBLEM-DUPLICATES
+  - DECISION-REQUEST-KEY
+sources:
+  - SOURCE-DISPATCH-INTERVIEW
 disclosure: public
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:c2042cee37805f55b0de56d211cf4c13f81575c062be302e089c5042e6af3d6b
+confirmed_sources:
+  - SOURCE-DISPATCH-INTERVIEW
 ---
 
 I learned to check what happens when a successful request loses its response before recommending a retry policy.
@@ -490,10 +426,10 @@ id: SOURCE-DISPATCH-INTERVIEW
 kind: source
 type: conversation
 title: Dispatch review interview
-when: "2026-01-15"
+when: 2026-01-15
 disclosure: private
-confirmed_at: "2026-01-15"
-confirmation_hash: EXAMPLE-ONLY
+confirmed_at: 2026-01-15
+confirmation_hash: v1:7cdc5602e9089af7ba7d4ff0186c3eaa0d824310cf5534c13662521a32f16b76
 ---
 
 I'm Alex Example. English is my native language. I studied routing systems at Example Academy.

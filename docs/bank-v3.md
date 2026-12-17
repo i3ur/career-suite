@@ -2,12 +2,12 @@
 
 [Short design guide](bank-v3-short.md)
 
-See [Bank v3 data schemas and examples](bank-v3-schemas.md) for the proposed fields and a complete set of linked records.
+See [Bank v3 data schemas and examples](bank-v3-schemas.md) for the implemented file contract and a complete set of linked records.
 
 The [implementation plan](bank-v3-implementation.md) covers delivery and testing. The [migration plan](bank-v3-migration.md) covers review, activation and rollback.
 
-**Design proposal · 17 December 2026**
-The [glossary](../GLOSSARY.md) and [Bank v2 schemas](../packages/core/src/bank-v2/schemas.ts) describe the running system. This document proposes how the bank should evolve. It changes no files in the data folder.
+**Agreed design · 17 December 2026**
+The [glossary](../GLOSSARY.md) and [Bank v2 schemas](../packages/core/src/bank-v2/schemas.ts) describe the running system. I1 implements the file contract behind explicit version selection. The CLI and applications still use v2. It changes no files in the data folder.
 
 ## What should the bank answer?
 
@@ -72,7 +72,7 @@ Use one Markdown file per entity, with YAML front matter for structured properti
 | `confirmed_at`, `confirmation_hash` | Required. The CLI writes them after the person confirms the content. |
 | `when` | When an event happened. Preserve known precision, including a year, month or interval. |
 | `valid_from`, `valid_until` | Optional period during which a fact or view applied. |
-| `supersedes` | Optional reference to a previous position that was valid in its time. |
+| `supersedes` | Optional reference to a previous record of the same kind, except on the single Person. |
 
 ### What changes require confirmation?
 
@@ -95,7 +95,7 @@ Store each relationship once using a named property. Derive the reverse lookup. 
 
 ### Attribution and precision
 
-Use structured attribution for Responsibilities, Contributions, Decisions and Outcomes where applicable. Record the actor separately from the person's involvement. The proposed actor values are `self`, `team`, `customer`, `organisation` and `other`. Involvement can combine `owned`, `led`, `implemented`, `contributed`, `advised`, `proposed` and `reviewed`. Reserve `none` for confirmed absence of involvement. Keep unknown involvement distinct.
+Use structured attribution for Responsibilities, Contributions, Decisions and Outcomes where applicable. Record the actor separately from the person's involvement. Actor values are `self`, `team`, `customer`, `organisation`, `other` and `unknown`. Involvement can combine `owned`, `led`, `implemented`, `contributed`, `advised`, `proposed` and `reviewed`. Reserve `none` for confirmed absence of involvement. Use `[unknown]` for unknown involvement.
 
 If a consultant recommends a fix and the customer implements it, record who did each part. A consumer may credit the consultant with the recommendation. It cannot credit them with implementation based on the customer's result.
 
@@ -111,7 +111,7 @@ Keep details with different permissions separate when practical. For example, an
 
 ## Worked example
 
-These synthetic excerpts illustrate the proposed format. Confirmation stamps are omitted. The field names below illustrate the design and may change during schema work.
+These excerpts omit the stamp and confirmed evidence links. The [complete examples](bank-v3-schemas.md#examples) include both.
 
 **Engagement** — The customer's identity is private.
 
@@ -202,12 +202,12 @@ This design does not initiate a migration. A future migration should be reviewab
 
 Keep a mapping from each old ID to its successor records or fields. Preview ambiguous replacements for current consumers. Leave old Applications, sent Revisions and their citations intact. Never guess which of several successors an old citation meant.
 
-### Before implementation
+### File contract decisions
 
-The domain decisions above leave three implementation questions open.
+**Citations.** Use an immutable record ID and an optional dotted field path. For example, cite `PERSON` and `education.dispatch_course.issuer`. Contacts, languages, education, credentials, profiles and Skill usage use stable local keys. Keep a key through corrections and never recycle it. Reordering a map preserves citations. A removed key fails lookup. Cite a simple list as a whole. Disclosure and field evidence use the same paths.
 
-- How will a citation identify an embedded entry after someone reorders a list on Person?
-- How will the CLI normalise Markdown and YAML for hashing and distinguish added evidence from removed or replaced evidence?
-- How will a consumer preserve the exact inputs of a Revision if the data folder has uncommitted changes?
+**Confirmation.** The [v1 hash](bank-v3-schemas.md#confirmation) covers the original record and field Source links. New supporting links may be added and undone. Removing or replacing a confirmed link requires fresh confirmation. The reader and writer verify the stamp. The future CLI owns confirmation and its date.
 
-Test those decisions with synthetic records. Include a Project with two possible Roles, a private field on a public Engagement, a reported total with incomplete examples, a changed opinion, and a corrected number cited by an old CV.
+**Revision history.** A consumer may cite a data commit only when every input it used matches that commit, including supporting context. Otherwise it keeps a private snapshot of the exact inputs and their digest with the Revision. This includes untracked inputs. An unrelated local change does not force a snapshot. A corrected number in today's bank must never replace a historical input. Snapshot storage and verification belong to consumers in I6.
+
+Later milestones test ambiguous Roles, aggregate totals, changed Perspectives and historical corrections. The parcel bank already includes a private customer on a public Engagement.

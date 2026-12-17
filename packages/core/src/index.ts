@@ -18,3 +18,6 @@ export { splitLines } from "./text.ts";
 /** Bank v2 (format evidence-bank/2): reader, writer, schemas, check and the converter from today's format. */
 export * as v2 from "./bank-v2/index.ts";
 export * from "./public-guard.ts";
+export * as v3 from "./bank-v3/index.ts";
+export { detectBankFormat } from "./bank-format.ts";
+export { readVersionedBank } from "./versioned-bank.ts";
