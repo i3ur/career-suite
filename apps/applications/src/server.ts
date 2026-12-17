@@ -5,6 +5,7 @@
  *   GET   /api/tracker                    tracker.json plus `upcoming` and `today`
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
+ *   DELETE /api/rows/<id>                delete a draft: its job file moves to .deleted/
  *   POST  /api/rescan                     scan, then the same answer as GET /api/tracker
  *   POST  /api/rows/<id>/check-availability   {result, row}; a closed posting marks an unsent row expired
  *   POST  /api/rows/<id>/prepare          interview prep pack (see prep.ts)
@@ -16,7 +17,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
 import { PrepError, prepareRow } from "./prep.ts";
-import { updateTracker, type Log } from "./scan.ts";
+import { deleteDraft, updateTracker, type Log } from "./scan.ts";
 import {
   ISO_DATE,
   STAGES,
@@ -183,6 +184,18 @@ export function createTrackerServer(options: ServerOptions): Server {
         row = findRow(readTracker(dir), id) ?? row;
       }
       return sendJson(res, 200, row);
+    }
+
+    if (method === "DELETE") {
+      const id = rowIdOf(path);
+      if (id === undefined) return sendJson(res, 404, { error: "not found" });
+      if (!findRow(load(), id)) return sendJson(res, 404, { error: "unknown row" });
+      try {
+        return sendJson(res, 200, { moved: deleteDraft(dir, id, { log }) });
+      } catch (error) {
+        if (error instanceof TrackerError) return sendJson(res, 409, { error: error.message });
+        throw error;
+      }
     }
 
     if (method === "POST") {

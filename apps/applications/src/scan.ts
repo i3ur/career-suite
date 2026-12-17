@@ -3,7 +3,7 @@
  * with the user's state carried over from tracker.json. The scan never drops
  * a row on its own and never guesses a CV.
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 import { zipTexts } from "./docx.ts";
 import {
@@ -14,10 +14,15 @@ import {
   quotePath,
   real,
   resolveCvFile,
+  findRow,
+  readTracker,
   rowNeedsCv,
+  rowSlug,
   today,
   trackerPath,
   unquote,
+  writeTracker,
+  TrackerError,
   type FileLink,
   type Link,
   type Tracker,
@@ -379,4 +384,39 @@ export function updateTracker(dir: string, options: ScanOptions = {}): Tracker {
   }
   if (rows.length !== scanned) log("If this checkout lacks some application folders, run the scan in the main checkout instead.");
   return tracker;
+}
+
+/** Where deleted drafts' job files go, inside applications/; the scan skips dot folders. */
+export const DELETED_FOLDER = ".deleted";
+
+/** Only a draft that never went out may be deleted. */
+export function canDelete(row: Pick<TrackerRow, "status" | "applied">): boolean {
+  return (row.status || "draft") === "draft" && !row.applied;
+}
+
+/**
+ * Deletes a draft row: moves its job files to `.deleted/<company>/job/`, drops
+ * the row and rescans. A file already there is kept; the new one gets a number.
+ * Returns the moved files' new paths under applications/.
+ */
+export function deleteDraft(dir: string, id: string, options: ScanOptions = {}): string[] {
+  const tracker = readTracker(dir);
+  const row = findRow(tracker, id);
+  if (!row) throw new TrackerError(`unknown row: ${id}`);
+  if (!canDelete(row)) throw new TrackerError("only a draft that was not applied to can be deleted");
+  const slug = rowSlug(row);
+  const target = join(dir, DELETED_FOLDER, slug, "job");
+  const moved: string[] = [];
+  for (const path of listJobFiles(join(dir, slug, "job"))) {
+    if (makeRowId(slug, roleFromJobFile(path)) !== id) continue;
+    const name = path.slice(path.lastIndexOf(sep) + 1);
+    let to = join(target, name);
+    for (let n = 2; existsSync(to); n++) to = join(target, `${stem(name)} (${n})${extname(name)}`);
+    mkdirSync(target, { recursive: true });
+    renameSync(path, to);
+    moved.push(relative(dir, to).split(sep).join("/"));
+  }
+  writeTracker(dir, { ...tracker, rows: tracker.rows.filter((other) => other.id !== id) });
+  updateTracker(dir, options);
+  return moved;
 }

@@ -412,7 +412,8 @@
         ${lab("Next event", `<input type="date" class="input input-bordered input-sm w-full" value="${esc(at)}" onchange="patch('${id}', {next_event: this.value ? {at: this.value, kind: 'interview'} : null})">`)}
         ${lab(commentField === "cancel_reason" ? "Reason" : "Comments", `<input type="text" class="input input-bordered input-sm w-full" value="${esc(r[commentField])}" onchange="patch('${id}', {'${commentField}': this.value})">`)}
         ${(r.status === "draft" || colOf(r) === "noresponse") && r.link && r.link.url ? `<button type="button" class="btn btn-outline btn-sm" onclick="checkAvailability('${id}')">Is it still available?</button>` : ""}
-        ${(r.status === "interview" || at) ? `<button type="button" class="btn btn-primary btn-sm" onclick="prepare('${id}')">Prepare for the interview</button>` : ""}`;
+        ${(r.status === "interview" || at) ? `<button type="button" class="btn btn-primary btn-sm" onclick="prepare('${id}')">Prepare for the interview</button>` : ""}
+        ${r.status === "draft" && !r.applied ? `<button type="button" class="btn btn-outline btn-error btn-sm" onclick="deleteDraft('${id}')">Delete draft</button>` : ""}`;
     }
 
     async function load() {
@@ -436,6 +437,15 @@
       });
       if (!res.ok) toast((await res.json().catch(() => ({}))).error || "Save failed");
       await load();
+    }
+
+    async function deleteDraft(id) {
+      const r = STATE.rows.find((x) => x.id === id);
+      if (!r || !confirm(`Delete the draft "${r.role}" at ${r.company}?\n\nThe job file moves to applications/.deleted/. It stays in the CV app.`)) return;
+      const res = await fetch("/api/rows/" + encodeURIComponent(id), { method: "DELETE" });
+      if (res.ok) selectedId = null;
+      await load();
+      toast(res.ok ? "Draft deleted" : (await res.json().catch(() => ({}))).error || "Delete failed");
     }
 
     async function rescan() {

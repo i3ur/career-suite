@@ -1,5 +1,5 @@
 import type { AddressInfo } from "node:net";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTrackerServer } from "../src/server.ts";
@@ -134,6 +134,29 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     const file = await fetch(`${base}/files/acme/job/Staff%20Engineer%20at%20Acme.md`);
     expect(await file.text()).toContain("Staff Engineer");
     expect((await fetch(`${base}/files/..%2Fsecret.md`)).status).toBe(404);
+  });
+
+  it("deletes a draft: the job file moves aside and a rescan does not bring it back", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const moved = "acme/job/Staff Engineer at Acme.md";
+    const { status, body } = await call("DELETE", ROW);
+    expect(status).toBe(200);
+    expect(body.moved).toEqual([`.deleted/${moved}`]);
+    expect(existsSync(join(apps, ".deleted", moved))).toBe(true);
+    expect(existsSync(join(apps, moved))).toBe(false);
+    expect(existsSync(join(apps, "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf"))).toBe(true);
+    expect((await call("POST", "/api/rescan")).body.rows).toEqual([]);
+    expect((await call("DELETE", ROW)).status).toBe(404);
+  });
+
+  it("refuses to delete an application that went out", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    await call("PATCH", ROW, { applied: true, status: "submitted" });
+    expect((await call("DELETE", ROW)).status).toBe(409);
+    expect(existsSync(join(apps, "acme/job/Staff Engineer at Acme.md"))).toBe(true);
+    expect(savedRow(apps).status).toBe("submitted");
   });
 
   it("rescans on request", async () => {

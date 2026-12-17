@@ -30,6 +30,8 @@ npm run applications:cv -- missing                             # applied rows wi
 
 The `mark-sent` skill does this for you when you say you applied: it uses the CV you sent from the CV app, or asks which file it was. Add `--json` for machine output; the scan lines then go to stderr.
 
+**Delete draft** in a row's detail panel removes a draft you did not apply to. Its job file moves to `applications/.deleted/<company>/job/`; move it back and rescan to undo (your comments and star are lost). The saved job, its fit, gaps and CV drafts stay, so the CV app still shows it.
+
 The report is a hint at this sample size and never changes the bank.
 
 ## Interview prep
