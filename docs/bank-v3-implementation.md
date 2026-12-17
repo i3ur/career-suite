@@ -2,7 +2,7 @@
 
 **I1 and I2 complete.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
 
-Build a bank that can answer a job interview from confirmed records. Prove it with a synthetic example before touching personal data. Each numbered milestone can ship behind explicit v3 selection. Keep the existing v2 reader, writers, fixtures and default setup working throughout.
+Build a bank that can answer a job interview from confirmed records. Prove it with a synthetic example before touching personal data. Keep v2 working through I7 and the migration rollback window. I8 leaves v3 as the only supported bank format.
 
 ## Delivery order
 
@@ -15,6 +15,7 @@ Build a bank that can answer a job interview from confirmed records. Prove it wi
 | I5. Readers and applications | Side-by-side comparison | All readers support the selected format |
 | I6. CV workflow | End-to-end pilot | Produce and verify a synthetic CV Revision |
 | I7. Release rehearsal | Live switch | Pass the migration gates and restore v2 in a drill |
+| I8. Clean up after migration | Single-format maintenance | Only v3 remains and all supported workflows pass |
 
 After I2, application work can begin against fixtures while the write path is built. I4 and I5 can proceed independently after I3. I6 needs I5. I7 needs both I4 and I6. The [migration plan](bank-v3-migration.md) defines when any private data may change.
 
@@ -84,7 +85,19 @@ After I2, application work can begin against fixtures while the write path is bu
 
 - [ ] Run the full migration and rollback drill on synthetic data. Compare representative CV, interview and Skill queries against expected answers. Verify both private reasoning and public output.
 - [ ] Run `npm run schemas` for schema changes and `npm run check` after code changes. Run `npm run cv:review-eval` for Judge or code-check changes and the affected Gap Checker or critique evaluations when relevant. Review prompt changes under the repository's hash-test rules.
-- [ ] Update the glossary, README, agent instructions and CLI help for the shipped behaviour. Document the compatibility window and recovery procedure. Keep v2 historical readers until a separate retirement decision.
+- [ ] Update the glossary, README, agent instructions and CLI help for the shipped behaviour. Document the compatibility window and recovery procedure. Keep historical readers available through the rollback window.
 - [ ] Publish the rehearsal results and outstanding blockers privately. Change the active bank only through the reviewed migration procedure.
 
 **Out of scope** for this release are building a brag book or digital twin, rewriting past Applications, and automatic commits or pushes.
+
+## I8. Clean up after migration
+
+Start after the [migration closes](bank-v3-migration.md#7-roll-back-or-close). Verify that all active consumers run on v3 and that historical citations resolve from preserved records or snapshots without loading an older bank. Keep private backups and Git history intact.
+
+- [ ] Remove all earlier bank implementations, readers, writers, converters, compatibility adapters, format dispatch, fallback paths and feature flags. Remove one-time migration commands and setup options. Use one bank API for all applications. Keep validation that rejects unsupported input.
+- [ ] Trace entry points from the CLI, UI, services, scripts and package exports. Remove dead code, unused dependencies, stale configuration and generated artifacts across the repository. Regenerate the current schemas.
+- [ ] Delete obsolete fixtures, snapshots, test helpers and tests for retired behaviour. Consolidate duplicate tests. Move unique checks for still-supported behaviour to v3 fixtures before deleting their old coverage. Retain regression tests for historical access, confirmation, disclosure and the public guard.
+- [ ] Remove references to earlier bank versions from paths, symbols, package scripts, CLI help, prompts, skills, agent instructions and documentation. Replace completed rollout and migration plans, including this checklist, with current operating guidance. Git retains the implementation history.
+- [ ] Search tracked file names and contents for earlier format identifiers, version aliases, legacy imports and migration commands. Inspect matches for bank relevance. Check generated output and CLI help too. Run `npm run schemas` twice to verify stable output, then `npm run check` and any affected evaluations.
+
+**Done when** the current checkout contains no earlier bank implementation or references, no unused migration machinery and no obsolete tests. Verify fresh setup, intake, search, Fit, CV creation and interview prep using only v3. Open historical artifacts and verify their citations and file digests with every older bank directory unavailable.

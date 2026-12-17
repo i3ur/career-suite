@@ -97,7 +97,7 @@ Do not switch if any gate fails. Return to the smallest affected review batch.
 2. Make and verify a restorable private copy of v2 and every consumer file the switch will change. Include uncommitted inputs and referenced originals. Keep the backup outside any location that active readers scan.
 3. Use a single versioned selection for the bank and corresponding consumer mappings. Prepare it fully before publishing. Journal the previous selection and recovery point. If a reader cannot select the same generation, abort before enabling writes.
 4. Reopen using the normal data-root resolver, invalidate cached indexes and verify the selected format. Repeat strict checks, private guard checks, representative read-only queries and protected-history comparisons.
-5. Resume writes only after the checks pass. Record the active generation and verification result. Keep v2 read-only for historical lookup. Commit or push only on separate instruction.
+5. Resume writes only after the checks pass. Record the active generation and verification result. Keep v2 read-only through the rollback window. Commit or push only on separate instruction.
 
 ## 7. Roll back or close
 
@@ -105,4 +105,6 @@ Do not switch if any gate fails. Return to the smallest affected review batch.
 
 **After activation**, pause writers on a broken citation, disclosure failure, changed historical file, unreadable consumer or failed integrity check. Save the v3 state and any new work separately. Restore the previous bank selection and matching consumer mappings together. Restore only affected files from the verified backup if needed. Rebuild indexes, run v2 strict validation and compare protected files before resuming. Never overwrite new user work or replay it automatically into v2.
 
-Keep the mapping, approvals, backups and verification report private. Reconcile post-switch edits with the person before retrying. Retiring the v2 reader or removing backups requires a later decision.
+**Close after a successful switch.** Verify that every active consumer uses v3. Preserve the exact historical inputs needed for citation lookup in private, independently readable snapshots. Test historical access with the old bank offline. Resolve any missing inputs before closing the rollback window. Record the recovery commit and backup location, then proceed to [I8 cleanup](bank-v3-implementation.md#i8-clean-up-after-migration).
+
+Keep the mapping, approvals, backups and verification report private. Reconcile post-switch edits with the person before retrying a failed switch. Removing private backups requires a separate decision.
