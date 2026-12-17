@@ -1,6 +1,6 @@
 # Evidence Bank v3 · Design guide
 
-**Proposal** · [Full design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md)
+**Agreed design** · [Full design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md)
 
 The bank should answer the questions a CV writer would ask in an interview. A brag book or a digital twin can use the same answers for a different purpose.
 
@@ -79,8 +79,8 @@ Check that the text, citations and combined details reveal no protected informat
 
 Use one Markdown file per record. Put fields in YAML front matter and prose in the body. Keep descriptive IDs stable. Correct errors under the same ID. When a view changes, date both Perspectives and link the new one to the old one with `supersedes`.
 
-Git preserves earlier versions. To reproduce an answer, cite the data commit, records, fields and context used. First verify that the commit contains those exact inputs.
+Git preserves earlier versions. Cite the records, fields and context used. Cite a commit only if every input matches it. Otherwise the consumer keeps a private snapshot and digest with the Revision.
 
 Applications derive achievements, proficiency, tenure and job fit. The CV application owns Wordings and approvals. [ADR 0001](adr/0001-agent-picks-job-cv-lines.md) still governs CV selection.
 
-Before migration, [review the open questions](bank-v3.md#before-implementation). Map each old ID to its new records or fields. Preserve restrictions and historical citations. Ask the person to resolve ambiguous replacements.
+Before migration, [review the file contract decisions](bank-v3.md#file-contract-decisions). Map each old ID to its new records or fields. Preserve restrictions and historical citations. Ask the person to resolve ambiguous replacements.

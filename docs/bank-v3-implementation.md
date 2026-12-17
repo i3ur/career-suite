@@ -1,6 +1,6 @@
 # Bank v3 implementation plan
 
-**Proposed work.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
+**I1 complete.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
 
 Build a bank that can answer a job interview from confirmed records. Prove it with a synthetic example before touching personal data. Each numbered milestone can ship behind explicit v3 selection. Keep the existing v2 reader, writers, fixtures and default setup working throughout.
 
@@ -16,22 +16,22 @@ Build a bank that can answer a job interview from confirmed records. Prove it wi
 | I6. CV workflow | End-to-end pilot | Produce and verify a synthetic CV Revision |
 | I7. Release rehearsal | Live switch | Pass the migration gates and restore v2 in a drill |
 
-Start with I1. After I2, application work can begin against fixtures while the write path is built. I4 and I5 can proceed independently after I3. I6 needs I5. I7 needs both I4 and I6. The [migration plan](bank-v3-migration.md) defines when any private data may change.
+After I2, application work can begin against fixtures while the write path is built. I4 and I5 can proceed independently after I3. I6 needs I5. I7 needs both I4 and I6. The [migration plan](bank-v3-migration.md) defines when any private data may change.
 
 ## I1. Establish the file contract
 
-- [ ] Resolve the following proposals before freezing the format. Record the decisions in the design and update the schema examples together.
-- [ ] Add a version dispatcher in `packages/core` that reads `bank.md`. Recognise `evidence-bank/2` and the proposed `evidence-bank/3`. Reject missing, mixed and unsupported formats on the new path. Keep existing v2 behaviour behind its own entry point.
-- [ ] Implement the v3 types, field order, parser and canonical writer under `packages/core/src/bank-v3/`. Generate versioned JSON Schemas alongside the existing v2 output. Cover refinements that JSON Schema cannot express in the checker.
-- [ ] Use the shared data-folder resolver. Keep explicit test roots isolated from runtime data. Add a synthetic bank with one Person and all other kinds, using the parcel example. Compute test stamps through the writer. Reject documentation placeholders in real records.
+- [x] Record the three agreed decisions in the design and align the schema examples with the fixtures.
+- [x] Add a version dispatcher in `packages/core` that reads `bank.md`. Recognise `evidence-bank/2` and `evidence-bank/3`. Reject missing, mixed and unsupported formats on the new path. Keep existing v2 behaviour behind its own entry point.
+- [x] Implement the v3 types, field order, parser and canonical writer under `packages/core/src/bank-v3/`. Generate versioned JSON Schemas alongside the existing v2 output. Cover refinements that JSON Schema cannot express in the checker.
+- [x] Use the shared data-folder resolver. Keep explicit test roots isolated from runtime data. Add a synthetic bank with one Person and all other kinds, using the parcel example. Compute test stamps through the writer. Reject documentation placeholders in real records.
 
-| Open decision | Proposed first implementation | Test |
+| Decision | Agreed contract | Verification |
 | --- | --- | --- |
-| Embedded citations | Address a record by immutable ID and an optional stable field path. Give citable collection entries immutable local keys. Extend this to Skill usage if individual entries are cited. | Reorder entries without changing the cited fact. A removed key fails resolution. |
+| Embedded citations | Address a record by immutable ID and an optional stable field path. Give citable collection entries immutable local keys. Key Skill usage entries too. | Reorder entries without changing the cited fact. A removed key fails resolution. |
 | Confirmation hash | Hash canonical semantic content with a versioned algorithm. Sort map keys, normalise line endings and preserve meaningful prose, order and code blocks. Store the confirmed set of evidence links with the stamp. Allow additions only while the original links remain. Require confirmation for removal or replacement. | YAML formatting and added support preserve the stamp. A removed original Source, changed actor or broader disclosure invalidates it. |
-| Uncommitted input | Record the data commit only when every cited input matches it. Otherwise retain a private snapshot of the exact inputs and their digest with the consumer Revision. | A dirty or untracked input cannot be attributed to an earlier commit. |
+| Uncommitted input | Record the data commit only when every cited input matches it. Otherwise retain a private snapshot of the exact inputs and their digest with the consumer Revision. | Consumer test in I6. A dirty or untracked input cannot be attributed to an earlier commit. |
 
-**Done when** round trips preserve field values and prose, the second write is byte-identical, and invalid fixtures report the file, field and reason. Verify that v2 examples still load unchanged.
+**Complete.** [Contract tests](../packages/core/test/bank-v3.test.ts) cover both versions, mixed banks, the 14 round trips, byte-identical second writes, invalid input diagnostics and confirmation. The [parcel fixture](../packages/core/test/fixtures/sample-bank-v3) uses synthetic stamps. I3 owns user confirmation. I6 owns Revision snapshots.
 
 ## I2. Resolve and cite knowledge
 
@@ -76,7 +76,7 @@ Start with I1. After I2, application work can begin against fixtures while the w
 - [ ] Store reusable Wordings, target tags and their existing approval evidence with the CV application. Maintain the exact supporting citations. Changes to support or wording require review. A bank confirmation never grants CV approval.
 - [ ] Extend the existing citation policy in `apps/cv/src/draft.ts` and `packages/core/src/cv-draft.ts`. Preserve agent selection across the eligible bank, Fit and Setup restrictions, explicit additions, Summary eligibility and relocation rules. Keep [ADR 0001](adr/0001-agent-picks-job-cv-lines.md) in force. Fresh experience bullet composition needs a separate decision.
 - [ ] Pass the resolved supporting content to the Summary writer, code checks and Judge. Verify facts, numerical bounds, actor, role dates and disclosure. Preserve CLI and API parity, Review gates, Revision approval, export and sent-file checks. Route learning proposals to the correct owner.
-- [ ] For new work, bind Fit reuse to the requirements and evidence used. Bind Review and approval to the same Draft content, citations, supporting context and render inputs. Retain the exact approved output. Opening an older record must never rewrite or reapprove it.
+- [ ] For dirty or untracked inputs, test that the Revision retains a private snapshot and digest instead of attributing the inputs to an earlier commit. For new work, bind Fit reuse to the requirements and evidence used. Bind Review and approval to the same Draft content, citations, supporting context and render inputs. Retain the exact approved output. Opening an older record must never rewrite or reapprove it.
 
 **Done when** an agent-selected job Draft and a generic Setup both work end to end. A changed supporting fact blocks stale reuse, an unrelated addition leaves an existing Review intact, and a historical sent CV remains byte-identical. Use synthetic approvals only in automated tests.
 
