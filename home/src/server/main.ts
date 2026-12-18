@@ -5,10 +5,10 @@
  * the pages: home at /, CV at /cv, Evidence Bank at /bank, Gap Checker at /gap (it reloads
  * the page when you change its code). `npm start` runs it under `tsx watch`,
  * which restarts it when server code changes (SIGTERM): tools it started keep
- * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP) or
- * `npm run stop` stop it and every tool it started. Flags: --port N, --no-open.
+ * running through a restart. Ctrl-C (SIGINT), a closed terminal (SIGHUP),
+ * `npm run stop` or POST /api/stop stop it and every tool it started. Flags: --port N, --no-open.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
@@ -34,6 +34,23 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 function openBrowser(url: string): void {
   const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
   spawn(command, [url], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+}
+
+/** A page of this server or a Chrome extension: a website can't send either Origin. */
+function fromHomeOrExtension(req: IncomingMessage, origin: string): boolean {
+  const from = req.headers.origin ?? "";
+  return from === origin || /^chrome-extension:\/\/[a-p]{32}$/.test(from);
+}
+
+/** `npm start` runs this file under `tsx watch`: true when that is the parent process. */
+function parentIsWatcher(): boolean {
+  if (process.platform === "win32") return false;
+  try {
+    const command = execFileSync("ps", ["-o", "command=", "-p", String(process.ppid)], { encoding: "utf8" });
+    return /\btsx\b.*\swatch\s/.test(command);
+  } catch {
+    return false;
+  }
 }
 
 async function main(): Promise<void> {
@@ -73,6 +90,14 @@ async function main(): Promise<void> {
     if (req.method === "GET" && log) {
       res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
       res.end(processes.log(log[1]!) || "No log yet: the home screen hasn't started this tool.\n");
+      return;
+    }
+
+    if (req.method === "POST" && path === "/api/stop") {
+      // The home screen or the Career Suite Chrome extension (apps/chrome-extension), never a website.
+      if (!fromHomeOrExtension(req, origin)) return sendJson(res, 403, { error: "requests must come from the home screen" });
+      sendJson(res, 202, { stopping: true });
+      res.on("finish", () => void stop(true, { watcher: true }));
       return;
     }
 
@@ -138,8 +163,11 @@ async function main(): Promise<void> {
   });
 
   let stopping = false;
-  /** `all`: stop the tools too and forget this run; otherwise only this process ends (a restart). */
-  const stop = async (all: boolean) => {
+  /**
+   * `all`: stop the tools too and forget this run; otherwise only this process ends (a restart).
+   * `watcher`: also stop `tsx watch`, or it would start the home screen again on the next code change.
+   */
+  const stop = async (all: boolean, { watcher = false } = {}) => {
     if (stopping) return;
     stopping = true;
     if (all) {
@@ -147,6 +175,8 @@ async function main(): Promise<void> {
       if (stopped.length) console.log(`Stopped ${stopped.join(", ")}`);
       rmSync(pidFile, { force: true });
     }
+    // The watcher sends us SIGTERM as it exits: `stopping` makes that a no-op.
+    if (watcher && parentIsWatcher()) process.kill(process.ppid, "SIGTERM");
     server.close();
     await vite.close();
     process.exit(0);

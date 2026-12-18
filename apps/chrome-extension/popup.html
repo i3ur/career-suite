@@ -7,9 +7,13 @@
   #status { margin-bottom: 10px; }
   #status.ok { color: var(--ok); }
   #status.bad { color: var(--bad); }
-  button { width: 100%; padding: 8px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  button { width: 100%; padding: 8px; border-radius: 6px; font: inherit; cursor: pointer; }
+  #open { border: 0; background: var(--accent); color: #fff; }
+  #stop { margin-top: 6px; border: 1px solid var(--bad); background: none; color: var(--bad); }
+  button:disabled { opacity: 0.5; cursor: default; }
   code { font-size: 12px; }
 </style>
 <div id="status">Checking…</div>
 <button id="open">Open Career Suite</button>
+<button id="stop" hidden>Stop server</button>
 <script src="popup.js"></script>
