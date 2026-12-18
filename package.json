@@ -24,6 +24,7 @@
     "check": "npm run typecheck && npm test && npm run cv-render:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "data": "tsx packages/core/src/cli.ts",
     "bank": "tsx packages/core/src/cli.ts",
     "data-root": "tsx packages/core/scripts/data-root.ts",
     "schemas": "tsx packages/core/scripts/write-schemas.ts",

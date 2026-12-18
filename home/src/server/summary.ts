@@ -1,11 +1,18 @@
-import { dataFolder, resolveDataRoot, v2 } from "@career/core";
+import { resolveBankDir, readVersionedBank, v3 } from "@career/core";
 import { BANK_COUNTS, type BankCountKey, type BankSummary, type Summary } from "../products.ts";
 import type { ProcessManager } from "./processes.ts";
 
-/** Counts from a Bank v2 folder. Never throws: a problem comes back as `ok: false` with a message for the page. */
+/** Counts from the selected bank. Never throws: a problem comes back as `ok: false` with a message for the page. */
 export function bankSummary(bankDir: string): BankSummary {
   try {
-    const bank = v2.readBankV2(bankDir);
+    const selected = readVersionedBank(bankDir);
+    if (selected.format === v3.FORMAT) {
+      const counts = { Context: 0, Claims: 0, Sources: 0 };
+      for (const { frontmatter: { kind } } of selected.bank.entities)
+        counts[kind === "source" ? "Sources" : v3.folders[kind].startsWith("claims/") ? "Claims" : "Context"]++;
+      return { ok: true, dir: bankDir, records: counts, issues: 0 };
+    }
+    const bank = selected.bank;
     const all = bank.counts();
     const counts = Object.fromEntries(BANK_COUNTS.map(({ key }) => [key, all[key]])) as Record<BankCountKey, number>;
     return { ok: true, dir: bank.dir, counts, issues: bank.issues.length };
@@ -18,11 +25,11 @@ export function bankSummary(bankDir: string): BankSummary {
 export function currentBankSummary(): BankSummary {
   let dataRoot: string;
   try {
-    dataRoot = resolveDataRoot();
+    dataRoot = resolveBankDir();
   } catch (error) {
     return { ok: false, error: (error as Error).message };
   }
-  return bankSummary(dataFolder(dataRoot).bank);
+  return bankSummary(dataRoot);
 }
 
 export async function summary(processes: ProcessManager): Promise<Summary> {

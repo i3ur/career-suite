@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { resolveBankDir, v3 } from "@career/core";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { requestReport, ServiceError, type GapResponse } from "./gap-service.ts";
 
@@ -58,7 +60,11 @@ export async function handleGapApi(req: IncomingMessage, res: ServerResponse, pa
     return true;
   }
   try {
-    send(res, 200, await deps.report(body.posting, body.model));
+    if (deps === defaultGapDeps) {
+      const dir = resolveBankDir();
+      const generation = createHash("sha256").update(JSON.stringify([dir, v3.fingerprint(dir)])).digest("hex");
+      send(res, 200, await requestReport(body.posting, body.model, { generation, review: body.review === true, selection: body.selection }));
+    } else send(res, 200, await deps.report(body.posting, body.model));
   } catch (error) {
     if (error instanceof ServiceError) {
       // The service's own error body (with `fetched` on a 422) goes to the page as is.

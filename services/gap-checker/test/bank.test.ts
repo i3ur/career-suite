@@ -31,7 +31,7 @@ test("evidence text is the first wording, else the statement", () => {
   expect(evidenceText({ id: "CLM-A-01", statement: "fact", wording: [] })).toBe("fact");
 });
 
-test("bankDir: BANK_PATH wins, else the data folder's bank/", () => {
-  expect(bankDir({ BANK_PATH: "/b" })).toBe("/b");
+test("bankDir: reject conflicting BANK_PATH, else the data folder's bank/", () => {
+  expect(() => bankDir({ CAREER_DATA: "/a", BANK_PATH: "/b" })).toThrow(/Conflicting/);
   expect(bankDir({ CAREER_DATA: "/data" })).toBe("/data/bank");
 });

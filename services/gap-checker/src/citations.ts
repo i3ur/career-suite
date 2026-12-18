@@ -29,7 +29,7 @@ export type CheckedReport = {
 };
 
 export function checkCitations(report: Report, bank: GapBank): CheckedReport {
-  const known = new Set(bank.claims.map((c) => c.id));
+  const known = new Set(bank.facts?.map(f => f.label) ?? bank.claims.map((c) => c.id));
   const issues: CitationIssue[] = [];
   let citations = 0;
   let invented = 0;
@@ -42,11 +42,31 @@ export function checkCitations(report: Report, bank: GapBank): CheckedReport {
       issues.push({ requirement: r.requirement, problem: `cited unknown claim ${id}` });
       return false;
     });
+    // A project or role name in prose also needs its own field citation.
+    // Only attach an exact, unique name on a confirmed context path.
+    if (bank.facts && claimIds.length && r.verdict !== "gap") {
+      const groups = new Set(bank.facts.filter(f => claimIds.includes(f.label)).flatMap(f =>
+        [f.external.group, ...f.external.routes.filter(route => route.status === "resolved").flatMap(route => route.paths.flat())]));
+      for (const f of bank.facts) {
+        const { value, field, group } = f.external;
+        if (!groups.has(group) || !["name", "employer", "title", "organisation", "customer"].includes(field) ||
+            typeof value !== "string" || value.length < 3 || claimIds.includes(f.label)) continue;
+        const words = (s: string) => " " + s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+        if (!words(r.reasoning).includes(words(value)) ||
+            bank.facts.some(other => other !== f && typeof other.external.value === "string" && words(other.external.value) === words(value))) continue;
+        claimIds.push(f.label);
+        citations++;
+      }
+    }
     let verdict = r.verdict;
     if (verdict !== "gap" && claimIds.length === 0) {
       issues.push({ requirement: r.requirement, problem: `verdict "${verdict}" had no valid claim; set to gap` });
       verdict = "gap";
     }
+    // A lack of evidence cannot establish a personal limitation. Show any
+    // cited counterevidence separately and avoid uncited comparisons in prose.
+    if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds,
+      reasoning: "The available evidence does not establish this requirement." };
     return { ...r, verdict, claimIds };
   });
 

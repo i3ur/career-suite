@@ -59,7 +59,7 @@ export async function withModelLog<T extends { output?: unknown; raw?: unknown; 
   request: Omit<ModelCallLog, "output" | "raw" | "usage" | "error" | "ms">,
   call: () => Promise<T>,
 ): Promise<T> {
-  if (!modelLogEnabled()) return call();
+  if (!modelLogEnabled() || request.kind === "restricted-fit") return call();
   const start = Date.now();
   try {
     const result = await call();

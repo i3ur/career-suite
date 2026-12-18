@@ -128,6 +128,7 @@ export interface Summary {
 }
 
 export type BankSummary =
+  | { ok: true; dir: string; records: Record<string, number>; issues: number }
   | { ok: true; dir: string; counts: Record<BankCountKey, number>; issues: number }
   | { ok: false; dir?: string; error: string };
 

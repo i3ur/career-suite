@@ -28,7 +28,7 @@ export const reportSchema = z.object({
       kind: z.enum(["must", "nice"]).describe("nice only when the posting marks it optional (nice to have, a plus, bonus, preferred, ideally); otherwise must."),
       verdict: z.enum(["strong", "partial", "gap"]),
       reasoning: z.string().describe("Why this verdict, citing what the claims do and do not say."),
-      claimIds: z.array(z.string()).describe("IDs of claims that back the verdict. Empty for a gap."),
+      claimIds: z.array(z.string()).describe("Evidence labels that support the verdict or a stated limitation."),
     }),
   ),
   context: z
@@ -62,7 +62,7 @@ export function fixedReportSchema(ids: [string, ...string[]]) {
         id: z.enum(ids).describe("The requirement's id from the <requirements> list."),
         verdict: z.enum(["strong", "partial", "gap"]),
         reasoning: z.string().describe("Why this verdict, citing what the claims do and do not say."),
-        claimIds: z.array(z.string()).describe("IDs of claims that back the verdict. Empty for a gap."),
+        claimIds: z.array(z.string()).describe("Evidence labels that support the verdict or a stated limitation."),
       }),
     ),
   });
@@ -109,8 +109,9 @@ function fitRules() {
 }
 
 /** The system prompt, before the bank. */
-export function instructions(): string {
-  return fitRules()["System prompt"];
+export function instructions(bank?: GapBank): string {
+  const rules = fitRules()["System prompt"];
+  return bank?.facts ? rules + "\n\n" + readSkillRules("job-fit", ["Field evidence"])["Field evidence"] : rules;
 }
 
 export type Mode = "local" | "remote";
@@ -200,10 +201,10 @@ function postingPrompt(posting: string): string {
 }
 
 async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
-  const system = `${instructions()}\n\n${renderBank(bank)}`;
+  const system = `${instructions(bank)}\n\n${renderBank(bank)}`;
   // The CLI's validator does not know zod's draft 2020-12 $schema URI.
   const jsonSchema = { ...z.toJSONSchema(schema), $schema: undefined };
-  const result = await withModelLog({ kind: "fit", mode: "local", model, effort: EFFORT, system, prompt, schema: jsonSchema }, () =>
+  const result = await withModelLog({ kind: bank.facts?.some(f => f.restricted) ? "restricted-fit" : "fit", mode: "local", model, effort: EFFORT, system, prompt, schema: jsonSchema }, () =>
     runClaudeCli({ system, prompt, jsonSchema, model, effort: EFFORT }),
   );
   return { output: result.output, meta: { mode: "local", model: result.model, usage: result.usage } };
@@ -211,19 +212,19 @@ async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, m
 
 async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see .env.example)");
-  const request = { kind: "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions()}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
+  const request = { kind: bank.facts?.some(f => f.restricted) ? "restricted-fit" : "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions(bank)}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
   const result = await withModelLog(request, async () => {
     const r = await generateText({
     model: anthropic(model),
     maxOutputTokens: 16000,
     output: Output.object({ schema }),
     messages: [
-      { role: "system", content: instructions() },
+      { role: "system", content: instructions(bank) },
       {
         // The bank changes rarely, so it is cached across requests.
         role: "system",
         content: renderBank(bank),
-        providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+        providerOptions: bank.facts?.some(f => f.restricted) ? undefined : { anthropic: { cacheControl: { type: "ephemeral" } } },
       },
       { role: "user", content: prompt },
     ],

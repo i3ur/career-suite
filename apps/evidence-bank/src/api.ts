@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { browse, maintainRecord } from "./records.ts";
 import { resolveBankDir, resolveDataRoot } from "@career/core";
 import { approveClaim, BankError, claimUsage, deleteClaim, editClaim, listClaims } from "./claims.ts";
 import type { ClaimEdit } from "./view.ts";
@@ -46,6 +47,19 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 export async function handleBankApi(req: IncomingMessage, res: ServerResponse, path: string, deps: BankDeps = defaultBankDeps): Promise<boolean> {
   if (!path.startsWith("/api/bank/")) return false;
   try {
+    if (path === "/api/bank/records" && req.method === "GET") {
+      send(res, 200, browse(deps.bankDir()));
+      return true;
+    }
+    if (path === "/api/bank/records" && req.method === "POST") {
+      const body = await readJson(req);
+      try {
+        send(res, 200, maintainRecord(deps.bankDir(), body));
+      } catch (error) {
+        send(res, 409, { error: (error as Error).message });
+      }
+      return true;
+    }
     if (path === "/api/bank/claims" && req.method === "GET") {
       send(res, 200, listClaims(deps.bankDir()));
       return true;

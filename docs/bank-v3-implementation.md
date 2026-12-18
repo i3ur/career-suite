@@ -1,6 +1,6 @@
 # Bank v3 implementation plan
 
-**I1–I4 complete.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
+**I1–I5 complete for synthetic use.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
 
 Build a bank that can answer a job interview from confirmed records. Prove it with a synthetic example before touching personal data. Keep v2 working through I7 and the migration rollback window. I8 leaves v3 as the only supported bank format.
 
@@ -73,6 +73,16 @@ After I2, application work can begin against fixtures while the write path is bu
 | Other consumers | Check Self Education, scripts, skills and generated schema readers for indirect dependencies on Claim IDs or Gap shapes. Verify existing workflows against both formats. Keep bank parsing out of rendering code. |
 
 **Done when** every supported entry point selects the same bank generation, unsupported writers fail clearly, and switching a synthetic root between versions cannot mix cached records.
+
+**I5 verification** · [Application guide](bank-v3-readers.md) · [Integration tests](../services/gap-checker/test/v3.test.tsx)
+
+- [x] Select the bank from the data root, initialise either format and block the public guard on invalid configured banks.
+- [x] Browse records, follow links and inspect provenance. Preview corrections and deletions through I3.
+- [x] Check jobs with field and Claim citations, preserve attribution and invalidate stale results.
+- [x] Separate private preparation from public answers. Request individual permissions for one use.
+- [x] Exercise v2 and v3, reject incompatible writes, preserve earlier files and check independent operation.
+
+Fits and Gaps are disposable. I6 owns durable CV evidence. I7 must compare guard coverage and verify the release before any live switch.
 
 ## I6. Preserve CV selection, verification and history
 

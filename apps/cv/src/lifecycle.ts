@@ -50,6 +50,7 @@ const revisionOf = (body: { revision?: unknown }, current: number): number => {
 };
 
 export function approveDraft(target: string, body: { revision?: unknown; accept?: unknown }, deps: DraftDeps): CvVersion {
+  const bank = deps.readBank();
   const dir = deps.cvsDir();
   const draft = readDraft(target, dir);
   if (!draft) throw new GapError("This CV has no draft yet.", 404);
@@ -72,7 +73,6 @@ export function approveDraft(target: string, body: { revision?: unknown; accept?
       409,
     );
   const source = draftSource(target, deps);
-  const bank = deps.readBank();
   const { allowed, kept } = draftCitations("approve", source, bank, draft);
   const errors = checkDraft(draft, bank, allowed, kept).filter((i) => i.level === "error");
   if (errors.length) throw new GapError(`Fix the draft first: ${errors.map((e) => e.message).join(" ")}`, 409);
@@ -105,6 +105,7 @@ export function listApplications(deps: SentDeps): string[] {
 }
 
 export function markSent(target: string, body: { revision?: unknown; application?: unknown }, deps: SentDeps): CvVersion {
+  deps.readBank();
   const dir = deps.cvsDir();
   const draft = readDraft(target, dir);
   if (!draft) throw new GapError("This CV has no draft yet.", 404);

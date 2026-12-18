@@ -21,7 +21,9 @@ function requireV3(dir: string) {
 }
 
 export function markdownFiles(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
+  const entries = readdirSync(dir, { recursive: true, withFileTypes: true });
+  if (entries.some(entry => entry.isSymbolicLink())) throw new Error("Unsupported symbolic link inside the bank");
+  return entries
     .filter(entry => entry.isFile() && entry.name.endsWith(".md"))
     .map(entry => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
     .filter(file => file !== "bank.md").sort();

@@ -37,7 +37,7 @@ const USAGE = `usage:
     [ID...] --workspace DIR [--plan FILE] [--preview TOKEN] [--confirmed-by-user]
     [--acknowledge-history] [--allow-disclosure-change] (synthetic rehearsal only)
   bank convert --to DIR [--bank DIR] [--plan FILE]
-  bank init <DIR>`;
+  bank init <DIR> [--format v2|v3]`;
 
 function main(argv: string[]): number {
   const { positionals, values } = parseArgs({
@@ -50,6 +50,7 @@ function main(argv: string[]): number {
       help: { type: "boolean" },
       preview: { type: "string" },
       "confirmed-by-user": { type: "boolean" },
+      format: { type: "string" },
       bank: { type: "string" },
       json: { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
@@ -211,7 +212,10 @@ function main(argv: string[]): number {
     return 0;
   }
   if (command === "init" && rest.length === 1) {
-    const result = initDataFolder(rest[0]!);
+    const format = values.format ?? "v2";
+    if (format !== "v2" && format !== "v3") throw new DataInitError("Expected --format v2 or v3");
+    const result = initDataFolder(rest[0]!, format);
+    if (format === "v3") console.log("First intake required. Preview and confirm Person and Source together in bank/.");
     console.log(`bank init: made ${result.dir}${result.gitInit ? " (git init)" : ""}`);
     for (const path of result.created) console.log(`  ${path}`);
     console.log(`\nTo use it, write its path as the first line of ${join(SUITE_ROOT, DATA_POINTER_FILE)}`);

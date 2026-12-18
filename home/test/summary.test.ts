@@ -10,10 +10,15 @@ import { bankSummary } from "../src/server/summary.ts";
 const sampleBank = join(import.meta.dirname, "../../packages/core/test/fixtures/sample-bank-v2");
 
 describe("bankSummary", () => {
+  it("counts v3 context, Claims and Sources", () => {
+    const dir = join(import.meta.dirname, "../../packages/core/test/fixtures/sample-bank-v3");
+    expect(bankSummary(dir)).toMatchObject({ records: { Claims: 7, Context: 6, Sources: 1 } });
+  });
+
   it("counts the sample bank", () => {
     const result = bankSummary(sampleBank);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok || !("counts" in result)) throw new Error("Missing v2 counts");
     expect(result.counts).toEqual({ claim: 4, role: 1, project: 1, story: 1, question: 1 });
     expect(result.issues).toBe(0);
   });

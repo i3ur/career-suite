@@ -25,7 +25,10 @@ statement: ${wording}
 wording:
   - "${wording}"
 visibility: application_only
+evidence:
+  - "source: guard-test"
 role_tags:
+  - staff_tl
   - ${tag}
 ---
 `;
@@ -69,8 +72,8 @@ describe("public guard", () => {
     expect(namePieces("German citizen.")).toEqual([]);
   });
 
-  it("runs generic checks only without a data folder", () => {
-    expect(loadGuardTerms({ dataRoot: join(tmpdir(), "no-such-guard-folder") }).terms).toEqual([]);
+  it("blocks a configured but missing data folder", () => {
+    expect(() => loadGuardTerms({ dataRoot: join(tmpdir(), "no-such-guard-folder") })).toThrow(/blocked/);
   });
 
   it("matches a term as a word, across spaces, underscores and dots, any case", () => {

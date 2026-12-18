@@ -13,6 +13,12 @@ Run commands from career-suite: `npm run --silent jobs|bank -- <command>`; with 
 
 First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
+## Bank v3
+
+Check `npm run --silent bank -- stats --json`. With `evidence-bank/3`, use `jobs show` and `jobs check`. Recheck stale results, including changes to evidence or disclosure. Use `fit.lines[].citations` with each record ID and optional field path. The file is `fits/v3/FIT-<job suffix>.json`. A Gap means insufficient evidence available for this check. It says nothing about ability.
+
+Use public evidence by default. For restricted evidence the person selects individual fields in the local UI or interactive `jobs check <id> --review`. Never reuse that decision. Keep private details local. Skip the v2 Wording, Claim count and file path instructions below. Stop before CV drafting.
+
 ## Steps
 
 0. **Is the bank empty?** Run `npm run --silent bank -- stats --json`. When `byKind.claim` is 0, do not run the check: every line would be a gap. Say "Your bank is empty, so I cannot check the fit yet" and go to `bank-intake`. Come back here when the bank has Claims with approved wordings.

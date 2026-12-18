@@ -9,3 +9,4 @@ export * from "./card.tsx";
 export * from "./badge.tsx";
 export * from "./table.tsx";
 export * from "./feedback.tsx";
+export * from "./permissions.tsx";

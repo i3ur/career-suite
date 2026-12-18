@@ -6,7 +6,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { cvFolder, dataFolder, dataRootOf, readJobs, v2, type Job } from "@career/core";
+import { readVersionedBank, requireV2, v3, cvFolder, dataFolder, dataRootOf, readJobs, v2, type Job } from "@career/core";
 import { cleanUrl, listJobFiles, roleFromJobFile } from "./scan.ts";
 import { findRow, readTracker, TrackerError, type TrackerRow } from "./tracker.ts";
 
@@ -83,7 +83,7 @@ export function loadRecords(bankDir: string): Map<string, BankRecord> {
   if (!existsSync(bankDir) || !statSync(bankDir).isDirectory()) throw new PrepError(`bank path is not a directory: ${resolve(bankDir)}`, 2);
   let bank: v2.BankV2;
   try {
-    bank = v2.readBankV2(bankDir);
+    bank = requireV2(bankDir);
   } catch (error) {
     throw new PrepError((error as Error).message, 2);
   }
@@ -195,11 +195,13 @@ export function savedJobFor(jobsDir: string, row: TrackerRow, jdFiles: (string |
   const texts = jdFiles
     .filter((path): path is string => !!path && extname(path).toLowerCase() === ".md" && existsSync(path))
     .map((path) => readFileSync(path, "utf8").trim());
-  return jobs.find(
+  const matches = jobs.filter(
     (job) =>
       job.requirements?.length &&
       ((url && job.url && (job.url === url || cleanUrl(job.url) === url)) || texts.includes(job.posting.trim())),
   );
+  if (matches.length > 1) throw new PrepError("Several saved jobs match this interview. Select a unique posting first.", 1);
+  return matches[0];
 }
 
 function requirementBullets(job: Job): Bullet[] {
@@ -515,12 +517,17 @@ export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersio
     if (pointerVersion(packDir) === undefined) writePointer(packDir, version, row.id ?? "");
   } else {
     version = current !== undefined ? current + 1 : 1;
-    const records = loadRecords(paths.bank);
-    mkdirSync(packDir, { recursive: true });
+    let selected;
+    try { selected = readVersionedBank(paths.bank); }
+    catch (error) { throw new PrepError(String(error), 2); }
     const jobFile = jobFileForRow(dir, row);
     const jdText = readableMarkdownJd(jobFile, row.role ?? "");
     const job = savedJobFor(paths.jobs ?? dataFolder(dataRootOf(dir)).jobs, row, [jdText, jobFile]);
-    writeFileSync(join(packDir, `v${version}.md`), renderPack({ row, version, jobFile, jdText, companyDir, records, job }));
+    const text = selected.format === v3.FORMAT
+      ? interviewPack(selected.bank, row, job?.requirements?.map(r => r.requirement).join(" ") || (jdText ? readFileSync(jdText, "utf8") : row.role))
+      : renderPack({ row, version, jobFile, jdText, companyDir, records: loadRecords(paths.bank), job });
+    mkdirSync(packDir, { recursive: true });
+    writeFileSync(join(packDir, "v" + version + ".md"), text, { flag: "wx", mode: 0o600 });
     writePointer(packDir, version, row.id ?? "");
     created = true;
   }
@@ -578,4 +585,52 @@ export function prepareRow(paths: PrepPaths, row: TrackerRow): PackResult & { re
     request_path: dataRel(paths.applications, request),
     pack_url: `/files/${posix(relative(resolve(paths.applications), packAbs))}`,
   };
+}
+
+function interview(bank: v3.Snapshot, row: TrackerRow, query: string) {
+  const use = { audience: "Interviewers at " + (row.company || row.company_slug),
+    purpose: [row.role, row.next_event?.at, "interview"].filter(Boolean).join(" ") };
+  return v3.candidates(bank, use, query);
+}
+
+function answers(bank: v3.Snapshot, input: ReturnType<typeof interview>, allowed: v3.PermissionRequest[]) {
+  const facts = v3.permitted(bank, input, allowed);
+  const responses: string[] = [];
+  const notes: string[] = [];
+  for (const fact of facts) {
+    const { id } = fact.citation;
+    if (fact.path !== "body" || !["responsibility", "decision", "contribution", "outcome"].includes(fact.kind)) continue;
+    const field = (path: string) => facts.find(f => f.citation.id === id && f.path === path)?.value;
+    const actor = field("attribution.actor");
+    const involvement = field("attribution.involvement");
+    notes.push([id, "Sources " + fact.sources.join(", "), "Role context " + fact.context.role.status,
+      ...fact.context.role.ids, fact.validity].join(" · "));
+    if (!actor || !involvement || fact.validity !== "applicable") continue;
+    responses.push(["### " + fact.kind + " · " + actor, "My involvement · " + String(involvement), String(fact.value)].join("\n\n"));
+  }
+  return { responses, notes };
+}
+
+export function interviewPack(bank: v3.Snapshot, row: TrackerRow, query: string) {
+  const input = interview(bank, row, query);
+  const { responses, notes } = answers(bank, input, []);
+  const restrictions = input.choices.filter(c => input.suggested.has(c.citation.id))
+    .map(c => [c.citation.id, c.citation.path, "Restricted", c.instructions].join(" · "));
+  return ["# Interview preparation · " + row.role, "## Private preparation",
+    "Review attribution and combined details before speaking. Use prep answers for one-time permission.",
+    ...notes, ...restrictions, "## Interview-ready answers", ...responses].join("\n\n") + "\n";
+}
+
+export async function temporaryAnswers(dir: string, bankDir: string, rowId: string) {
+  const row = rowFor(dir, rowId);
+  const bank = v3.readBankV3(bankDir);
+  const file = readableMarkdownJd(jobFileForRow(dir, row), row.role ?? "");
+  const query = file ? readFileSync(file, "utf8") : row.role;
+  const input = interview(bank, row, query);
+  const scope = [row, bank.dir, bank.entities];
+  const selection = await v3.promptSelection(v3.permissionReview(input.choices, scope));
+  const current = v3.readBankV3(bankDir);
+  const fresh = interview(current, row, query);
+  const allowed = v3.consume(fresh.choices, [rowFor(dir, rowId), current.dir, current.entities], selection);
+  return answers(current, fresh, allowed).responses.join("\n\n");
 }

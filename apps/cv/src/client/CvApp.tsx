@@ -1,5 +1,6 @@
+import type { v3 } from "@career/core";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
+import { PermissionPanel, AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
 import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, SetupsResponse, SetupSummary, Verdict } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 import { DraftPage } from "./DraftPage.tsx";
@@ -29,7 +30,7 @@ export function VerdictBadge({ verdict }: { verdict?: Verdict }) {
 
 /** Shown when the requirement list changed after the fit check. */
 export function StaleFit({ stale }: { stale: boolean }) {
-  return stale ? <Message tone="warn">The requirement list changed since this check. Check again.</Message> : null;
+  return stale ? <Message tone="warn">The requirements or evidence changed since this check. Check again.</Message> : null;
 }
 
 function countsLine(counts: FitCounts): string {
@@ -191,6 +192,7 @@ function JobList() {
           />
         )}
       </Section>
+      {data?.limited ? <Message tone="warn">Bank v3 supports job checks. CV editing and learning become available in I6.</Message> : <>
       <Section title="Learn from sent CVs">
         <p className="cv-muted">
           Wordings you improved by hand on sent CVs, proposed as the Claims' new defaults. <a href={`${CV_BASE}/learn`}>Open the proposals</a>
@@ -199,7 +201,7 @@ function JobList() {
       <Section title="Generic CVs">
         <p className="cv-muted">A CV for no job in particular, from a saved setup: its Claims and its headline.</p>
         {setups && <SetupTable setups={setups.setups} />}
-      </Section>
+      </Section></>}
     </Page>
   );
 }
@@ -251,11 +253,11 @@ export function FitTable({ fit }: { fit: FitView }) {
         { key: "verdict", header: "Fit", cell: (row) => <VerdictBadge verdict={row.verdict} /> },
         {
           key: "why",
-          header: "Why, and the Claims behind it",
+          header: "Reasoning and evidence",
           cell: (row) => (
             <>
               <p className="cv-reason">{row.reasoning || <span className="cv-muted">The latest check has no line for this requirement.</span>}</p>
-              {row.verdict !== "gap" && row.verdict && <Claims claims={row.claims} />}
+              {row.verdict && row.claims.length > 0 && <Claims claims={row.claims} />}
               <GapCell row={row} />
             </>
           ),
@@ -284,13 +286,23 @@ function JobPage({ id }: { id: string }) {
     }, () => {});
   }, [load]);
 
-  const check = () => {
+  const [review, setReview] = useState<v3.PermissionReview>();
+  const [indices, choose] = useState<number[]>([]);
+  async function check() {
     setChecking(true);
     setError(undefined);
-    api<JobView>(`/jobs/${id}/check`, { method: "POST", body: JSON.stringify({ model }) })
-      .then(setView, (e: Error) => setError(e.message))
-      .finally(() => setChecking(false));
-  };
+    const post = <T,>(input: object) => api<T>("/jobs/" + id + "/check", { method: "POST", body: JSON.stringify({ model, ...input }) });
+    try {
+      if (view?.limited && !review) {
+        const offered = await post<v3.PermissionReview>({ review: true });
+        if (offered.choices.length) { setReview(offered); choose([]); return; }
+      }
+      setReview(undefined);
+      const selection = review && indices.length ? { token: review.token, indices } : undefined;
+      setView(await post<JobView>({ selection }));
+    } catch (e) { setError(String(e)); }
+    finally { setChecking(false); }
+  }
 
   if (!view)
     return (
@@ -318,7 +330,7 @@ function JobPage({ id }: { id: string }) {
       actions={
         <>
           {models.length > 0 && (
-            <select className="cv-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model" disabled={checking}>
+            <select className="cv-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model" disabled={checking || !!review}>
               {models.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
@@ -327,7 +339,7 @@ function JobPage({ id }: { id: string }) {
             </select>
           )}
           <Button variant="primary" onClick={check} disabled={checking}>
-            {checking ? "Checking… (a minute or two)" : fit ? "Check again" : "Check fit"}
+            {checking ? "Checking… (a minute or two)" : review ? indices.length ? "Allow selected and check" : "Check public only" : fit ? "Check again" : "Check fit"}
           </Button>
         </>
       }
@@ -336,9 +348,10 @@ function JobPage({ id }: { id: string }) {
         <a href={CV_BASE}>← All jobs</a>
       </p>
       {error && <Message tone="bad">{error}</Message>}
+      {review && <PermissionPanel review={review} indices={indices} choose={choose} cancel={() => setReview(undefined)} />}
       {!fit ? (
         <EmptyState title="Not checked yet">
-          <p>Check fit rates each requirement against your public_cv Claims and saves the result in fits/ and gaps/.</p>
+          <p>Check fit rates each requirement against available evidence and saves the result in fits/ and gaps/.</p>
         </EmptyState>
       ) : (
         <>
@@ -357,6 +370,7 @@ function JobPage({ id }: { id: string }) {
             </p>
             <FitTable fit={fit} />
           </Section>
+          {view.limited ? <Message tone="warn">V3 CV drafting is unavailable until I6.</Message> : <>
           <Section title="CV draft">
             <Card>
               {view.draft ? (
@@ -377,7 +391,7 @@ function JobPage({ id }: { id: string }) {
               <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these.</p>
               <Claims claims={fit.cvClaims} />
             </Card>
-          </Section>
+          </Section></>}
         </>
       )}
       <Section title="Posting">

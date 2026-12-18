@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BANK_FILE, SUPPORTED_FORMATS } from "./bank-v2/kinds.ts";
-import { readSettings } from "./bank-v2/read.ts";
+import { BANK_FILE } from "./bank-v2/kinds.ts";
+import { readVersionedBank } from "./versioned-bank.ts";
 import { dataFolder } from "./data-folder.ts";
 
 /** Root of this repo (career-suite). */
@@ -43,14 +43,20 @@ export function findDataRoot(options: DataRootOptions = {}): string | undefined 
   const fromEnv = env.CAREER_DATA?.trim();
   if (fromEnv) return expand(fromEnv, repoRoot);
   const pointer = join(repoRoot, DATA_POINTER_FILE);
-  if (!existsSync(pointer)) return undefined;
+  if (!lstatSync(pointer, { throwIfNoEntry: false })) return undefined;
   const line = readFileSync(pointer, "utf8").split(/\r?\n/)[0]?.trim();
   return line ? expand(line, repoRoot) : undefined;
 }
 
 /** The bank folder inside the data folder. */
 export function resolveBankDir(options: DataRootOptions = {}): string {
-  return dataFolder(resolveDataRoot(options)).bank;
+  return applicationBankDir(resolveDataRoot(options), (options.env ?? process.env).BANK_PATH);
+}
+
+export function applicationBankDir(root: string, override?: string) {
+  const dir = dataFolder(root).bank;
+  if (override?.trim() && resolve(override.trim()) !== resolve(dir)) throw new DataRootError("Conflicting bank override. Select the data root instead.");
+  return dir;
 }
 
 export type DataSource = "CAREER_DATA" | typeof DATA_POINTER_FILE;
@@ -62,7 +68,7 @@ export type DataSource = "CAREER_DATA" | typeof DATA_POINTER_FILE;
  *  - `folder-missing`: the named path does not exist or is not a folder
  *  - `no-bank`: the folder exists but has no `bank/bank.md`
  *  - `bad-bank`: `bank/bank.md` exists but this code can't read its format
- *  - `ok`: the folder has a Bank v2 this code reads
+ *  - `ok`: the folder has a bank this code reads
  */
 export type DataStatus =
   | { state: "no-folder"; message: string }
@@ -86,12 +92,12 @@ export function dataStatus(options: DataRootOptions = {}): DataStatus {
   }
   if (!existsSync(join(bankDir, BANK_FILE))) {
     const old = existsSync(bankDir) ? ` (${bankDir} has no ${BANK_FILE}; an old bank needs \`bank convert\`)` : "";
-    return { state: "no-bank", ...at, message: `no bank in ${path}${old}` };
+    return { state: "no-bank", ...at, message: `First intake required for v3. No bank in ${path}${old}` };
   }
-  const { settings, issue } = readSettings(bankDir);
-  if (!settings || !SUPPORTED_FORMATS.includes(settings.format)) {
-    const why = issue ?? `format ${settings!.format} is not supported (${SUPPORTED_FORMATS.join(", ")})`;
-    return { state: "bad-bank", ...at, message: `${join(bankDir, BANK_FILE)}: ${why}` };
+  try {
+    const { format } = readVersionedBank(applicationBankDir(path, env.BANK_PATH));
+    return { state: "ok", ...at, message: "bank " + format + " in " + path };
+  } catch (error) {
+    return { state: "bad-bank", ...at, message: String(error) };
   }
-  return { state: "ok", ...at, message: `bank ${settings.format} in ${path}` };
 }

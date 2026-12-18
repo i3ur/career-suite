@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serializeEntity, type EntityFile, type Fields } from "./file.ts";
 import { CORE_ROLE_TAGS } from "./kinds.ts";
-import { readBankV2, type BankV2 } from "./read.ts";
+import { requireV2 } from "../versioned-bank.ts";
+import { type BankV2 } from "./read.ts";
 import { validate } from "./schema.ts";
 import { entityPath, writeEntity } from "./write.ts";
 
@@ -81,7 +82,7 @@ function nextNoteId(bank: BankV2, base: string): string {
  */
 export function newClaim(bankDir: string, input: NewClaimInput, options: { today?: string; dryRun?: boolean } = {}): NewClaimResult {
   const today = options.today ?? new Date().toISOString().slice(0, 10);
-  const bank = readBankV2(bankDir);
+  const bank = requireV2(bankDir);
   const problems: string[] = [];
 
   const topic = typeof input.topic === "string" ? input.topic : "";
@@ -176,7 +177,7 @@ const ROLE_KEY = /^[A-Z0-9]+$/;
 
 export function newRole(bankDir: string, input: NewRoleInput, options: { today?: string; dryRun?: boolean } = {}): NewRoleResult {
   const today = options.today ?? new Date().toISOString().slice(0, 10);
-  const bank = readBankV2(bankDir);
+  const bank = requireV2(bankDir);
   const problems: string[] = [];
   const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 

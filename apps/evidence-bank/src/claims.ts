@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { dataFolder, fieldListKeepEmpty, fieldString, v2 } from "@career/core";
+import { requireV2, dataFolder, fieldListKeepEmpty, fieldString, v2 } from "@career/core";
 import type { Approval, ClaimEdit, ClaimsResponse, ClaimView, DeleteResult, EntityRef, Link, UsageResponse } from "./view.ts";
 
 type Entity = v2.Entity;
@@ -114,7 +114,7 @@ function reverseLinks(bank: v2.BankV2): Map<string, string[]> {
 
 /** Every Claim with its links, and the entities they touch. */
 export function listClaims(bankDir: string): ClaimsResponse {
-  const bank = v2.readBankV2(bankDir);
+  const bank = requireV2(bankDir);
   const reverse = reverseLinks(bank);
   const claims = bank.ofKind("claim").map((entity) => claimView(entity, bank, reverse.get(entity.id) ?? []));
   const entities: Record<string, EntityRef> = {};
@@ -133,7 +133,7 @@ export function listClaims(bankDir: string): ClaimsResponse {
 
 /** Reads one Claim and checks the page saw its current text. */
 function currentClaim(bankDir: string, id: string, revision: unknown): { bank: v2.BankV2; entity: Entity } {
-  const bank = v2.readBankV2(bankDir);
+  const bank = requireV2(bankDir);
   const entity = bank.get(id);
   if (!entity || entity.kind !== "claim") throw new BankError(`No Claim ${id} in the bank.`, 404);
   if (typeof revision !== "string" || revision !== revisionOf(entity.text)) {
@@ -143,7 +143,7 @@ function currentClaim(bankDir: string, id: string, revision: unknown): { bank: v
 }
 
 function viewAfterWrite(bankDir: string, id: string): ClaimView {
-  const bank = v2.readBankV2(bankDir);
+  const bank = requireV2(bankDir);
   const entity = bank.get(id)!;
   return claimView(entity, bank, reverseLinks(bank).get(id) ?? []);
 }

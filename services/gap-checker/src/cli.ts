@@ -10,7 +10,7 @@ import { GapError } from "./service.ts";
 
 const USAGE = `Usage:
   npm run jobs -- save <posting URL | file | text> [--title T] [--company C] [--url U]
-  npm run jobs -- check <JOB-id> [--model claude-opus-5-5 | claude-sonnet-5-5]
+  npm run jobs -- check <JOB-id> [--review] [--model claude-opus-5-5 | claude-sonnet-5-5]
   npm run jobs -- show <JOB-id>                       requirements and the latest fit, no model call
   npm run jobs -- requirements <JOB-id> --set <FILE>  replace the requirement list (JSON array of {id?, requirement, need?})
   npm run jobs -- list            saved jobs
@@ -26,6 +26,7 @@ async function main(argv: string[]): Promise<void> {
       title: { type: "string" },
       company: { type: "string" },
       url: { type: "string" },
+      review: { type: "boolean" },
       model: { type: "string" },
       set: { type: "string" },
       json: { type: "boolean", default: false },
@@ -44,7 +45,7 @@ async function main(argv: string[]): Promise<void> {
   }
 
   if (command === "check" && rest.length === 1) {
-    const result = await checkSavedJob({ job: rest[0], model: values.model });
+    const result = await checkSavedJob({ job: rest[0], model: values.model, review: values.review });
     if (json) {
       const { gaps, report, model, retried } = result;
       return print({
@@ -65,7 +66,8 @@ async function main(argv: string[]): Promise<void> {
       const items = context.filter((c) => c.kind === kind).map((c) => c.item);
       if (items.length) console.log(`Context, not rated (${kind === "duty" ? "duties" : "stack"}): ${items.join("; ")}`);
     }
-    console.log(`Fit matrix: fits/${result.fit.id}.md`);
+    if (result.fit.input) console.log("Fit matrix in fits/v3/" + result.fit.id + ".json");
+    else console.log(`Fit matrix: fits/${result.fit.id}.md`);
     return;
   }
 
@@ -75,7 +77,7 @@ async function main(argv: string[]): Promise<void> {
     const { job, fit } = shown;
     console.log(`${job.id}  ${job.title}${job.company ? ` (${job.company})` : ""}  saved ${job.saved}${job.url ? `  ${job.url}` : ""}`);
     if (!job.requirements?.length) console.log("No requirement list yet: the first check makes it.");
-    if (fit) console.log(`Checked ${fit.checked}${fit.stale ? " (the list changed since: check again)" : ""}: ${fit.summary}`);
+    if (fit) console.log(`Checked ${fit.checked}${fit.stale ? " (requirements or evidence changed: check again)" : ""}: ${fit.summary}`);
     const lines = new Map(fit?.lines.map((l) => [l.ref, l]));
     for (const r of job.requirements ?? []) {
       const verdict = lines.get(r.id)?.verdict ?? "-";

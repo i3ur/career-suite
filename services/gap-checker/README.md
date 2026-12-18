@@ -55,4 +55,4 @@ The fit prompt is in `packages/core/skills/job-fit/rules.md`. The code reads it 
 | `GAP_MODEL` | `claude-opus-5-5` | The model. |
 | `MODEL_LOG` | off | `1` saves every model call (fit, judge, letter, critique) with its full request and response, as JSON in `logs/model-calls/` of the data folder, or in `MODEL_LOG_DIR`. |
 | `GAP_SERVICE_PORT` | `4310` | The service's port. |
-| `BANK_PATH` | `bank/` in the data folder | The bank to read. |
+| `BANK_PATH` | unset | Only accepted when it matches the selected data root’s bank. |

@@ -1,7 +1,7 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { cvsDir, readDraft, readFit, readGaps, readJob, readJobs, readSetups, v2 } from "@career/core";
-import { bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
+import { type v3, cvsDir, readDraft, readGaps, readJob, readJobs, readSetups, requireV2 } from "@career/core";
+import { reviewSavedJob, currentFit, bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
 import { approveDraft, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
@@ -46,7 +46,7 @@ export type CvDeps = JobDeps & ReviewDeps & ExportDeps & SentDeps;
 export const defaultCvDeps: CvDeps = {
   ...defaultJobDeps,
   cvsDir: () => cvsDir(),
-  readBank: () => v2.readBankV2(bankDir()),
+  readBank: () => requireV2(bankDir()),
   renderer: pythonRenderer(),
 };
 
@@ -91,7 +91,9 @@ function download(res: ServerResponse, file: { path: string; name: string }, for
 export async function loadJobView(id: string, deps: CvDeps): Promise<JobView | undefined> {
   const job = readJob(id, deps.jobsDir());
   if (!job) return undefined;
-  const view = jobView(job, readFit(id, deps.fitsDir()), readGaps(deps.gapsDir()), await deps.loadBank());
+  const bank = await deps.loadBank();
+  const view = jobView(job, currentFit(id, deps, bank), readGaps(deps.gapsDir()), bank);
+  if (bank.facts) return { ...view, limited: true };
   const draft = readDraft(id, deps.cvsDir());
   if (draft) view.draft = { revision: draft.revision, edited: draft.edited, fit: draft.fit };
   return view;
@@ -114,11 +116,12 @@ export function listSetups(deps: CvDeps): SetupsResponse {
 }
 
 export function listJobs(deps: CvDeps): JobsResponse {
+  const bank = deps.currentBank?.();
   const jobs = readJobs(deps.jobsDir())
     // Newest first.
     .sort((a, b) => b.saved.localeCompare(a.saved) || a.id.localeCompare(b.id))
-    .map((job) => jobSummary(job, readFit(job.id, deps.fitsDir())));
-  return { jobs, models: MODELS, defaultModel: defaultModel() };
+    .map((job) => jobSummary(job, currentFit(job.id, deps, bank)));
+  return { jobs, ...(bank?.facts && { limited: true }), models: MODELS, defaultModel: defaultModel() };
 }
 
 /**
@@ -227,7 +230,11 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       const id = match[1]!;
       if (match[2]) {
         const body = await readJson(req);
-        await checkSavedJob({ job: id, model: body.model }, deps);
+        if (body.review === true) {
+          send(res, 200, await reviewSavedJob(id, body.model, deps));
+          return true;
+        }
+        await checkSavedJob({ job: id, model: body.model, selection: body.selection as v3.Selection }, deps);
       }
       const view = await loadJobView(id, deps);
       if (view) send(res, 200, view);

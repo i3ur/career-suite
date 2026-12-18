@@ -20,7 +20,7 @@ type Config = {
   postings: { id: string; group: string; file: string }[];
 };
 
-const LOCAL = path.resolve(import.meta.dirname, "local");
+const LOCAL = process.env.GAP_EVAL_DIR || path.resolve(import.meta.dirname, "local");
 
 const { values } = parseArgs({
   options: {
@@ -66,15 +66,17 @@ async function main() {
   const concurrency = Number(values.concurrency);
   const bank = await requestBank();
   const health = (await (await fetch(`${serviceUrl()}/health`)).json()) as { mode: string };
-  console.log(`service ${serviceUrl()} (mode ${health.mode}), ${postings.length} postings, bank ${bank.claims.length} claims / ${bank.roles.length} roles, judge ${values["no-judge"] ? "off" : JUDGE_MODEL}`);
+  console.log(`service ${serviceUrl()} (mode ${health.mode}), ${postings.length} postings, bank ${bank.facts?.length ?? bank.claims.length} evidence items / ${bank.roles.length} roles, judge ${values["no-judge"] ? "off" : JUDGE_MODEL}`);
 
   for (const requested of models) {
     const runDir = values.resume
       ? path.resolve(values.resume)
       : path.join(LOCAL, "runs", `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${requested!.replace("claude-", "")}`);
     await mkdir(runDir, { recursive: true });
-    const meta = (await readJson<{ model: ModelId }>(path.join(runDir, "run.json"))) ?? { model: requested! };
-    await writeJson(path.join(runDir, "run.json"), { ...meta, mode: health.mode, service: serviceUrl(), judge: JUDGE_MODEL });
+    const bankDigest = createHash("sha256").update(bank.rendered).digest("hex");
+    const meta = (await readJson<{ model: ModelId; bankDigest?: string }>(path.join(runDir, "run.json"))) ?? { model: requested! };
+    if (values.resume && meta.bankDigest !== bankDigest) throw new Error("Cannot resume against changed or unverified bank input");
+    await writeJson(path.join(runDir, "run.json"), { ...meta, bankDigest, mode: health.mode, service: serviceUrl(), judge: JUDGE_MODEL });
     console.log(`\n${meta.model} → ${path.relative(process.cwd(), runDir)}`);
 
     const rows: Row[] = [];
@@ -88,6 +90,7 @@ async function main() {
         try {
           // Only the checked report is kept; evidence and fetched are for the page.
           const response: Partial<GapResponse> = await requestReport(posting, meta.model);
+          delete response.citations;
           delete response.evidence;
           delete response.fetched;
           saved = { checked: response as CheckedReport, ms: Date.now() - start };

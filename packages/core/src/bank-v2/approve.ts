@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serializeEntity } from "./file.ts";
-import { readBankV2, toClaim } from "./read.ts";
+import { requireV2 } from "../versioned-bank.ts";
+import { toClaim } from "./read.ts";
 import { approvalHash } from "./wording.ts";
 
 export interface ApproveResult {
@@ -19,7 +20,7 @@ export interface ApproveResult {
  * written in canonical form.
  */
 export function approveClaims(bankDir: string, target: { ids: string[] } | { all: true }): ApproveResult {
-  const bank = readBankV2(bankDir);
+  const bank = requireV2(bankDir);
   const result: ApproveResult = { approved: [], unchanged: [], refused: [] };
   const entities =
     "all" in target

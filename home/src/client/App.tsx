@@ -30,7 +30,7 @@ function BankBody({ bank }: { bank: BankSummary | undefined }) {
   return (
     <>
       <Stats>
-        {BANK_COUNTS.map(({ key, label }) => (
+        {"records" in bank ? Object.entries(bank.records).map(([label, count]) => <Stat key={label} label={label} value={count} />) : BANK_COUNTS.map(({ key, label }) => (
           <Stat key={key} label={label} value={bank.counts[key]} />
         ))}
       </Stats>

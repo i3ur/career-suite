@@ -10,13 +10,14 @@ import { fixedPrompt, instructions } from "../src/report.ts";
 // either/or requirement lines). A change to rules.md fails here on purpose:
 // check a few saved jobs again and compare their fits, run Gap Checker's eval
 // (`pnpm eval` in ~/work/gap-checker), then put the new hash here.
-const SYSTEM_PROMPT_SHA256 = "c93561dea4a76c203b6b02ceddcd94d6c1f37fcb01af7bf0cbf90c384e6871c3";
+const SYSTEM_PROMPT_SHA256 = "9d5cedc8736361705f917b2ba3ad4e0b81211d62ad7cfaf522896af0e86aeb30";
 const FIXED_PROMPT_SHA256 = "94b99aadf8039bc3378a67eaeab98431a548b4cd9ca420a098470fb33c256d68";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 test("the system prompt read from job-fit/rules.md is unchanged", () => {
   assert.equal(sha256(instructions()), SYSTEM_PROMPT_SHA256);
+  assert.equal(sha256(instructions({ facts: [], claims: [], roles: [] })), "886cd8690462638094fdb641479ff8f946ae85fc101ab45a60bd24db6c5edc96");
 });
 
 test("the fixed-list prompt is unchanged", () => {

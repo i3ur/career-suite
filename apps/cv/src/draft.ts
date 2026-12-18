@@ -124,7 +124,7 @@ export function draftSource(target: string, deps: DraftDeps): DraftSource {
 }
 
 function inputs(target: string, deps: DraftDeps) {
-  return { source: draftSource(target, deps), bank: deps.readBank() };
+  return { bank: deps.readBank(), source: draftSource(target, deps) };
 }
 
 /** What the page shows beside the draft: its review, export and versions. */

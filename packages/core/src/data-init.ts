@@ -51,13 +51,13 @@ export interface InitResult {
 }
 
 /**
- * Makes a new data folder: an empty Bank v2 (`bank/bank.md` and the kind
+ * Makes a new data folder. V3 starts without a bank until first intake. V2 creates an empty bank (`bank/bank.md` and the kind
  * folders), the folders the apps write into, a README, and `git init`.
  * Two checks: the folder is outside every git repo (or is the top of its own
  * repo), and it is empty (or does not exist yet). Inside career-suite fails the
  * first check; a folder around it, such as ~/work, fails the second.
  */
-export function initDataFolder(target: string): InitResult {
+export function initDataFolder(target: string, format: "v2" | "v3" = "v2"): InitResult {
   const dir = real(resolve(target));
   if (existsSync(dir) && !statSync(dir).isDirectory()) throw new DataInitError(`${dir} is a file, not a folder`);
   const bank = dataFolder(dir).bank;
@@ -73,9 +73,11 @@ export function initDataFolder(target: string): InitResult {
     writeFileSync(join(dir, folder, ".gitkeep"), "");
     created.push(`${folder}/`);
   };
-  writeBankFile(bank);
-  created.push("bank/bank.md");
-  for (const folder of [...new Set(KINDS.map((kind) => KIND_INFO[kind].folder)), SOURCES_FOLDER].sort()) keep(join(relative(dir, bank), folder));
+  if (format === "v2") {
+    writeBankFile(bank);
+    created.push("bank/bank.md");
+    for (const folder of [...new Set(KINDS.map((kind) => KIND_INFO[kind].folder)), SOURCES_FOLDER].sort()) keep(join(relative(dir, bank), folder));
+  }
   for (const folder of DATA_FOLDERS) keep(folder);
   for (const [file, text] of [["README.md", README], [".gitignore", GITIGNORE]] as const) {
     writeFileSync(join(dir, file), text);

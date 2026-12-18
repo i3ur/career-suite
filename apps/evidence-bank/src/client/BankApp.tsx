@@ -1,3 +1,5 @@
+import { Records } from "./Records.tsx";
+import type { BrowserData } from "../records.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Badge, Button, Message, Page, type NavItem, type Tone } from "@career/ui";
 import type { Approval, ClaimsResponse, ClaimView, DeleteResult, EntityRef, UsageResponse } from "../view.ts";
@@ -17,7 +19,7 @@ export function claimIdFromPath(pathname: string): string | undefined {
   return pathname.match(/^\/bank\/(CLM-[A-Z0-9-]+)\/?$/)?.[1];
 }
 
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
@@ -492,15 +494,20 @@ export function ClaimDetail(props: {
 type Load = { state: "loading" } | { state: "ready"; data: ClaimsResponse } | { state: "failed"; error: string };
 
 export function BankApp({ pathname }: { pathname: string }) {
+  const [records, setRecords] = useState<BrowserData>();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [selected, setSelected] = useState<string | undefined>(claimIdFromPath(pathname));
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [deletedNote, setDeletedNote] = useState<string>();
 
   const refresh = useCallback(() => {
-    call<ClaimsResponse>("GET", "/api/bank/claims")
-      .then((data) => setLoad({ state: "ready", data }))
-      .catch((error: Error) => setLoad({ state: "failed", error: error.message }));
+    call<BrowserData>("GET", "/api/bank/records")
+      .then(async (result) => {
+        if (result.records) return setRecords(result);
+        setRecords(undefined);
+        setLoad({ state: "ready", data: await call<ClaimsResponse>("GET", "/api/bank/claims") });
+      })
+      .catch((error: Error) => { setRecords(undefined); setLoad({ state: "failed", error: error.message }); });
   }, []);
   useEffect(refresh, [refresh]);
 
@@ -584,6 +591,7 @@ export function BankApp({ pathname }: { pathname: string }) {
       </>
     );
 
+  if (records?.records) return <AppShell nav={bankNav()}><Records key={records.revision} data={records} refresh={refresh} /></AppShell>;
   return (
     <AppShell nav={bankNav()}>
       <Page title="Claims" description={data ? <>Every Claim in <code>{data.dir}</code>, with what it links to and what links to it.</> : undefined}>

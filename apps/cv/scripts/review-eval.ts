@@ -18,7 +18,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from "node
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { codeCheck, resolveBankDir, roleHeading, v2, type CvDraft, type DraftLine, type DraftRole, type JudgeFinding, type ReviewFinding } from "@career/core";
+import { codeCheck, requireV2, resolveBankDir, roleHeading, v2, type CvDraft, type DraftLine, type DraftRole, type JudgeFinding, type ReviewFinding } from "@career/core";
 import { isStructuredModel, type StructuredModel } from "@career/gap-checker";
 import { judgeDraft } from "../src/judge.ts";
 
@@ -183,7 +183,7 @@ type Outcome = {
 async function run(c: Case): Promise<Outcome> {
   try {
     const base = c.fit_case ? trackerCreate(c.fit_case) : fixtureDraft;
-    const bank = c.fit_case ? (realBank ??= v2.readBankV2(realBankDir)) : fixtureBank;
+    const bank = c.fit_case ? (realBank ??= requireV2(realBankDir)) : fixtureBank;
     let text = base;
     for (const e of [c, ...(c.also ?? [])]) {
       if (text.split(e.find).length !== 2) throw new Error(`find must occur exactly once: ${JSON.stringify(e.find).slice(0, 80)}`);

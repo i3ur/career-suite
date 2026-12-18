@@ -200,6 +200,6 @@ test("Claims beyond the fit: added and kept Claims, and the bank Claims to add",
 });
 
 test("a fit checked before the requirement list changed asks to check again", () => {
-  expect(renderToStaticMarkup(<StaleFit stale />)).toContain("The requirement list changed since this check. Check again.");
+  expect(renderToStaticMarkup(<StaleFit stale />)).toContain("The requirements or evidence changed since this check. Check again.");
   expect(renderToStaticMarkup(<StaleFit stale={false} />)).toBe("");
 });

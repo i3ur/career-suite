@@ -35,9 +35,10 @@ export type FetchedPosting = {
   source: "json-ld" | "page-text" | "file";
 };
 
-export type GapResponse = CheckedReport & { evidence: Record<string, string>; fetched?: FetchedPosting };
+export type GapResponse = CheckedReport & { citations?: Record<string, { id: string; path?: string }>; evidence: Record<string, string>; fetched?: FetchedPosting };
 
 export type ServiceBank = {
+  facts?: { label: string }[];
   claims: { id: string; statement: string; wording: string[]; role?: string }[];
   roles: { id: string; employer: string; title: string; start: string; end: string }[];
   /** The bank exactly as the report model reads it. */
@@ -78,11 +79,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** One gap check. `posting` is the text, a URL or a local file path; the service tells them apart. */
-export function requestReport(posting: string, model?: string): Promise<GapResponse> {
+export function requestReport(posting: string, model?: string, options?: { generation: string; review?: boolean; selection?: unknown }): Promise<GapResponse> {
   return call("/report", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ posting, model }),
+    headers: { "Content-Type": "application/json", ...(options && { "x-bank-generation": options.generation }) },
+    body: JSON.stringify({ posting, model, review: options?.review, selection: options?.selection }),
   });
 }
 

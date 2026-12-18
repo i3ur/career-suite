@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readBankV2 } from "./bank-v2/read.ts";
-import { resolveDataRoot } from "./data-root.ts";
+import { readVersionedBank } from "./versioned-bank.ts";
+import { checkBank } from "./bank-v2/check.ts";
+import { DataRootError, resolveDataRoot } from "./data-root.ts";
 import { dataFolder } from "./data-folder.ts";
 
 /**
@@ -9,7 +10,8 @@ import { dataFolder } from "./data-folder.ts";
  *
  * The personal terms are never written in this repo. They come from the data
  * folder at run time:
- *  - the bank: every Role's employer, the name Claim (`CLM-…-NAME-…`, tagged
+ *  - v3 identity, contact and profile fields, issuers, employers, customers and product organisations;
+ *  - v2: every Role's employer, the name Claim (`CLM-…-NAME-…`, tagged
  *    `identity`) and each word of it, and the emails, profile links and phone
  *    numbers in Claims tagged `contact`;
  *  - `<data>/public-guard.txt`: one extra term per line (companies you applied
@@ -113,16 +115,39 @@ export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms 
   let root: string;
   try {
     root = options.dataRoot ?? resolveDataRoot();
-  } catch {
+  } catch (error) {
+    if (!(error instanceof DataRootError)) throw error;
     return { terms: [], source: "no data folder: generic checks only" };
   }
   const deny = new Set<string>();
   const allow = new Set<string>();
   const sources: string[] = [];
   const bankDir = dataFolder(root).bank;
-  if (existsSync(bankDir)) {
-    try {
-      const bank = readBankV2(bankDir, { allowAnyFormat: true });
+  try {
+    const selected = readVersionedBank(bankDir);
+    if (selected.format === "evidence-bank/3") {
+      for (const { frontmatter: f } of selected.bank.entities) {
+        if (f.kind === "person") {
+          deny.add(f.name);
+          f.name.split(/\s+/).filter(word => word.length >= 4).forEach(word => deny.add(word));
+          for (const { value } of Object.values(f.contacts ?? {})) {
+            deny.add(value);
+            contactPieces(value).forEach(piece => deny.add(piece));
+          }
+          for (const { url } of Object.values(f.profiles ?? {})) {
+            deny.add(url);
+            contactPieces(url).forEach(piece => deny.add(piece));
+          }
+          for (const entry of [...Object.values(f.education ?? {}), ...Object.values(f.credentials ?? {})])
+            if (entry.issuer) deny.add(entry.issuer);
+        }
+        if (f.kind === "role") deny.add(f.employer);
+        if (f.kind === "engagement" && f.customer) deny.add(f.customer);
+        if (f.kind === "product" && f.organisation) deny.add(f.organisation);
+      }
+    } else {
+      const bank = selected.bank;
+      if (bank.issues.length || checkBank(bankDir).issues.some(i => i.level === "error")) throw new Error("Invalid bank");
       for (const role of bank.roles()) if (role.employer) deny.add(role.employer);
       for (const claim of bank.claims()) {
         const tags = claim.role_tags ?? [];
@@ -132,13 +157,13 @@ export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms 
         if (tags.includes("identity") && claim.id.includes("-NAME-")) for (const text of texts) namePieces(text).forEach((t) => deny.add(t));
         if (tags.includes("contact")) for (const text of texts) for (const piece of contactPieces(text)) deny.add(piece);
       }
-      sources.push("bank");
-    } catch {
-      sources.push("bank unreadable");
     }
+    sources.push("bank");
+  } catch {
+    throw new Error("Public guard blocked. The configured bank is missing, invalid or unreadable. Run bank check.");
   }
   const file = join(root, GUARD_FILE);
-  if (existsSync(file)) {
+  if (lstatSync(file, { throwIfNoEntry: false })) {
     const parsed = parseGuardFile(readFileSync(file, "utf8"));
     parsed.deny.forEach((term) => deny.add(term));
     parsed.allow.forEach((term) => allow.add(term.toLowerCase()));

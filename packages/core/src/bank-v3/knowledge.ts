@@ -45,6 +45,18 @@ function fact(entity: Entity, path: string) {
   return fieldValue(entity, path);
 }
 
+/** Enumerate stable fact paths, including keyed entries, never list offsets. */
+export function factPaths(entity: Entity) {
+  function walk(value: object, prefix: string): string[] {
+    return Object.entries(value).flatMap(([key, child]) => {
+      if (!prefix && internal.has(key)) return [];
+      const path = prefix + key;
+      return typeof child === "object" && !Array.isArray(child) ? walk(child, path + ".") : [path];
+    });
+  }
+  return [...walk(entity.frontmatter, ""), ...(entity.body ? ["body"] : [])];
+}
+
 /** A checked snapshot for internal queries. Only release() returns external values. */
 export function createKnowledge(entities: readonly Entity[]) {
   // Public callers can supply mutated records. Validate and copy each one.

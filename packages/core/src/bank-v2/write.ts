@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { detectBankFormat } from "../bank-format.ts";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { serializeEntity, type EntityFile } from "./file.ts";
 import { BANK_FILE, DEFAULT_STALE_AFTER_MONTHS, FORMAT, KIND_INFO, KINDS, type Kind } from "./kinds.ts";
@@ -11,6 +12,7 @@ export function entityPath(entity: { id: string; kind: string }): string {
 
 /** Writes one entity in canonical form and returns its path relative to the bank root. */
 export function writeEntity(bankDir: string, entity: EntityFile): string {
+  checkDestination(bankDir);
   const file = entityPath(entity);
   const path = join(bankDir, file);
   mkdirSync(dirname(path), { recursive: true });
@@ -40,7 +42,13 @@ Check it with \`npm run bank -- check\` in career-suite. The JSON Schemas live i
 
 /** Writes bank.md with the format version and settings. */
 export function writeBankFile(bankDir: string, settings: { staleAfterMonths?: number } = {}): void {
+  checkDestination(bankDir);
   mkdirSync(bankDir, { recursive: true });
   const months = settings.staleAfterMonths ?? DEFAULT_STALE_AFTER_MONTHS;
   writeFileSync(join(bankDir, BANK_FILE), `---\nformat: ${FORMAT}\nstale_after_months: ${months}\n---\n\n${BANK_README}\n`);
+}
+
+function checkDestination(dir: string) {
+  if (existsSync(dir + ".lock") || (existsSync(join(dir, BANK_FILE)) && detectBankFormat(dir) !== FORMAT))
+    throw new Error("Cannot write v2 records to a locked or differently formatted bank");
 }

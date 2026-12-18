@@ -251,3 +251,10 @@ textarea.eb-input {
 .eb-meta {
   margin: 0;
 }
+.eb-records article, .eb-records aside { min-width: 0; overflow-wrap: anywhere; }
+.eb-records pre { font: inherit; white-space: pre-wrap; }
+.eb-records input, .eb-records textarea { display: block; width: 100%; padding: 8px; margin: 6px 0; }
+.eb-records section { padding: 10px 0; border-bottom: 1px solid var(--ck-border); }
+.eb-records button:not([class]) { background: transparent; color: inherit; text-align: left; cursor: pointer; border: 0; padding: 6px; overflow-wrap: anywhere; }
+.eb-records aside button { width: 100%; }
+.eb-records button[aria-current=true], .eb-records button:not([class]):hover { background: var(--ck-border); }

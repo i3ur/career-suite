@@ -16,9 +16,11 @@ Run `npm run --silent data-root -- --json` and read `state`:
 - `ok`: go on; `path` is the data folder.
 - `no-folder`: career-suite does not know a data folder. Say so in one line. Ask if the user already has one (career-data); if yes, offer to write its path into `.career-data` in career-suite (ask first) or to set `CAREER_DATA`. If no, offer `npm run bank -- init <DIR>` (for example `~/work/career-data`) to make a new one.
 - `folder-missing`: the path in `.career-data` or `CAREER_DATA` (see `source`) does not exist. Show the path and ask for the right one.
-- `no-bank` or `bad-bank`: show `message`. Offer `bank init` in a new folder; never write into the old one.
+- `no-bank` or `bad-bank`: show `message`. For explicit v3 first intake, follow `bank-intake` for Person and Source together. Otherwise investigate before writing. Never initialise over an unreadable bank.
 
 Do not go on until the state is `ok`. Never make a data folder or write `.career-data` without the user's yes. The step skills point here when the state is not `ok`.
+
+For `evidence-bank/3`, use `job-fit` and `bank-claim` for evidence. Stop before Wording, drafting, approval and learning. Preserve existing CV files.
 
 ## An empty bank
 

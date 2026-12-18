@@ -8,6 +8,7 @@ import { load, paths, update } from "../src/migration/workspace.ts";
 import { scan } from "../src/migration/inventory.ts";
 import { preview, suggestions, type Operation } from "../src/migration/plan.ts";
 import { fingerprint } from "../src/bank-v3/transaction.ts";
+import { readVersionedBank } from "../src/versioned-bank.ts";
 import { readBankV3 } from "../src/bank-v3/bank.ts";
 import { checkBank } from "../src/bank-v2/check.ts";
 
@@ -117,7 +118,11 @@ it("rehearses split, merge, explicit exclusion, independent attachments, activat
   expect(checkBank(source, { strict: true }).issues.filter(i => i.level === "error")).toEqual([]);
   renameSync(source, join(temp, "offline"));
   renameSync(p().work, join(temp, "offline-work"));
-  expect(readBankV3(bank).entities.length).toBeGreaterThan(5);
+  const selected = readVersionedBank(bank);
+  if (selected.format !== "evidence-bank/3") throw new Error();
+  expect(selected.bank.entities.length).toBeGreaterThan(5);
+  expect(selected.bank.knowledge.skillUsage("SKILL-GO")).toHaveLength(1);
+  expect(readFileSync(join(bank, doc.locator!)).length).toBeGreaterThan(0);
   expect(readFileSync(queue, "utf8")).not.toContain("CLM-");
 });
 

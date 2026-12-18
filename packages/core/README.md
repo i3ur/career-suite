@@ -6,7 +6,7 @@ The data format and file access that every app uses. It also holds the agent ski
 
 - `resolveDataRoot()` finds the data folder: `CAREER_DATA`, else the first line of `.career-data` in the repo root.
 - `dataStatus()` reports its state without throwing: `no-folder`, `folder-missing`, `no-bank`, `bad-bank` or `ok`. `npm run --silent data-root -- --json` prints it.
-- `initDataFolder(dir)` makes a new data folder: an empty bank, the apps' folders, and `git init`. `npm run bank -- init DIR` calls it. The folder must be empty and outside every git repo.
+- `initDataFolder(dir)` makes a new data folder with an empty v2 bank by default. With `--format v3` first intake creates the bank. Both create the application folders and initialise Git. `npm run bank -- init DIR` calls it. The folder must be empty and outside every git repo.
 
 ## Bank format (`v2` namespace)
 

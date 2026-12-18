@@ -21,7 +21,12 @@ export function fitView(job: Job, fit: Fit, gaps: Gap[], bank: GapBank): FitView
   const { rows, ...rest } = jobFit(job, fit, gaps);
   return {
     ...rest,
-    rows: rows.map((r) => ({ ...r, claims: r.claims.map(claim) })),
+    rows: rows.map((r) => ({ ...r, claims: r.citations?.map(c => {
+      const id = [c.id, c.path].filter(Boolean).join(".");
+      if (rest.stale) return { id, missing: true };
+      const fact = bank.snapshot?.().knowledge.cite({ id: c.id, path: c.path ?? "body" });
+      return fact ? { id, text: String(fact.value) } : { id, missing: true };
+    }) ?? r.claims.map(claim) })),
     cvClaims: fitClaims(fit).map(claim),
   };
 }

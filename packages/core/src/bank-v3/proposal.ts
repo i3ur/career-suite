@@ -19,7 +19,7 @@ const proposal = z.strictObject({
 type Draft = z.infer<typeof draft>;
 const stampKeys = ["confirmed_at", "confirmation_hash", "confirmed_sources", "confirmed_field_sources"];
 
-function unstamped(entity: Entity) {
+export function unstamped(entity: Entity) {
   const frontmatter = Object.fromEntries(Object.entries(entity.frontmatter).filter(([key]) => !stampKeys.includes(key)));
   return { frontmatter, body: entity.body };
 }

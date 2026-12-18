@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { detectBankFormat } from "./bank-format.ts";
 import { FORMAT as V2 } from "./bank-v2/kinds.ts";
@@ -29,11 +29,23 @@ export function rejectMixedV2(dir: string) {
   }
 }
 
+export function requireV2(dir = resolveBankDir()) {
+  const selected = readVersionedBank(dir);
+  if (selected.format !== V2) throw new BankFormatError("This operation requires v2. V3 CV workflows are unavailable until I6.");
+  return selected.bank;
+}
+
 export function readVersionedBank(dir = resolveBankDir()) {
+  if (!existsSync(dir)) throw new BankFormatError("bank folder not found. Complete initial intake first.");
+  if (existsSync(dir + ".lock")) throw new BankFormatError("Bank locked. Retry or use bank recover.");
+  const generation = statSync(dir, { bigint: true }).ino;
   const format = detectBankFormat(dir);
   if (format === V2) {
     rejectMixedV2(dir);
-    return { format, bank: readBankV2(dir) } as const;
+    const bank = readBankV2(dir);
+    if (statSync(dir, { bigint: true }).ino !== generation || existsSync(dir + ".lock") || detectBankFormat(dir) !== format)
+      throw new BankFormatError("Bank changed during read. Retry.");
+    return { format, bank } as const;
   }
   return { format, bank: readBankV3(dir) } as const;
 }

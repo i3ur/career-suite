@@ -15,6 +15,12 @@ Write one versioned pack for one tracker row. Cite bank IDs. The pack is private
 
 A tracker row id. The dashboard writes it into `applications/<slug>/interview-prep-request.md`. A company folder plus role is enough when the row id is the one `applications/tracker.json` already uses.
 
+## Bank v3
+
+Check `npm run --silent bank -- stats --json`. For `evidence-bank/3`, run `npm run applications:prep -- init --row-id <id>`. Keep old packs intact. Use `--new-version` for fresh work. The saved pack contains private preparation and public answers. Keep supporting IDs and restrictions private. Never credit the person with a customer's decision or a team's implementation.
+
+For a restricted answer the person can run `npm run applications:prep -- answers --row-id <id>` locally and select the permitted details for that interview. Never save the output or reuse permission. Keep unanswered questions outside the bank. Stop here for v3. The remaining instructions apply to v2.
+
 ## Hard rules
 
 - Cite Claim, Story, and Question IDs that exist in `bank/`.

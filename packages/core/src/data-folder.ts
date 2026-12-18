@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 /**
  * The layout of the data folder: the one place that knows its folder and file
@@ -31,6 +31,14 @@ export const DATA_FOLDERS = Object.values(TOP)
 
 /** The library folder's name, also used by Self Education without a data folder. */
 export const LIBRARY_FOLDER = TOP.library;
+
+/** Disposable checks are separate during the compatibility window. */
+export function resultFolder(base: string, version: 2 | 3) {
+  return version === 3 ? join(base, "v3") : base;
+}
+export function fieldResults(dir: string) {
+  return basename(dir) === "v3";
+}
 
 /** Inside cvs/. */
 export function cvsFolder(cvs: string): { setups: string; versions: string } {

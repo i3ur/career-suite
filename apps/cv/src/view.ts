@@ -51,6 +51,7 @@ export type JobSummary = {
 };
 
 export type JobView = {
+  limited?: boolean;
   job: JobSummary & { posting: string };
   fit?: FitView;
   /** The job's CV draft, if there is one. */
@@ -133,7 +134,7 @@ export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "educati
   descriptor?: string;
 };
 
-export type JobsResponse = { jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
+export type JobsResponse = { limited?: boolean; jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
 
 export type ApiError = { error: string };
 

@@ -20,4 +20,4 @@ export * as v2 from "./bank-v2/index.ts";
 export * from "./public-guard.ts";
 export * as v3 from "./bank-v3/index.ts";
 export { detectBankFormat } from "./bank-format.ts";
-export { readVersionedBank } from "./versioned-bank.ts";
+export { requireV2, readVersionedBank } from "./versioned-bank.ts";
