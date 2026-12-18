@@ -14,6 +14,19 @@ const relationships = [
 const internal = new Set(["id", "kind", "disclosure", "confirmed_at", "confirmation_hash",
   "confirmed_sources", "confirmed_field_sources", "field_sources", "sources"]);
 
+// Migration also needs the edges of a partially reviewed graph.
+export function entityLinks(f: Entity["frontmatter"]) {
+  const edges: Link[] = [];
+  const link = (field: string, to: string) => edges.push({ from: f.id, field, to });
+  for (const field of relationships) for (const id of targets(f, field)) link(field, id);
+  if (f.kind === "skill") {
+    for (const [key, usage] of Object.entries(f.usage ?? {})) {
+      for (const field of contextFields) for (const id of targets(usage, field)) link(`usage.${key}.${field}`, id);
+    }
+  }
+  return edges;
+}
+
 function freeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) freeze(child);
@@ -71,12 +84,7 @@ export function indexValidated(entities: readonly Entity[]) {
       index(outgoing, from, edge);
       index(incoming, to, edge);
     }
-    for (const field of relationships) for (const id of targets(f, field)) link(field, id);
-    if (f.kind === "skill") {
-      for (const [key, usage] of Object.entries(f.usage ?? {})) {
-        for (const field of contextFields) for (const id of targets(usage, field)) link(`usage.${key}.${field}`, id);
-      }
-    }
+    for (const edge of entityLinks(f)) link(edge.field, edge.to);
     if ("supersedes" in f && f.supersedes) checkSuccessor(get(f.supersedes).frontmatter, f);
     function checkPath(field: string, path: string) {
       try {

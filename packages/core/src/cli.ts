@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { detectBankFormat } from "./bank-format.ts";
+import { migrate } from "./migration/cli.ts";
 import { inspect, maintain } from "./bank-v3/cli.ts";
 import { FORMAT as V3 } from "./bank-v3/schemas.ts";
 import { rejectMixedV2 } from "./versioned-bank.ts";
@@ -32,6 +33,9 @@ const USAGE = `usage:
   bank approve <CLM-ID>... | --all [--bank DIR]
   bank new claim --from FILE [--dry-run] [--bank DIR] [--json]
   bank new role --from FILE [--dry-run] [--bank DIR] [--json]
+  bank migrate init|inventory|diff|refresh|preview|confirm|decline|stage|verify|activate|restore|status|recover
+    [ID...] --workspace DIR [--plan FILE] [--preview TOKEN] [--confirmed-by-user]
+    [--acknowledge-history] [--allow-disclosure-change] (synthetic rehearsal only)
   bank convert --to DIR [--bank DIR] [--plan FILE]
   bank init <DIR>`;
 
@@ -40,6 +44,9 @@ function main(argv: string[]): number {
     args: argv,
     allowPositionals: true,
     options: {
+      workspace: { type: "string" },
+      "acknowledge-history": { type: "boolean" },
+      "allow-disclosure-change": { type: "boolean" },
       help: { type: "boolean" },
       preview: { type: "string" },
       "confirmed-by-user": { type: "boolean" },
@@ -61,6 +68,12 @@ function main(argv: string[]): number {
   const bankDir = () => values.bank ?? resolveBankDir();
 
   try {
+    if (command === "migrate") {
+      if (values.bank || values.to || values.from || values.all || values["dry-run"]) throw new Error(USAGE);
+      const result = migrate(rest, values);
+      console.log(JSON.stringify(result, null, 2));
+      return typeof result === "object" && "passed" in result && !result.passed ? 1 : 0;
+    }
     if (command && ["preview", "apply", "recover"].includes(command)) {
       if (!values.bank || rest.length || values["dry-run"]) throw new Error(USAGE);
       const result = maintain(command, values.bank, values.from, values.preview, values["confirmed-by-user"]);

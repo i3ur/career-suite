@@ -60,7 +60,7 @@ function planned(original: Inventory, changes: Changes) {
 
 // Publish a fully written file exclusively. A crash before linkSync leaves
 // only an inert private temporary file, never a partial lock.
-function exclusive(path: string, content: string) {
+export function exclusive(path: string, content: string) {
   const temp = path + ".tmp-" + randomUUID();
   try {
     writeFileSync(temp, content, { flag: "wx", mode: 0o600 });
@@ -80,7 +80,7 @@ function paths({ dir, id }: Journal) {
   return { stage: dir + ".stage-" + id, backup: dir + ".backup-" + id, lock: dir + ".lock", partial: ".partial-" + id };
 }
 
-function requireStopped(pid: number) {
+export function requireStopped(pid: number) {
   try {
     process.kill(pid, 0);
     throw new Error("Bank writer or recovery is still running");
@@ -91,7 +91,7 @@ function requireStopped(pid: number) {
 
 // A dead recovery owner keeps its slot. Competing retries contend for the
 // next exclusive slot, so neither can unlink the other's live guard.
-function recoveryGuard(lock: string, id: string) {
+export function recoveryGuard(lock: string, id: string) {
   const slots: string[] = [];
   for (;;) {
     const path = lock + ".recover-" + id + "-" + slots.length;

@@ -10,7 +10,7 @@ import { FORMAT, evidence, type Entity } from "./schemas.ts";
 import { checkLocation } from "../bank-location.ts";
 import { digest, fingerprint, hash, inventory, publish, type Changes } from "./transaction.ts";
 
-const draft = z.strictObject({
+export const draft = z.strictObject({
   frontmatter: z.looseObject({ id: z.string(), kind: z.string(), ...evidence, sources: evidence.sources.optional() }), body: z.string(),
 });
 const proposal = z.strictObject({
@@ -25,7 +25,7 @@ function unstamped(entity: Entity) {
 }
 
 // Validate the proposed facts once. Retain the old stamp only if it still covers them.
-function prepare(input: Draft, old: Entity | undefined, today: string) {
+export function prepare(input: Draft, old: Entity | undefined, today: string) {
   const f = input.frontmatter;
   for (const key of [...stampKeys, "approved", "wording"]) {
     if (Object.hasOwn(f, key)) throw new Error(`${f.id}: cannot supply ${key}`);

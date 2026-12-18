@@ -1,19 +1,93 @@
 # Bank v2 to v3 migration plan
 
-**Proposed procedure.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Implementation milestones](bank-v3-implementation.md)
+**I4 synthetic tooling and later release procedure.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Implementation milestones](bank-v3-implementation.md)
 
 Keep v2 active until a complete v3 candidate passes verification and the person approves the switch. Build the candidate in a separate private location. Preserve the original bank and every historical citation. Opening an application never triggers conversion.
 
-The operations below describe tooling to build in I4. They are not current CLI commands. Run the entire procedure on synthetic fixtures before using personal data. Use the bank CLI for bank changes and the owning application CLI for consumer changes.
+## Run an isolated rehearsal
+
+I4 operates exclusively on the bank. It does not resolve the configured data folder or change application selection. Use a new directory under the system temporary directory. The CLI creates it from the bundled synthetic v2 fixture. Never put personal data in a rehearsal.
+
+```bash
+private=$(mktemp -d)
+workspace="$private/rehearsal"
+migration() { npm run --silent bank -- migrate "$@" --workspace "$workspace"; }
+migration init
+migration inventory > "$private/inventory.json"
+migration preview > "$private/preview.json"
+```
+
+The inventory includes a starter `plan`, structural hints, duplicate candidates, typed incoming links, imported tokens, warnings and errors. The preview lists every unresolved input. An agent compares the source accounts, separates independent facts and prepares a private JSON array starting from the inventory plan. No model runs in the CLI. Keep the plan and all output outside the bank and public checkout.
+
+Each operation lists exact inventory keys in `inputs` and gives a `reason`. These examples show individual operations, not a complete plan.
+
+```json
+[
+  {
+    "action": "record",
+    "inputs": ["sources/2026-01-15-cv.md#file"],
+    "reason": "The original document identifies the person.",
+    "fields": {"sources/2026-01-15-cv.md#file": "name"},
+    "record": {
+      "frontmatter": {
+        "id": "PERSON", "kind": "person", "name": "Alex Example",
+        "sources": ["SOURCE-DOCUMENT-B7D1CB50CF76D98D"], "disclosure": "private"
+      },
+      "body": ""
+    }
+  },
+  {
+    "action": "queue",
+    "inputs": ["SIT-CURRENT#facts.notice"],
+    "reason": "The notice period may be stale.",
+    "detail": "Was the one-month notice period reported in January 2026 still current at the end of that job?"
+  }
+]
+```
+
+- A `record` uses the I3 unstamped shape. Supply stable descriptive IDs for interpreted records. Keep an existing valid ID for the same identity. The optional `fields` map narrows an input to a field citation. Repeat a key across records for a split or list several inputs for a merge. An ID may appear in only one record operation.
+- Sources require `origin`. Use `note` with the original Note body, `attachment` with one document or `new-account` with no old inputs and the exact new personal account. The CLI derives the relative attachment locator from the bytes and uses a binary extension so original Markdown is never parsed as a v3 record. Never supply approval or confirmation fields.
+- Use `queue` with self-contained private `detail` for unresolved knowledge, including optional fields. Use `archive` for settings, completed logs and CV or maintenance metadata. Use `exclude` only after a deliberate decision to drop the input. Archive material is temporary. Extract anything useful before removing v2.
+- A replacement plan is complete, not a patch. Review all omissions. A decline leaves an open decision. Revise, queue, archive or explicitly exclude it in the next plan. Review the attribution, disclosure, links, sources and original values for each proposed record. The automated checks cannot establish whether a sentence is true.
+
+```bash
+migration preview --plan "$private/plan.json"
+# After confirmation of the displayed items, pass their IDs and the overall preview token.
+migration confirm PERSON --plan "$private/plan.json" --preview "$token" --confirmed-by-user
+migration preview
+migration stage
+migration verify
+migration status
+```
+
+Use `decline` in place of `confirm` to record a decline. Pass several proposal IDs for a batch. For any proposed disclosure other than plain private, review the audience and explicitly add `--allow-disclosure-change` to confirmation. This conservative check also covers restricted policies. Each decision binds the operation, relevant original values and transitive dependencies. It records the confirmation date once. Rebuilds use that date. A confirmed Person and complete dependency groups are necessary to stage. Unresolved inputs, declined or stale proposals and missing dependencies block final verification.
+
+`migration diff` shows drift. Check affected files against the previous snapshot, then use `migration refresh --preview "$diff_token" --acknowledge-history` to accept the changed baseline. Missing input keys reopen the affected operations. Revise the plan before confirming again. A new review never changes an earlier manifest in the private history.
+
+```bash
+# Only after approval of this specific synthetic switch.
+migration activate --preview "$verification_token" --confirmed-by-user
+migration status
+migration restore
+# Review the restore preview, including any new work, then confirm.
+migration restore --preview "$restore_token" --confirmed-by-user
+migration status
+```
+
+The rehearsal root holds the original, separate bank generations and independent private review files. The temporary `migration/` directory holds verified snapshots and a versioned manifest. Its atomic replacement publishes the selection and journals the previous manifest by digest. Only `migration status` selects the rehearsal bank. No application reads this selection. Restore reselects the untouched, strictly checked original after comparing its snapshot. The v3 generation and review file stay intact, including new work. Repeating restore is safe.
+
+After an interruption use `migration recover`, check `migration status` and retry any unpublished step. Recovery refuses a running writer. Incomplete generations remain detached for diagnosis. If input changes, stop and inspect the difference. Never overwrite new work. The CLI provides no live switch or automatic cleanup.
+
+See the [synthetic rehearsal tests](../packages/core/test/migration.test.ts) for complete plans and failure cases. The sections below distinguish the bank procedure from later release gates.
 
 ## 1. Inventory the starting point
 
 **Prerequisites** — The v2 reader and strict checker work. I4 supports a read-only inventory. No live conversion is authorised by a design decision.
 
-1. Resolve the data root with `npm run --silent data-root`. Verify the selected bank and format. Run `npm run bank -- check --strict`. Investigate errors before using the baseline. Record existing warnings separately.
-2. Inventory the bank settings, all entity kinds, original source files, review material and unrecognised files. Include untracked data. Capture relative paths, content digests and the data commit where it describes the actual input. Do not rely on Git alone for a backup.
-3. Identify typed inbound references in current Setups, explicitly selected Drafts and Fits, Skills, positioning and learning records. Distinguish references from IDs mentioned in prose. Treat unclassified consumer records as historical until selected for reuse.
-4. Record a read-only baseline of protected history, including saved jobs, Fits, Gaps, Reviews, approved Revisions, exports, interview packs, sent files and tracker data. Store counts and digests for comparison. No bulk rewriting or backfill.
+1. Use the explicit rehearsal root. Inventory can diagnose an invalid v2 bank. Resolve all strict errors before preview, including missing referenced files. Keep warnings separate.
+2. Inventory bank settings, all entity kinds, original source files, review material and unrecognised files. Include untracked data. Capture relative paths, content digests and an exact snapshot. A rehearsal has no data commit.
+3. Identify typed references inside the bank. Review imported evidence tokens individually. If an original is missing, use independent evidence, collect a new account, queue the question or explicitly exclude the unsupported fact.
+4. Leave all consumer files alone. Past CVs, Revisions, Fits and related application records require no inventory, repair or reconstruction. I5 and I6 own active consumer references.
 5. Keep reports, snapshots, Sources, mappings and proposed text in private storage outside the active bank and public repository. Exclude credentials and unrelated data from migration artifacts.
 
 **Exit check** — Every input belongs to a known class or an explicit unresolved list. Compare the live files before and after inventory. They must be identical.
@@ -36,7 +110,7 @@ For each old record or independently meaningful field, track its source ID or pa
 | Situation and time-sensitive details | Person, dated Role fields, Objective or Perspective as appropriate | Compare against existing records. Ask about stale or contradictory information. |
 | Note, Story, source token and original document | Source with original account or verified locator | Preserve source identity and restrictions. Separate generated presentation from first-person evidence. Flag missing originals. |
 | Question, Log, pending review and operational settings | Private review queue, audit archive or explicit configuration mapping | Keep unresolved proposals out of confirmed records. Account for settings without a v3 equivalent. |
-| Application Claims, Wordings, target tags and old approval evidence | CV or application-owned records, with references to supporting facts | Extract any reusable factual content separately. Keep the exact approved text and its original scope. |
+| Application Claims, Wordings, target tags and old approval evidence | Original v2 archive pending I6 extraction | Extract any reusable factual content separately. Keep the exact approved text and its original scope. |
 | Derived tenure, summaries, personal feedback and unsupported ratings | Explicit exclusion or application-owned history | Record the reason. Preserve underlying dated experience. Do not recreate excluded feedback as a Perspective. |
 
 Mappings may be one-to-one, one-to-many or many-to-one. Preserve IDs that remain valid for the same entity. Allocate new descriptive IDs when the kind or identity changes. Never reuse an old ID for a different assertion.
@@ -49,7 +123,7 @@ Mappings may be one-to-one, one-to-many or many-to-one. Preserve IDs that remain
 | A separate title Claim repeats a Role field | The Role's title field | Preserve both Sources. A consumer citing the title can use the field directly. |
 | An old Skill Claim combines use and an expert label | Skill plus links to the relevant work | Keep the demonstrated work. An old Wording containing the rating needs review before reuse. |
 
-Do not choose the first successor automatically. Show what each active reference would mean after conversion. Store explicit choices for ambiguous replacements. Keep historical references attached to their original versions.
+Do not choose the first successor automatically. Map bank references explicitly. I5 and I6 handle choices for active consumers separately.
 
 ## 3. Review a small pilot
 
@@ -65,18 +139,18 @@ Use one end-to-end slice before expanding to the whole bank. Include a Person en
 
 ## 4. Expand and reconcile
 
-Process the rest in small batches. Start with Sources and Person, then Roles, Products, Engagements, Projects and Skills. Add Claims and their relationships, then application-owned content. Allocate IDs before resolving references so file order never changes the result. Validate each complete dependency group together.
+Process the rest in small batches. Start with Sources and Person, then Roles, Products, Engagements, Projects and Skills. Add Claims and their relationships, then any remaining dispositions. Allocate IDs before resolving references so file order never changes the result. Validate each complete dependency group together.
 
 - Reuse previously confirmed decisions only when the exact proposal, evidence and relevant context still match. Resume interrupted runs from the manifest.
-- Stage proposed mappings for current consumers through their own tools. Preserve the original Setup or Draft and show a diff before any replacement. Start a new Revision for new work. Leave the Fit that supplied old citations intact.
+- In I5 and I6, stage proposed mappings for current consumers through their own tools. Preserve the original Setup or Draft and show a diff before any replacement. Start a new Revision for new work. Leave the Fit that supplied old citations intact.
 - Preserve old Wordings, approval scope and decision history. Hold uncertain reuse for review. No automatic CV approval, learning acceptance or sent status.
-- Check every input against a final disposition of migrated, merged, split, moved to a consumer, archived or explicitly excluded. Count original inputs separately from generated records. An equal number of Claims is neither required nor sufficient.
+- Check every input against a final disposition of migrated, merged, split, queued, archived or explicitly excluded. Count original inputs separately from generated records. An equal number of Claims is neither required nor sufficient.
 
-**Exit check** — Zero unclassified inputs, unresolved active references, unconfirmed candidate records or unexplained omissions. All exclusions and ambiguous mappings have recorded decisions. The live v2 bank remains unchanged.
+**Exit check** — Zero unclassified inputs, unresolved bank references, unconfirmed candidate records or unexplained omissions. All exclusions and ambiguous mappings have recorded decisions. The live v2 bank remains unchanged.
 
 ## 5. Verify the complete candidate
 
-Use the same checks in rehearsal and before activation. Keep a private pass/fail report with the input and candidate digests.
+I4 checks the bank, independent queue, backup and recovery. I5–I7 add application, public guard and live selection checks before release. Keep a private pass/fail report with the input and candidate digests.
 
 | Gate | Required result |
 | --- | --- |
@@ -89,7 +163,7 @@ Use the same checks in rehearsal and before activation. Keep a private pass/fail
 
 Do not switch if any gate fails. Return to the smallest affected review batch.
 
-## 6. Activate with an explicit decision
+## 6. Activate live with an explicit decision after I7
 
 **Prerequisites** — I7 passed. Present the counts, reviewed exclusions, active-reference changes, remaining limitations and restore location. Obtain the person's approval for this specific switch.
 
@@ -105,6 +179,6 @@ Do not switch if any gate fails. Return to the smallest affected review batch.
 
 **After activation**, pause writers on a broken citation, disclosure failure, changed historical file, unreadable consumer or failed integrity check. Save the v3 state and any new work separately. Restore the previous bank selection and matching consumer mappings together. Restore only affected files from the verified backup if needed. Rebuild indexes, run v2 strict validation and compare protected files before resuming. Never overwrite new user work or replay it automatically into v2.
 
-**Close after a successful switch.** Verify that every active consumer uses v3. Preserve the exact historical inputs needed for citation lookup in private, independently readable snapshots. Test historical access with the old bank offline. Resolve any missing inputs before closing the rollback window. Record the recovery commit and backup location, then proceed to [I8 cleanup](bank-v3-implementation.md#i8-clean-up-after-migration).
+**Close after a successful switch.** Verify that every active consumer uses v3. Test the v3 bank, its original evidence and the independent review queue with v2 and the migration workspace offline. Complete I6 extraction before retiring the archive. Leave past CV files untouched. Record the recovery commit and backup location, then proceed to [I8 cleanup](bank-v3-implementation.md#i8-clean-up-after-migration).
 
 Keep the mapping, approvals, backups and verification report private. Reconcile post-switch edits with the person before retrying a failed switch. Removing private backups requires a separate decision.
