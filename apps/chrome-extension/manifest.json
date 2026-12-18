@@ -1,13 +1,28 @@
 {
   "manifest_version": 3,
   "name": "Career Suite",
-  "version": "0.1.0",
-  "description": "Open the local Career Suite home page and see if its server is running.",
-  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "version": "0.2.0",
+  "description": "Open, start and stop the local Career Suite home page.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqccai3dbSD1U6lUEVSugyyKxuACWqXM7UpwVfvVH7q3POdRZTrK57lgm3+xDs6ZP1khOI3XXSLzHNch7pyUpXq/zea+Q7zVXT7FtzxHVEvTsyU3QwHttZBSigwF2b5KcFcAlgFjul1zviZqCYR/pGaz37EsiGlaES8vN8ex6T+xcdYjNYdWNWZ5Jmgbck6ue7wSPYT70m4bIeRpUqrd0Az2nLpRDSSGTWBFAJakPkTAW6wBrzxnOmXTyNiEiAVV7oKFL51BQfpLhbVGbvarx6xFsNyRABXn+XwP3kCkautaG/paEjJOtm/a7A/5IwP8iG0k2V6/5nIfiJWc84uhgzwIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "action": {
     "default_title": "Career Suite",
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
   },
-  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"]
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ]
 }
