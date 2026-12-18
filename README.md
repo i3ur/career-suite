@@ -119,6 +119,7 @@ Ask in your own words. Some prompts to start with:
 | Decide what to learn | `What should I learn next?` |
 
 You can also open the home page at http://127.0.0.1:5170 (`npm start`) to browse your bank and use the tools.
+To open it from a Chrome toolbar button, load [apps/chrome-extension](apps/chrome-extension) in `chrome://extensions` (Developer mode → Load unpacked).
 
 <details>
 <summary>Set it up by hand</summary>

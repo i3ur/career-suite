@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Career Suite",
+  "version": "0.1.0",
+  "description": "Open the local Career Suite home page and see if its server is running.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Career Suite",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"]
+}
