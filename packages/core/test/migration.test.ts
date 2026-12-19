@@ -385,3 +385,66 @@ it("keeps the original and the published selection intact if input changes mid-s
   expect(state()).toEqual(before);
   expect(readFileSync(join(source, attachment), "utf8")).toMatch(/independent edit$/);
 });
+
+it("round-trips an explicit v2 copy without publishing a bank or recording decisions", () => {
+  const workspace = join(temp, "unsigned");
+  const before = fingerprint(source);
+  const inventory = join(temp, "unsigned-inventory");
+  expect(migrate(["rehearse"], { from: source, workspace: inventory })).toMatchObject({ version: before });
+  expect(JSON.parse(readFileSync(join(inventory, "plan.json"), "utf8")).version).toBe(before);
+  const ops = pilot();
+  const original = ops.find(op => op.action === "record" && op.origin === "new-account")!;
+  if (original.action !== "record") throw new Error();
+  original.origin = "original";
+  original.inputs = [api + "#statement"];
+  original.record.frontmatter.type = "document";
+  original.record.body = "";
+  const rehearse = () => migrate(["rehearse"], { from: source, workspace, plan });
+  writeFileSync(plan, JSON.stringify({ version: "stale", plan: ops }));
+  expect(rehearse).toThrow(/inventory/);
+  writeFileSync(plan, JSON.stringify({ version: before, plan: ops }));
+  expect(rehearse()).toMatchObject({ unsigned: true, completeCoverage: true, attachments: 2 });
+  const result = JSON.parse(readFileSync(join(workspace, "proposal.json"), "utf8"));
+  const file = result.create.find((r: { frontmatter: { id: string } }) => r.frontmatter.id === account).frontmatter.locator;
+  expect(readFileSync(join(workspace, file))).toEqual(readFileSync(join(source, "claims", api + ".md")));
+  expect(JSON.stringify(result)).not.toMatch(/confirmed_at|confirmation_hash/);
+  expect(fingerprint(source)).toBe(before);
+  expect(fingerprint(paths(workspace).source)).toBe(before);
+  expect(() => migrate(["activate"], { workspace })).toThrow();
+  expect(rehearse).toThrow(/EEXIST/);
+});
+
+it("rejects confirmations, invented accounts and public copies of original records in a rehearsal", () => {
+  const options = { from: source, workspace: join(temp, "rejected"), plan };
+  const ops = pilot();
+  const version = fingerprint(source);
+  writeFileSync(plan, JSON.stringify({ version, plan: ops }));
+  expect(() => migrate(["rehearse"], { ...options, "confirmed-by-user": true })).toThrow(/without confirmation/);
+  expect(() => migrate(["rehearse"], options)).toThrow(/original evidence/);
+  const accountOp = ops.find(op => op.action === "record" && op.origin === "new-account")!;
+  if (accountOp.action !== "record") throw new Error();
+  accountOp.origin = "original";
+  accountOp.inputs = [api + "#statement"];
+  accountOp.record.frontmatter.type = "document";
+  accountOp.record.frontmatter.disclosure = "public";
+  accountOp.record.body = "";
+  expect(() => preview(scan(source), ops)).toThrow(/private original/);
+  expect(fingerprint(source)).toBe(version);
+});
+
+it("maps both v2 Notes to one private consolidated Source and checks the correction link", () => {
+  const report = scan(source);
+  const correction = report.inputs.find(i => i.field === "supersedes")!;
+  const notes = report.inputs.filter(i => i.owner === correction.owner || i.owner === correction.reference);
+  const inputs = notes.map(i => i.key);
+  const frontmatter = { id: "SOURCE-RECONCILED", kind: "source", type: "document",
+    title: "Consolidated account", disclosure: "private" };
+  const op = { action: "record", origin: "consolidated", inputs, reason: "Reconcile accounts",
+    record: { frontmatter, body: "The title was confirmed. The count was about 12 APIs." } };
+  const result = preview(report, [op]);
+  for (const key of inputs) expect(result.mappings[key]).toEqual([frontmatter.id]);
+  expect(() => preview(report, [{ ...op, inputs: inputs.filter(k => k !== correction.key) }])).toThrow(/linked Note/);
+  expect(() => preview(report, [{ ...op, inputs: inputs.filter(k => k !== correction.owner + "#body") }])).toThrow(/linked Note/);
+  frontmatter.disclosure = "public";
+  expect(() => preview(report, [op])).toThrow(/private consolidation/);
+});

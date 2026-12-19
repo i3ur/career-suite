@@ -10,7 +10,7 @@ const record = z.strictObject({
   ...base, action: z.literal("record"), record: draft,
   // Optional field citations for an input that maps to part of a record.
   fields: z.record(text, text).optional(),
-  origin: z.enum(["note", "attachment", "new-account"]).optional(),
+  origin: z.enum(["note", "attachment", "original", "consolidated", "new-account"]).optional(),
 });
 const disposition = z.strictObject({
   ...base, action: z.enum(["archive", "exclude", "queue"]), detail: text.optional(),
@@ -99,6 +99,21 @@ function validateOrigin(op: z.infer<typeof record>, items: Input[]) {
     if (items.length !== 1 || items[0]!.kind !== "attachment" || body || f.type !== "document")
       throw new Error("Expected one original document");
     f.locator = locator(items[0]!);
+  } else if (op.origin === "original") {
+    // Preserve a document verbatim, including legacy citations, outside the active graph.
+    const first = items[0];
+    if (!first || !["claim", "note", "story", "role", "project", "situation"].includes(first.kind) ||
+        items.some(i => i.file !== first.file) || body || f.type !== "document" || f.disclosure !== "private")
+      throw new Error("Expected one private original record");
+    f.locator = locator(first);
+  } else if (op.origin === "consolidated") {
+    const accounts = group(items);
+    const correction = items.find(i => i.field === "supersedes" && i.reference &&
+      i.reference !== i.owner && accounts.has(i.reference));
+    if (accounts.size !== 2 || !correction || items.some(i => i.kind !== "note") ||
+        [...accounts.values()].some(group => !group.some(i => i.field === "body" && i.value !== body)) ||
+        f.locator || f.type !== "document" || f.disclosure !== "private" || !body.trim())
+      throw new Error("Expected a private consolidation of two linked Note bodies");
   } else if (op.origin === "note") {
     if (f.locator || items.some(i => i.kind !== "note") || !items.some(i => i.field === "body" && i.value === body)
       || !["conversation", "personal_account", "document"].includes(String(f.type)))

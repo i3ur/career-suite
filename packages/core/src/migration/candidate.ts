@@ -19,7 +19,7 @@ function output(source: string, preview: Preview) {
     if (op.action !== "record") continue;
     const entity = prepare(op.record, undefined, date!);
     files.set(entityPath(entity), Buffer.from(serializeChecked(entity)));
-    if (op.origin === "attachment") {
+    if (op.origin === "attachment" || op.origin === "original") {
       const bytes = readFileSync(join(source, original[0]!.file));
       if (hash(bytes) !== original[0]!.digest) throw new Error("Attachment changed");
       files.set(String(op.record.frontmatter.locator), bytes);

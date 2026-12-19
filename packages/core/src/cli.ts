@@ -33,6 +33,7 @@ const USAGE = `usage:
   bank approve <CLM-ID>... | --all [--bank DIR]
   bank new claim --from FILE [--dry-run] [--bank DIR] [--json]
   bank new role --from FILE [--dry-run] [--bank DIR] [--json]
+  bank migrate rehearse --from V2_DIR --workspace NEW_TEMP_DIR [--plan FILE]
   bank migrate init|inventory|diff|refresh|preview|confirm|decline|stage|verify|activate|restore|status|recover
     [ID...] --workspace DIR [--plan FILE] [--preview TOKEN] [--confirmed-by-user]
     [--acknowledge-history] [--allow-disclosure-change] (synthetic rehearsal only)
@@ -70,10 +71,11 @@ function main(argv: string[]): number {
 
   try {
     if (command === "migrate") {
-      if (values.bank || values.to || values.from || values.all || values["dry-run"]) throw new Error(USAGE);
+      if (values.bank || values.to || (values.from && rest[0] !== "rehearse") || values.all || values["dry-run"]) throw new Error(USAGE);
       const result = migrate(rest, values);
       console.log(JSON.stringify(result, null, 2));
-      return typeof result === "object" && "passed" in result && !result.passed ? 1 : 0;
+      return typeof result === "object" && (("passed" in result && !result.passed) ||
+        ("completeCoverage" in result && !result.completeCoverage)) ? 1 : 0;
     }
     if (command && ["preview", "apply", "recover"].includes(command)) {
       if (!values.bank || rest.length || values["dry-run"]) throw new Error(USAGE);

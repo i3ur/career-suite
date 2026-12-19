@@ -12,7 +12,22 @@ Both pilot proposals remain unconfirmed. The numbered procedure below applies to
 
 ## Run an isolated rehearsal
 
-I4 operates exclusively on the bank. It does not resolve the configured data folder or change application selection. Use a new directory under the system temporary directory. The CLI creates it from the bundled synthetic v2 fixture. Never put personal data in a rehearsal.
+### Unsigned rehearsal of an explicit v2 bank
+
+Use a fresh private temporary directory for each run. The first command makes a checked copy, inventories it and writes a starter plan. Complete the private plan with the operations below. Keep its input version intact. Run the second command against the same source. The tool refuses stale input.
+
+```bash
+private=$(mktemp -d)
+npm run --silent bank -- migrate rehearse --from "$V2_BANK" --workspace "$private/review"
+# Review inventory.json and complete the plan array in review/plan.json.
+npm run --silent bank -- migrate rehearse --from "$V2_BANK" --workspace "$private/trial" --plan "$private/review/plan.json"
+```
+
+The trial writes an unsigned proposal, attachments, an inventory with destinations, dispositions and a report. A private document Source with `origin: original` preserves one original record as a byte-identical attachment. It supplies provenance, never independent confirmation. Use `origin: consolidated` for a private document that reconciles two Notes linked by a v2 correction. Map both bodies and the original correction link. Identify the account as a synthesis and check the citing Claims independently. The trial refuses new accounts. It round-trips the records in memory and checks the graph. It has no selection manifest and cannot activate. An incomplete mapping exits nonzero. Full coverage only means every input has a disposition. Check values, relationships, attribution and access against the originals separately. Keep the entire workspace private.
+
+### Synthetic activation and restore
+
+I4 does not resolve the configured data folder or change application selection. Use a new directory under the system temporary directory. The CLI creates it from the bundled synthetic v2 fixture. Use only synthetic data for this procedure.
 
 ```bash
 private=$(mktemp -d)
@@ -52,7 +67,7 @@ Each operation lists exact inventory keys in `inputs` and gives a `reason`. Thes
 ```
 
 - A `record` uses the I3 unstamped shape. Supply stable descriptive IDs for interpreted records. Keep an existing valid ID for the same identity. The optional `fields` map narrows an input to a field citation. Repeat a key across records for a split or list several inputs for a merge. An ID may appear in only one record operation.
-- Sources require `origin`. Use `note` with the original Note body, `attachment` with one document or `new-account` with no old inputs and the exact new personal account. The CLI derives the relative attachment locator from the bytes and uses a binary extension so original Markdown is never parsed as a v3 record. Never supply approval or confirmation fields.
+- Sources require `origin`. Use `note` for the original Note body, `attachment` for an original file, `original` for a private copy of a v2 record or `consolidated` for two reconciled Notes. Only the synthetic procedure accepts `new-account` with no old inputs and the exact new account. The CLI derives the relative attachment locator from the bytes and uses a binary extension so original Markdown is never parsed as a v3 record. Never supply approval or confirmation fields.
 - Use `queue` with self-contained private `detail` for unresolved knowledge, including optional fields. Use `archive` for settings, completed logs and CV or maintenance metadata. Use `exclude` only after a deliberate decision to drop the input. Archive material is temporary. Extract anything useful before removing v2.
 - A replacement plan is complete, not a patch. Review all omissions. A decline leaves an open decision. Revise, queue, archive or explicitly exclude it in the next plan. Review the attribution, disclosure, links, sources and original values for each proposed record. The automated checks cannot establish whether a sentence is true.
 
@@ -120,6 +135,17 @@ For each old record or independently meaningful field, track its source ID or pa
 | Derived tenure, summaries, personal feedback and unsupported ratings | Explicit exclusion or application-owned history | Record the reason. Preserve underlying dated experience. Do not recreate excluded feedback as a Perspective. |
 
 Mappings may be one-to-one, one-to-many or many-to-one. Preserve IDs that remain valid for the same entity. Allocate new descriptive IDs when the kind or identity changes. Never reuse an old ID for a different assertion.
+
+### Consolidate corrected Sources
+
+**Implemented and checked in an unsigned rehearsal.** Bank v3 rejects `supersedes` on all record kinds. Keep the v2 reader and inventory able to identify the original links. Correct the same fact under its stable ID and let Git retain earlier versions. Keep accurate historical facts with their dates. Leave generated CVs unchanged. No new `as_of` or `derived_from` fields are planned. Preserve meaningful observation dates in the account without guessing when a fact became valid.
+
+The private review found seven pairs of Notes and ten distinct Claims citing one or both members. Some later Notes correct only one detail or change disclosure alone. Keeping only the latest Note would lose evidence.
+
+- [x] Consolidate each pair into one private Source. Map both original IDs to it in the private migration plan. Distinguish a consolidated account from a verbatim quotation. Keep independent supporting Sources separate.
+- [x] Check the full tool and platform lists, durations, employer scope, individual and team responsibilities, limits on ownership, and restrictions on figures. Remove retracted assertions from active knowledge. Preserve the corrected account even where no Claim cites it.
+- [x] Review all ten Claims against their original evidence. Redirect citations, remove duplicate links and check unrelated facts supported by the same Note. Keep separate Claims for facts with different disclosure rules.
+- [x] Repeat the unsigned rehearsal on a fresh isolated copy. Compare each merged Source and dependent Claim against both Notes. Verify unchanged unrelated records, no dangling citations, no broader disclosure and identical live bank fingerprints before and after. Report discrepancies privately. Keep app work and rollout paused.
 
 ### Example of a split
 

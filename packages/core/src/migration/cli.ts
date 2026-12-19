@@ -5,10 +5,11 @@ import { fingerprint } from "../bank-v3/transaction.ts";
 import { SUITE_ROOT } from "../data-root.ts";
 import { checksum, requireValid, scan } from "./inventory.ts";
 import { preview, suggestions, type Preview } from "./plan.ts";
+import { rehearse } from "./rehearse.ts";
 import { build, inspect } from "./candidate.ts";
 import { init, load, paths, recover, regular, snapshot, update, type Paths, type State } from "./workspace.ts";
 
-type Options = { workspace?: string; plan?: string; preview?: string; "confirmed-by-user"?: boolean;
+type Options = { from?: string; workspace?: string; plan?: string; preview?: string; "confirmed-by-user"?: boolean;
   "acknowledge-history"?: boolean; "allow-disclosure-change"?: boolean };
 
 function checkCandidate(p: Paths, state: State, view: Preview) {
@@ -54,6 +55,12 @@ export function migrate([command, ...ids]: string[], options: Options) {
   if (!options.workspace) throw new Error("Explicit --workspace DIR required");
   const p = paths(options.workspace);
   if (ids.length && command !== "confirm" && command !== "decline") throw new Error("Unexpected proposal IDs");
+  if (command === "rehearse") {
+    if (!options.from || options["confirmed-by-user"] || options.preview || options["allow-disclosure-change"] || options["acknowledge-history"])
+      throw new Error("Unsigned rehearsal requires --from V2_DIR without confirmation");
+    return rehearse(p, options.from, options.plan ? readPlan(options.plan, p) : undefined);
+  }
+  if (options.from) throw new Error("--from is only available for unsigned rehearsal");
   if (command === "init") return init(p);
   const state = load(p);
   if (command === "recover") return recover(p);
