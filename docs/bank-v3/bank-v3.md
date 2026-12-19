@@ -1,13 +1,13 @@
 # Evidence Bank v3
 
-[Short design guide](bank-v3-short.md)
+[Worked lesson on modeling experience](bank-v3-modeling.md)
 
 See [Bank v3 data schemas and examples](bank-v3-schemas.md) for the implemented file contract and a complete set of linked records.
 
 The [implementation plan](bank-v3-implementation.md) covers delivery and testing. The [migration plan](bank-v3-migration.md) covers review, activation and rollback.
 
 **Agreed design · 17 December 2026**
-The [glossary](../GLOSSARY.md) and [Bank v2 schemas](../packages/core/src/bank-v2/schemas.ts) describe the running system. I1–I3 implement the file contract, evidence queries and confirmed writes. The bank CLI supports both versions. Applications still use v2. Reading a bank changes no files.
+The [glossary](../../GLOSSARY.md) and [Bank v2 schemas](../../packages/core/src/bank-v2/schemas.ts) describe the running system. I1–I3 implement the file contract, evidence queries and confirmed writes. The bank CLI supports both versions. Applications still use v2. Reading a bank changes no files.
 
 ## What should the bank answer?
 
@@ -176,7 +176,7 @@ A field can override its entity's policy. **Disclosure does not propagate throug
 
 Keep details with different permissions separate when practical. For example, an Outcome can describe a public improvement while a second, restricted Outcome holds the exact figures. A public answer must not reconstruct those figures from other details.
 
-For every restricted use, the consumer shows the user the exact value, instructions, intended audience and purpose. The user can permit a one-time exception even outside the stated conditions. Silence or refusal withholds the detail. Permission never changes the policy or authorises a future use. Private fields cannot receive an exception. A policy change needs fresh bank confirmation.
+The bank checks each restricted use independently. Consumers own any standing permission the user has explicitly granted for a specific use. Without a matching grant, the consumer shows the user the exact value, instructions, intended audience and purpose. The user can permit a one-time exception even outside the stated conditions. Silence or refusal withholds the detail. Permission never changes the policy or authorises a future use. Private fields cannot receive an exception. A policy change needs fresh bank confirmation.
 
 ## Bank API
 
@@ -191,7 +191,7 @@ Use `readVersionedBank(dir)` from `@career/core`. For `evidence-bank/3`, use `ba
 | `positions(id, asOf?)` | Applicable and uncertain members of the supersession chain. Supply a full ISO date for a historical view. Omit it for current use. |
 | `checkDisclosure(citation, use)` | Internal review result of `allowed`, `requires-permission` or `denied`. Keep requests and diagnostics private. |
 
-For external use, call `await bank.knowledge.release(citations, { audience, purpose }, askUser)`. Request individual fields such as `body` or `education.dispatch_course.issuer`. Whole records, maps, relationship IDs, Source locators and administrative fields stay internal. Plain lists are single values. Each restricted request carries its citation, exact value, confirmation hash, instructions and intended use. The consumer supplies a callback that asks the user. Only an explicit true response for that request releases the value. No permissions are cached.
+For external use, call `await bank.knowledge.release(citations, { audience, purpose }, askUser)`. Request individual fields such as `body` or `education.dispatch_course.issuer`. Whole records, maps, relationship IDs, Source locators and administrative fields stay internal. Plain lists are single values. Each restricted request carries its citation, exact value, confirmation hash, instructions and intended use. The consumer supplies a callback that checks the user’s permission for the current request. Only an explicit true response for that request releases the value. The bank stores no grants. Consumers must never infer consent from instruction text or reuse a one-time answer.
 
 The result contains only permitted values with local numbered labels. Keep supporting paths and IDs in the consumer's private evidence record. The consumer selects evidence, writes answers and reviews attribution, indirect identifiers, paraphrases, combinations of facts and rendered citations. A field policy cannot detect a secret repeated in public prose. Never send raw internal query results to an external audience.
 
@@ -271,7 +271,7 @@ A public CV could say “Reviewed duplicate dispatches and recommended a unique 
 
 Applications also derive tenure, seniority and suitability. A CV line may draw on several Claims and context fields. The approval of that line belongs to the CV workflow. It cannot confirm new bank knowledge.
 
-[ADR 0001](adr/0001-agent-picks-job-cv-lines.md) remains in force. Agent-selected job CVs can look beyond the Fit and currently pick approved Wordings for experience bullets. Moving Wordings to the CV application requires preserving that selection path. Allowing the initial picker to compose fresh bullets would require revisiting the ADR separately.
+[ADR 0001](../adr/0001-agent-picks-job-cv-lines.md) remains in force. Agent-selected job CVs can look beyond the Fit and currently pick approved Wordings for experience bullets. Moving Wordings to the CV application requires preserving that selection path. Allowing the initial picker to compose fresh bullets would require revisiting the ADR separately.
 
 ## Migration considerations
 

@@ -102,7 +102,7 @@ describe("file contract", () => {
   });
 
   it("keeps the published record examples in sync with the synthetic bank", () => {
-    const doc = readFileSync(join(import.meta.dirname, "../../../docs/bank-v3-schemas.md"), "utf8");
+    const doc = readFileSync(join(import.meta.dirname, "../../../docs/bank-v3/bank-v3-schemas.md"), "utf8");
     for (const entity of bank.entities) {
       const file = v3.entityPath(entity);
       expect(doc).toContain("`bank/" + file + "`\n\n```markdown\n" + v3.serializeEntity(entity) + "```");

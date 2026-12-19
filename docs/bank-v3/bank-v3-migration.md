@@ -1,8 +1,14 @@
 # Bank v2 to v3 migration plan
 
-**I4 synthetic tooling and later release procedure.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Implementation milestones](bank-v3-implementation.md)
+**The [private evidence pilots](#private-evidence-review) remain unconfirmed.** App work and rollout are paused. [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Implementation milestones](bank-v3-implementation.md)
 
 Keep v2 active until a complete v3 candidate passes verification and the person approves the switch. Build the candidate in a separate private location. Preserve the original bank and every historical citation. Opening an application never triggers conversion.
+
+## Private evidence review
+
+Follow the [decisions from the private pilots](implementation/private-evidence-pilot.md). Split Claims when the facts stand on their own. Use existing record and field citations. Keep the proposed v3 records, source mapping and unresolved questions in a private review outside the bank and public checkout. Check proposals with `bank preview` against an explicit isolated bank path.
+
+Both pilot proposals remain unconfirmed. The numbered procedure below applies to a later rollout after the user explicitly agrees to proceed.
 
 ## Run an isolated rehearsal
 
@@ -78,7 +84,7 @@ The rehearsal root holds the original, separate bank generations and independent
 
 After an interruption use `migration recover`, check `migration status` and retry any unpublished step. Recovery refuses a running writer. Incomplete generations remain detached for diagnosis. If input changes, stop and inspect the difference. Never overwrite new work. The CLI provides no live switch or automatic cleanup.
 
-See the [synthetic rehearsal tests](../packages/core/test/migration.test.ts) for complete plans and failure cases. The sections below distinguish the bank procedure from later release gates.
+See the [synthetic rehearsal tests](../../packages/core/test/migration.test.ts) for complete plans and failure cases. The sections below distinguish the bank procedure from later release gates.
 
 ## 1. Inventory the starting point
 
@@ -130,7 +136,7 @@ Do not choose the first successor automatically. Map bank references explicitly.
 Use one end-to-end slice before expanding to the whole bank. Include a Person entry, a Role, an Engagement, a Product, a Project, a Skill, a mixed-actor Claim, a restricted detail, Sources and one reusable CV Wording. Add an aggregate with incomplete examples and a Perspective that evolved.
 
 1. Present the old facts beside the proposed Statements, field values, links, actor, involvement, Sources and disclosure. Ask short factual questions about gaps. Avoid asking the person to edit YAML.
-2. Separate public and protected details. Preserve the narrowest known audience while reviewing. A v2 `public_cv` permission may be specific to CVs. Do not broaden it to every consumer automatically. Carry `application_only` and `interview_only` into restricted rules with their original conditions. Keep private details private. Hold unknown permissions for review.
+2. Separate public and protected details. Preserve the narrowest known audience while reviewing. Keep CV-only facts `restricted`. Preserve verified v2 `public_cv` permission in the [CV consumer](implementation/i6-cv-workflow.md#reusable-cv-permissions) for matching facts. Do not make them public. Carry `application_only` and `interview_only` into restricted rules with their original conditions. Keep private details private. Hold unknown permissions for review.
 3. Obtain explicit confirmation for the exact proposed records. Record which content was confirmed. A v2 approval stamp covers its original Statement and Wordings only. It cannot confirm new v3 records. Review Wording reuse and any changed CV separately.
 4. Materialise confirmed records only in the isolated candidate. Keep declined, unresolved and stale proposals outside it. A decline cannot silently delete the original fact. Record whether to revise, explicitly exclude or preserve it in the private archive.
 5. Test public CV selection, an anonymous interview answer and a Skill lookup. Compare the answers with the original account. Resolve discrepancies in the conversion rules before repeating the preview.
@@ -179,6 +185,6 @@ Do not switch if any gate fails. Return to the smallest affected review batch.
 
 **After activation**, pause writers on a broken citation, disclosure failure, changed historical file, unreadable consumer or failed integrity check. Save the v3 state and any new work separately. Restore the previous bank selection and matching consumer mappings together. Restore only affected files from the verified backup if needed. Rebuild indexes, run v2 strict validation and compare protected files before resuming. Never overwrite new user work or replay it automatically into v2.
 
-**Close after a successful switch.** Verify that every active consumer uses v3. Test the v3 bank, its original evidence and the independent review queue with v2 and the migration workspace offline. Complete I6 extraction before retiring the archive. Leave past CV files untouched. Record the recovery commit and backup location, then proceed to [I8 cleanup](bank-v3-implementation.md#i8-clean-up-after-migration).
+**Close after a successful switch.** Verify that every active consumer uses v3. Test the v3 bank, its original evidence and the independent review queue with v2 and the migration workspace offline. Complete I6 extraction before retiring the archive. Leave past CV files untouched. Record the recovery commit and backup location, then proceed to [I8 cleanup](implementation/i8-clean-up.md).
 
 Keep the mapping, approvals, backups and verification report private. Reconcile post-switch edits with the person before retrying a failed switch. Removing private backups requires a separate decision.

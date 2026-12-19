@@ -42,4 +42,4 @@ Self Education has no direct bank reader. Historical CV and application files st
 
 ## Verification
 
-Run `npm run schemas` and `npm run check` with a disposable root. The [integration tests](../services/gap-checker/test/v3.test.tsx) exercise both formats. For synthetic model evaluations set `GAP_EVAL_DIR` to a temporary directory with synthetic `config.json` and `labels/`. Point `GAP_SERVICE_URL` at an isolated service using that same root.
+Run `npm run schemas` and `npm run check` with a disposable root. The [integration tests](../../services/gap-checker/test/v3.test.tsx) exercise both formats. For synthetic model evaluations set `GAP_EVAL_DIR` to a temporary directory with synthetic `config.json` and `labels/`. Point `GAP_SERVICE_URL` at an isolated service using that same root.

@@ -29,7 +29,7 @@ The legacy converter uses `readBank(dir)` and refuses banks with a version manif
 
 ## Bank v3
 
-Use `readVersionedBank(dir)` for checked reads and `v3.previewProposal(dir, input)` for private previews. The [v3 workflow](../../docs/bank-v3.md#confirm-and-maintain-records) covers first intake, corrections, deletions and recovery. Setup and applications remain on v2.
+Use `readVersionedBank(dir)` for checked reads and `v3.previewProposal(dir, input)` for private previews. The [v3 workflow](../../docs/bank-v3/bank-v3.md#confirm-and-maintain-records) covers first intake, corrections, deletions and recovery. Setup and applications remain on v2.
 
 ## Bank CLI
 
