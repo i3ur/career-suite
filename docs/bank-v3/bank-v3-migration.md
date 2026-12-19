@@ -160,7 +160,7 @@ I4 checks the bank, independent queue, backup and recovery. I5–I7 add applicat
 
 | Gate | Required result |
 | --- | --- |
-| Structure | Strict v3 validation passes. Exactly one Person, valid stamps, resolvable fields and Sources, correct reference kinds, no contradictory context or supersession cycles. |
+| Structure | Strict v3 validation passes. Exactly one Person, valid stamps, resolvable fields and Sources, correct reference kinds, no contradictory context. |
 | Meaning | Compare representative answers and every high-risk split with the source account. Preserve actor, bounds, time, uncertainty, limitations and joint attribution. |
 | Disclosure | Test public, application, interview and internal use. No protected values leak through prose, combined facts, links or IDs. Verify the public-repository guard on synthetic v2 and v3 roots. |
 | Consumer compatibility | Browse and edit a disposable copy. Run Fit, generic and agent-selected Drafts, Summary, Review and interview prep. Test approval and export with synthetic fixtures only. Verify historical files still open. |

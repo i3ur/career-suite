@@ -72,14 +72,13 @@ Use one Markdown file per entity, with YAML front matter for structured properti
 | `confirmed_at`, `confirmation_hash` | Required. The CLI writes them after the person confirms the content. |
 | `when` | When an event happened. Preserve known precision, including a year, month or interval. |
 | `valid_from`, `valid_until` | Optional period during which a fact or view applied. |
-| `supersedes` | Optional reference to a previous record of the same kind, except on the single Person. |
 
 ### What changes require confirmation?
 
 1. The collecting application presents the assertion, its context, attribution, evidence and disclosure together. The person confirms the proposed content. Only confirmed records enter the bank.
 2. The CLI computes a hash over the meaningful content, including the body, embedded facts, attribution, context references, relationships, time and disclosure. Exclude the stamp itself. Formatting-only changes and adding supporting Sources preserve confirmation.
 3. Readers verify the hash. An invalid record cannot supply confirmed facts. A matching hash detects whether covered content changed since stamping. It cannot establish that the account is true.
-4. Correct a mistake under the same ID when the assertion keeps its identity. Git preserves earlier text. For an opinion that genuinely changed, keep the earlier Perspective with its validity period and add a new one that supersedes it.
+4. Correct a mistake under the same ID when the assertion keeps its identity. Git preserves earlier text. For an opinion that genuinely changed, keep the earlier Perspective with its validity period and record the new one with its known dates.
 
 A consumer that needs reproducibility records the data repository commit, entity IDs and cited fields or entries. Include any context used to interpret the assertion. A commit identifies the content only if it includes the relevant files and changes. Never use a later record under the same ID as proof of what a historical CV said.
 
@@ -158,7 +157,7 @@ Multiple declared Roles confirm that the fact applies to each. Multiple inherite
 
 Keep `when` on the record or entry that supplies it. A three-year Project does not establish three years of personal Skill usage. Consumers interpret event dates, recency and duration. A missing date stays unknown. The Bank API does not filter experience by period or calculate tenure.
 
-Use `valid_from`, `valid_until` and `supersedes` to resolve a changing fact or view. Compare dates only at shared precision. A transition in July without a day is uncertain for a date within that month. Preserve gaps and competing successors. An undated replacement supersedes the earlier position for current use but leaves the historical boundary uncertain. `confirmed_at` records confirmation. Historical evidence reconstruction still needs a commit or snapshot.
+Use `valid_from` and `valid_until` for known validity bounds. Compare dates only at shared precision. A transition in July without a day is uncertain for a date within that month. Preserve observation dates in the account. Neither observation nor confirmation establishes the start of validity. Use Git or a snapshot to inspect earlier versions.
 
 ### Attribution and precision
 
@@ -188,7 +187,6 @@ Use `readVersionedBank(dir)` from `@career/core`. For `evidence-bank/3`, use `ba
 | `cite({ id, path }, asOf?)` | Record or field value with Source IDs, confirmation hash, attribution, dates, validity, policy and context. Omit the path for a whole record. Missing targets or paths fail explicitly. |
 | `context(id)` | Declared IDs, applicable IDs and paths for each dimension. Status is `missing`, `resolved`, `multiple` or `ambiguous`. Conflicts fail validation. |
 | `relatedExperience(id)`, `skillUsage(id)` | Related records and contextual entries, or a Skill's keyed usage plus incoming Claims. Shared Sources never infer experience. |
-| `positions(id, asOf?)` | Applicable and uncertain members of the supersession chain. Supply a full ISO date for a historical view. Omit it for current use. |
 | `checkDisclosure(citation, use)` | Internal review result of `allowed`, `requires-permission` or `denied`. Keep requests and diagnostics private. |
 
 For external use, call `await bank.knowledge.release(citations, { audience, purpose }, askUser)`. Request individual fields such as `body` or `education.dispatch_course.issuer`. Whole records, maps, relationship IDs, Source locators and administrative fields stay internal. Plain lists are single values. Each restricted request carries its citation, exact value, confirmation hash, instructions and intended use. The consumer supplies a callback that checks the user’s permission for the current request. Only an explicit true response for that request releases the value. The bank stores no grants. Consumers must never infer consent from instruction text or reuse a one-time answer.

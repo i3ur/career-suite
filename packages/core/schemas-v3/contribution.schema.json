@@ -271,10 +271,6 @@
           },
           "uniqueItems": true
         },
-        "supersedes": {
-          "type": "string",
-          "pattern": "^CONTRIBUTION(-[A-Z0-9]+)+$"
-        },
         "sources": {
           "minItems": 1,
           "type": "array",

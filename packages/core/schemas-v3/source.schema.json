@@ -117,10 +117,6 @@
             }
           ]
         },
-        "supersedes": {
-          "type": "string",
-          "pattern": "^SOURCE(-[A-Z0-9]+)+$"
-        },
         "disclosure": {
           "anyOf": [
             {

@@ -98,11 +98,6 @@ function plan(directory: string, input: unknown) {
   const affected = new Set(seen);
   const citations = [];
   for (const id of affected) {
-    // A successor changes citations to earlier positions, too.
-    for (const record of [current.get(id), records.get(id)]) {
-      const f = record?.frontmatter;
-      if (f && "supersedes" in f && f.supersedes) affected.add(f.supersedes);
-    }
     for (const link of bank?.knowledge.linksTo(id) ?? []) {
       citations.push(link);
       affected.add(link.from);

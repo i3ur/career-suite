@@ -34,7 +34,7 @@ const time = { when: period.optional(), valid_from: partial.optional(), valid_un
 function record<K extends string, T extends z.ZodRawShape>(kind: K, properties: T, body = z.string()) {
   return z.strictObject({
     frontmatter: z.strictObject({
-      id: ref(kind), kind: z.literal(kind), ...time, ...properties, supersedes: ref(kind).optional(),
+      id: ref(kind), kind: z.literal(kind), ...time, ...properties,
       ...evidence, disclosure, ...stamp, ...baseline,
     }),
     body,
@@ -59,7 +59,7 @@ const source = z.strictObject({
   frontmatter: z.strictObject({
     id: ref("source"), kind: z.literal("source"),
     type: z.enum(["conversation", "personal_account", "document", "external_reference"]),
-    title: text, locator: text.optional(), ...time, supersedes: ref("source").optional(), disclosure, ...stamp,
+    title: text, locator: text.optional(), ...time, disclosure, ...stamp,
   }),
   body: z.string(),
 }).refine(r => !!(r.body.trim() || r.frontmatter.locator), { path: ["body"], message: "Source needs text or a locator" });

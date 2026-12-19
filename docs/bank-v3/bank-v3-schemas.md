@@ -21,7 +21,7 @@ Use `readVersionedBank(bankDir)` from `@career/core` to dispatch by that file. O
 
 ## Schemas
 
-All records require `id`, `kind`, `disclosure`, `confirmed_at` and `confirmation_hash`. IDs use the uppercase kind followed by hyphen-separated uppercase letter or digit groups. Person uses `PERSON`. Optional shared fields are `when`, `valid_from`, `valid_until` and same-kind `supersedes` (except Person). Every record except Source also requires nonempty `sources` and `confirmed_sources`.
+All records require `id`, `kind`, `disclosure`, `confirmed_at` and `confirmation_hash`. IDs use the uppercase kind followed by hyphen-separated uppercase letter or digit groups. Person uses `PERSON`. Optional shared fields are `when`, `valid_from` and `valid_until`. Every record except Source also requires nonempty `sources` and `confirmed_sources`.
 
 | Kind | Required beyond shared fields | Optional details |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ The hash detects content changes. It cannot establish user consent. The fixture 
 
 ### Whole-bank checks
 
-The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, supersession cycles, context conflicts and effective disclosure. The nearest applicable field policy and field Source list take precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. See [confirmation and batch writes](bank-v3.md#confirm-and-maintain-records). Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
+The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, context conflicts and effective disclosure. The nearest applicable field policy and field Source list take precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. See [confirmation and batch writes](bank-v3.md#confirm-and-maintain-records). Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
 
 ## Examples
 

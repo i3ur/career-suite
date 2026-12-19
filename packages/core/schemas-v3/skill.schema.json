@@ -253,10 +253,6 @@
             "additionalProperties": false
           }
         },
-        "supersedes": {
-          "type": "string",
-          "pattern": "^SKILL(-[A-Z0-9]+)+$"
-        },
         "sources": {
           "minItems": 1,
           "type": "array",

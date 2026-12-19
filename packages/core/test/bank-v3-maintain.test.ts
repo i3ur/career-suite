@@ -137,19 +137,16 @@ describe("private preview and confirmed batch", () => {
     expect(read().sources).toEqual(["SOURCE-SECOND"]);
   });
 
-  it("reports earlier positions and preserves both views", () => {
+  it("corrects a fact under the same ID with fresh confirmation", () => {
     copy();
-    const earlier = "PERSPECTIVE-RETRY-LESSON";
-    const next = { frontmatter: { kind: "perspective", id: "PERSPECTIVE-RETRY-UPDATE",
-      supersedes: earlier, type: "lesson", valid_from: "2025-08",
-      sources: ["SOURCE-DISPATCH-INTERVIEW"], disclosure: "private" }, body: "I now start with the retry schedule." };
-    const input = { create: [next] };
-    expect(preview(input).affected).toContain(earlier);
+    const id = "PERSPECTIVE-RETRY-LESSON";
+    const original = v3.readBankV3(dir).knowledge.get(id);
+    const input = { update: [{ ...v3.unstamped(original), body: "I check the retry schedule." }] };
+    expect(preview(input).review[0]?.confirmation).toBe("new");
     apply(input);
-    const { knowledge } = v3.readBankV3(dir);
-    expect(knowledge.cite({ id: earlier }, "2025-06-01").validity).toBe("applicable");
-    expect(knowledge.cite({ id: earlier }, "2026-01-01").validity).toBe("inactive");
-    expect(preview({ delete: [next.frontmatter.id] }).affected).toContain(earlier);
+    const corrected = v3.readBankV3(dir).knowledge.get(id);
+    expect(corrected.body).toBe(input.update[0]!.body);
+    expect(corrected.frontmatter.confirmation_hash).not.toBe(original.frontmatter.confirmation_hash);
   });
 
   it("can replace a Source and remove the old one in the same reviewed batch", () => {

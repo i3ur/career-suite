@@ -145,35 +145,27 @@ describe("context", () => {
   });
 });
 
-describe("time and supersession", () => {
+describe("explicit validity dates", () => {
   const next = "PERSPECTIVE-NEW";
-  it("rejects impossible intervals, reversed transitions and cycles", () => {
+  it("rejects impossible intervals and legacy replacement links", () => {
     expect(() => withRecords(variant(role, { when: { from: "2025", to: "2024-12" } }))).toThrow(/when.*after/);
     expect(() => withRecords(variant("PERSON", { credentials: { test: { name: "Test", issued: "2025", expires: "2022" } } })))
       .toThrow(/credentials.test.expires/);
-    expect(() => withRecords(variant(view, { id: next, supersedes: view, valid_from: "2024" }))).toThrow(/supersedes.*conflicts/);
-    expect(() => withRecords(variant(view, { supersedes: next }), variant(view, { id: next, supersedes: view }))).toThrow(/cycle/);
+    for (const entity of entities) {
+      expect(() => withRecords(variant(entity.frontmatter.id, { supersedes: entity.frontmatter.id })))
+        .toThrow(/unknown field supersedes/);
+    }
   });
 
-  it("finds positions from any member of a chain without inventing a transition", () => {
-    const last = "PERSPECTIVE-LAST";
-    const checked = withRecords(variant(view, { id: next, supersedes: view, valid_from: undefined }),
-      variant(view, { id: last, supersedes: next, valid_from: "2025-11-01" }));
-    expect(checked.positions(view, "2025-12-01").map(e => e.id)).toEqual([last]);
-    expect(checked.positions(last, "2025-10-01").map(e => e.validity)).toEqual(["uncertain", "uncertain"]);
-    expect(checked.positions(next).map(e => e.id)).toEqual([last]);
-  });
-
-  it("uses validity, preserves partial dates and does not infer a transition date from confirmation", () => {
-    const dated = withRecords(variant(view, { id: next, supersedes: view, valid_from: "2025-07" }));
+  it("uses only the recorded bounds and preserves partial dates", () => {
+    const dated = withRecords(variant(view, { valid_until: "2025-07" }),
+      variant(view, { id: next, valid_from: "2025-08" }));
     expect(dated.cite({ id: view }, "2025-05-01").validity).toBe("applicable");
     expect(dated.cite({ id: view }, "2025-07-12").validity).toBe("uncertain");
     expect(dated.cite({ id: view }, "2025-08-01").validity).toBe("inactive");
-    expect(dated.cite({ id: next }, "2025-08-01").validity).toBe("applicable");
-    const unknown = withRecords(variant(view, { id: next, supersedes: view, valid_from: undefined }));
-    expect(unknown.cite({ id: view }).validity).toBe("inactive");
-    expect(unknown.cite({ id: next }).validity).toBe("applicable");
-    expect(unknown.cite({ id: next }, "2025-09-01").validity).toBe("uncertain");
+    expect(dated.cite({ id: next }, "2025-07-12").validity).toBe("inactive");
+    expect(dated.cite({ id: next }, "2025-09-01").validity).toBe("applicable");
+    expect(bank.cite({ id: source }, "2020-01-01").validity).toBe("applicable");
   });
 });
 

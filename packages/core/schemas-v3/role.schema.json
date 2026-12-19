@@ -112,10 +112,6 @@
           "type": "string",
           "pattern": "\\S"
         },
-        "supersedes": {
-          "type": "string",
-          "pattern": "^ROLE(-[A-Z0-9]+)+$"
-        },
         "sources": {
           "minItems": 1,
           "type": "array",
