@@ -12,7 +12,10 @@ import type { Paths } from "./workspace.ts";
 // A private rehearsal has no selection manifest, approval state or activation path.
 // Only the in-memory round trip uses the same temporary stamps as plan preview.
 export function rehearse(p: Paths, from: string, input: unknown) {
-  const request = z.strictObject({ version: z.string(), plan: z.array(z.unknown()) }).optional().parse(input);
+  const request = z.strictObject({
+    version: z.string(), plan: z.array(z.unknown()),
+    privateConversations: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, "Duplicate conversation ID").optional(),
+  }).optional().parse(input);
   const source = realpathSync(from);
   if (p.root === source || p.root.startsWith(source + sep)) throw new Error("Workspace inside source");
   const original = scan(from);
@@ -38,11 +41,19 @@ export function rehearse(p: Paths, from: string, input: unknown) {
     return { workspace: p.root, version: copy.version, files: copy.files.length, inputs: copy.inputs.length };
   }
   const view = preview(copy, request.plan);
+  // Extra evidence has no v2 inputs. List it separately from inventory coverage.
+  const conversations = new Set(request.privateConversations);
+  for (const { id, op } of view.review) {
+    if (op.action !== "record" || op.origin !== "new-account") continue;
+    const f = op.record.frontmatter;
+    if (!conversations.delete(id) || f.kind !== "source" || f.type !== "conversation" || f.disclosure !== "private")
+      throw new Error("Unsigned rehearsal requires original evidence or an explicitly listed private conversation");
+  }
+  if (conversations.size) throw new Error("Listed conversation missing from new accounts");
   mkdirSync(join(p.root, "attachments"), { mode: 0o700 });
   const attachments = new Set<string>();
   const create = view.review.flatMap(({ op, original }) => {
     if (op.action !== "record") return [];
-    if (op.origin === "new-account") throw new Error("Unsigned rehearsal requires original evidence");
     if (op.origin === "attachment" || op.origin === "original") {
       const file = original[0]!;
       const locator = String(op.record.frontmatter.locator);
@@ -76,6 +87,7 @@ export function rehearse(p: Paths, from: string, input: unknown) {
   if (fingerprint(source) !== copy.version || fingerprint(p.source) !== copy.version)
     throw new Error("Source or copy changed during rehearsal");
   const report = { unsigned: true, workspace: p.root, version: copy.version, proposal: hash(proposal),
+    privateConversations: request.privateConversations ?? [],
     files: copy.files.length, inputs: copy.inputs.length, records: records.length, attachments: attachments.size,
     warnings: copy.warnings, imported: copy.imported.length, unresolved: view.unresolved,
     completeCoverage: !view.unresolved.length };

@@ -1,24 +1,30 @@
 # Bank v3 implementation plan
 
-**[Model decisions from two private evidence pilots](implementation/private-evidence-pilot.md) are recorded. App work and rollout are paused.** I1–I5 have been exercised with synthetic data. [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
+**Bank v3 is frozen as of 21 December 2026. V2 remains active. App work and rollout are paused.**
 
-Build a bank that can answer a job interview from confirmed records. Use the private pilots to check how real evidence fits the model before resuming the app rollout. Keep v2 working through I7 and the migration rollback window. I8 leaves v3 as the only supported bank format.
+[Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Migration plan](bank-v3-migration.md)
 
-## Delivery order
+## Frozen scope
 
-| Milestone | Unblocks | Exit check |
+I1–I4 are complete for the bank and isolated migration. The freeze covers the file contract, reference and disclosure rules, confirmation and maintenance operations, migration tooling and the approved private candidate. No bank-only corrections remain open. Keep the candidate detached and unchanged. The [migration record](bank-v3-migration.md#approved-private-candidate) describes the checks that passed and how to handle drift.
+
+Keep the bank app-agnostic. Split Claims when facts stand on their own. Keep Claim and field citations until a concrete case needs finer attribution. Consumers handle reusable permissions, Wording selection and presentation.
+
+## Milestone status
+
+| Milestone | Status | Evidence or remaining work |
 | --- | --- | --- |
-| I1. File contract | All other work | Read and round-trip all 14 record kinds |
-| I2. References and disclosure | Consumer queries | Answer the same question for two audiences |
-| I3. Confirmation and writes | Confirmed v3 test bank | No unconfirmed or partial writes |
-| I4. Migration tooling | Synthetic rehearsal | Rehearse a complete reversible conversion |
-| Private evidence pilots | Review of the model on real evidence | Decisions recorded on splitting Claims and deferring finer citations |
-| I5. Readers and applications | Side-by-side comparison | All readers support the selected format. Further work is paused. |
-| I6. CV workflow | CV compatibility | Produce and verify a synthetic CV Revision. Further work is paused. |
-| I7. Release rehearsal | Live switch | Pass the migration gates and restore v2 in a drill |
-| I8. Clean up after migration | Single-format maintenance | Only v3 remains and all supported workflows pass |
+| I1. File contract | Complete | Read and round-trip all 14 record kinds. |
+| I2. References and disclosure | Complete | Verified citations, relationships and field restrictions. |
+| I3. Confirmation and writes | Complete | Verified confirmed records and checked writes in isolation. |
+| I4. Migration tooling | Complete in isolation | Repeated conversion, verified the staged candidate and restored an exact v2 copy. |
+| Private evidence review | Complete | [Pilot decisions](implementation/private-evidence-pilot.md) informed the final approved migration. The original pilot drafts remain unconfirmed. |
+| I5. Readers and applications | Paused | Preserve synthetic work. Verify consumers against the selected format when resumed. |
+| I6. CV workflow | Paused | Check attribution in approved Wordings, verify original approvals and resolve ambiguous replacements before reuse. Review consumer citations and implement [reusable CV permissions](implementation/i6-cv-workflow.md#reusable-cv-permissions). |
+| I7. Release rehearsal | Pending | Complete consumer, history, guard and recovery checks before seeking approval for a live switch. |
+| I8. Clean up after migration | Pending | Retire compatibility paths only after migration closes and historical access is verified. |
 
-Preserve the existing I5 and I6 work. New app code, UI changes, app tests and app evaluations stay paused until the user explicitly resumes that work. I7 and I8 remain pending. The [migration plan](bank-v3-migration.md) governs any later live switch.
+I1–I6 have been exercised with synthetic data. Preserve existing I5 and I6 work. New app code, UI changes, app tests and evaluations stay paused until the user explicitly resumes that work. Rollout requires a separate decision. Keep v2 working through I7 and the rollback window.
 
 ## Stages
 

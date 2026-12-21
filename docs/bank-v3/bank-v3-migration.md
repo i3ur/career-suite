@@ -1,14 +1,35 @@
 # Bank v2 to v3 migration plan
 
-**The [private evidence pilots](#private-evidence-review) remain unconfirmed.** App work and rollout are paused. [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Implementation milestones](bank-v3-implementation.md)
+**The approved Bank v3 candidate is frozen and detached. V2 remains active. App work and rollout are paused.** [Design](bank-v3.md) · [Schemas and examples](bank-v3-schemas.md) · [Implementation milestones](bank-v3-implementation.md)
 
-Keep v2 active until a complete v3 candidate passes verification and the person approves the switch. Build the candidate in a separate private location. Preserve the original bank and every historical citation. Opening an application never triggers conversion.
+## Approved private candidate
+
+On 21 December 2026 the user froze the bank after the following checks passed. The counts describe this approved snapshot. Keep the receipt, fingerprints, private evidence, mappings and reports outside the public checkout.
+
+| Completed step | Verified result |
+| --- | --- |
+| Inventory and reconciliation | All 4,537 inputs from 519 v2 files have a disposition. Repeated isolated runs agreed. No unresolved inputs or unexplained omissions remain. |
+| Approval | The private receipt binds 814 decisions to the exact input and proposal. It covers 539 records, 249 archive actions and 26 exclusions. The 211 disclosure reviews are included in those decisions. |
+| Staging | The migration builder used the receipt and a fresh v2 copy to create a detached generation. All 539 confirmed records, including 306 private Sources, matched the proposal. All 165 attachments matched byte for byte. The review queue was empty. |
+| Disclosure | All retained v2 Claims kept their audience limits. The bank returned no values without permission in 8,708 checks. Reusable grants belong to consumers. |
+| Activation and rollback drill | A temporary workspace selected a verified copy of the staged generation and then reselected its original v2 copy. Strict checks passed in both states. All v2 paths, file bytes and permission modes matched the backup and live v2. Repeating restore changed nothing. The staged v3 generation stayed intact. |
+
+The private rehearsal output remains unsigned. The approval receipt is separate, and the staged records carry their confirmations. The drill used a separate rehearsal manifest initialized from verified copies and the approved decisions. It exercised the migration CLI inside that workspace only. No live selection or consumer state changed.
+
+**Copy permissions matter.** The first candidate copy changed 15 directory modes from `0700` to `0755`. The fingerprint check stopped the drill before activation. We restored the original modes on the copy and verified the full tree again. Preserve file and directory modes when copying either bank.
+
+## Remaining work when resumed
+
+- **Evidence limits.** The 113 historical interview labels have no original transcripts. Every retained Claim has support beyond the imported label and archived wording. Keep that limitation visible in the private review.
+- **Consumers (I5–I6, paused).** A separate private handoff preserves Wordings, original approval evidence and scope, targeting tags, presentation preferences, calculation rules, interview reflections and review dates. Use the subsequent mapping corrections with that handoff. Review the 19 multi-record mappings against each Wording. Resolve the [I6 review blockers](bank-v3-implementation.md#milestone-status) and carry forward CV-only permission only for equivalent facts. Approval of the bank grants no automatic approval of revised CV text or wider disclosure.
+- **Release (I7, pending).** Before relying on the frozen candidate, compare the live input, approval receipt, candidate, attachments and review queue with the verified fingerprints. If anything changed, reconcile affected records and dependencies, renew stale decisions and verify a fresh candidate. Complete the [release gates](#5-verify-the-complete-candidate), including consumer recovery, and obtain [specific live-switch approval](#6-activate-live-with-an-explicit-decision-after-i7).
+- **Cleanup (I8, pending).** Keep v2, the private handoff, backups and historical citations available through the rollback window. Follow the [closure checks](#7-roll-back-or-close) before removing compatibility code.
 
 ## Private evidence review
 
 Follow the [decisions from the private pilots](implementation/private-evidence-pilot.md). Split Claims when the facts stand on their own. Use existing record and field citations. Keep the proposed v3 records, source mapping and unresolved questions in a private review outside the bank and public checkout. Check proposals with `bank preview` against an explicit isolated bank path.
 
-Both pilot proposals remain unconfirmed. The numbered procedure below applies to a later rollout after the user explicitly agrees to proceed.
+The original pilot drafts remain unconfirmed. The user approved the full migration proposal separately. The procedures below document the completed bank work and the remaining release gates. Keep rollout paused until the user explicitly resumes it.
 
 ## Run an isolated rehearsal
 
@@ -23,7 +44,9 @@ npm run --silent bank -- migrate rehearse --from "$V2_BANK" --workspace "$privat
 npm run --silent bank -- migrate rehearse --from "$V2_BANK" --workspace "$private/trial" --plan "$private/review/plan.json"
 ```
 
-The trial writes an unsigned proposal, attachments, an inventory with destinations, dispositions and a report. A private document Source with `origin: original` preserves one original record as a byte-identical attachment. It supplies provenance, never independent confirmation. Use `origin: consolidated` for a private document that reconciles two Notes linked by a v2 correction. Map both bodies and the original correction link. Identify the account as a synthesis and check the citing Claims independently. The trial refuses new accounts. It round-trips the records in memory and checks the graph. It has no selection manifest and cannot activate. An incomplete mapping exits nonzero. Full coverage only means every input has a disposition. Check values, relationships, attribution and access against the originals separately. Keep the entire workspace private.
+The trial writes an unsigned proposal, attachments, an inventory with destinations, dispositions and a report. A private document Source with `origin: original` preserves one original record as a byte-identical attachment. It supplies provenance, never independent confirmation. Use `origin: consolidated` for a private document that reconciles two Notes linked by a v2 correction. Map both bodies and the original correction link. Identify the account as a synthesis and check the citing Claims independently. The trial refuses new accounts by default. To rehearse additional conversation evidence, list each new Source ID once in the request’s top-level `privateConversations` array alongside `version` and `plan`. Each listed operation uses `origin: new-account`, `inputs: []`, `type: conversation` and `disclosure: private`. Preserve the scope of the user’s answers and distinguish summaries from quotations. Cite the Source on the records it supports. The report lists these IDs separately from v2 coverage. Listing a Source does not confirm it or authorize release.
+
+The trial round-trips the records in memory and checks the graph. It has no selection manifest and cannot activate. An incomplete mapping exits nonzero. Full coverage only means every input has a disposition. Check values, relationships, attribution and access against the originals separately. Keep the entire workspace private.
 
 ### Synthetic activation and restore
 
@@ -131,7 +154,7 @@ For each old record or independently meaningful field, track its source ID or pa
 | Situation and time-sensitive details | Person, dated Role fields, Objective or Perspective as appropriate | Compare against existing records. Ask about stale or contradictory information. |
 | Note, Story, source token and original document | Source with original account or verified locator | Preserve source identity and restrictions. Separate generated presentation from first-person evidence. Flag missing originals. |
 | Question, Log, pending review and operational settings | Private review queue, audit archive or explicit configuration mapping | Keep unresolved proposals out of confirmed records. Account for settings without a v3 equivalent. |
-| Application Claims, Wordings, target tags and old approval evidence | Original v2 archive pending I6 extraction | Extract any reusable factual content separately. Keep the exact approved text and its original scope. |
+| Application Claims, Wordings, target tags and old approval evidence | Private consumer handoff preserved for I6 | Extract reusable facts separately. Keep the exact approved text and original scope. Verify consumer import before retiring the archive. |
 | Derived tenure, summaries, personal feedback and unsupported ratings | Explicit exclusion or application-owned history | Record the reason. Preserve underlying dated experience. Do not recreate excluded feedback as a Perspective. |
 
 Mappings may be one-to-one, one-to-many or many-to-one. Preserve IDs that remain valid for the same entity. Allocate new descriptive IDs when the kind or identity changes. Never reuse an old ID for a different assertion.
@@ -182,7 +205,7 @@ Process the rest in small batches. Start with Sources and Person, then Roles, Pr
 
 ## 5. Verify the complete candidate
 
-I4 checks the bank, independent queue, backup and recovery. I5–I7 add application, public guard and live selection checks before release. Keep a private pass/fail report with the input and candidate digests.
+The [isolated bank checks](#approved-private-candidate) passed. This table covers the full release, including application behavior, public guard checks, protected history and recovery with consumer state. Those release gates remain open. Keep a private pass/fail report with the input and candidate digests.
 
 | Gate | Required result |
 | --- | --- |

@@ -414,7 +414,33 @@ it("round-trips an explicit v2 copy without publishing a bank or recording decis
   expect(rehearse).toThrow(/EEXIST/);
 });
 
-it("rejects confirmations, invented accounts and public copies of original records in a rehearsal", () => {
+it("rehearses only named private conversations without stamping or counting them as v2 inputs", () => {
+  const ops = pilot();
+  const version = fingerprint(source);
+  const trial = (name: string, privateConversations: string[]) => {
+    writeFileSync(plan, JSON.stringify({ version, plan: ops, privateConversations }));
+    return migrate(["rehearse"], { from: source, workspace: join(temp, name), plan });
+  };
+  const op = ops.find(o => o.action === "record" && o.origin === "new-account")!;
+  if (op.action !== "record") throw new Error();
+  const id = op.record.frontmatter.id;
+  expect(trial("private", [id])).toMatchObject({
+    unsigned: true, privateConversations: [id], inputs: scan(source).inputs.length, completeCoverage: true,
+  });
+  const proposal = readFileSync(join(temp, "private", "proposal.json"), "utf8");
+  expect(JSON.parse(proposal).create).toContainEqual(op.record);
+  expect(proposal).not.toMatch(/confirmed_at|confirmation_hash/);
+  expect(() => trial("missing", [id, "SOURCE-UNKNOWN"])).toThrow(/missing/);
+  expect(() => trial("duplicate", [id, id])).toThrow(/Duplicate/);
+  op.record.frontmatter.type = "personal_account";
+  expect(() => trial("wrong-kind", [id])).toThrow(/private conversation/);
+  op.record.frontmatter.type = "conversation";
+  op.record.frontmatter.disclosure = "public";
+  expect(() => trial("public", [id])).toThrow(/private conversation/);
+  expect(fingerprint(source)).toBe(version);
+});
+
+it("rejects confirmations, unlisted accounts and public copies of original records in a rehearsal", () => {
   const options = { from: source, workspace: join(temp, "rejected"), plan };
   const ops = pilot();
   const version = fingerprint(source);
