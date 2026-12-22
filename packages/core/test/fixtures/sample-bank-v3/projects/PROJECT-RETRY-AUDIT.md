@@ -6,9 +6,8 @@ engagements:
   - ENGAGEMENT-DISPATCH
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:cef9b79d467e9d4212546cc0c341885cfc2920888d9c46d2b5757be3c3ea301d
+confirmation_hash: v1:ba18d9d3568ac6d00db52d68d60f22782ad535fe2c463590b66948870be5c20e
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

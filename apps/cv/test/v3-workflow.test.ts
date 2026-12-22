@@ -35,11 +35,6 @@ function rehearsal() {
   vi.stubEnv("BANK_PATH", "");
   const bank = () => v3.readBankV3(bankDir);
   const change = (input: unknown) => v3.applyProposal(bankDir, input, v3.previewProposal(bankDir, input).token, true);
-  const person = v3.unstamped(bank().knowledge.get("PERSON"));
-  person.frontmatter.disclosure = { default: "private", fields: {
-    name: "public", "education.dispatch_course.course": "public", "languages.english.name": "public",
-  } };
-  change({ update: [person] });
   const captured: unknown[] = [];
   const d = {
     ...fixtures(), ...defaultJobDeps, today: () => date,
@@ -93,7 +88,7 @@ test("agent Draft, Summary, Review, approval, immutable export and sent history 
   expect(review.code).toEqual([]);
   expect(review.result).toBe("clean");
   const extra = {
-    frontmatter: { id: "PERSPECTIVE-ADDITIONAL", kind: "perspective", type: "principle", sources: ["SOURCE-DISPATCH-INTERVIEW"], disclosure: "public" },
+    frontmatter: { id: "PERSPECTIVE-ADDITIONAL", kind: "perspective", type: "principle", sources: ["SOURCE-DISPATCH-INTERVIEW"] },
     body: "Prefer to document operational ownership.",
   };
   change({ create: [extra] });
@@ -192,7 +187,7 @@ test("Learn can approve or decline repeated edits without bank writes", async ()
   const { d, bankDir, bank, change: updateBank, approveWordings } = rehearsal();
   const project = "PROJECT-PERSONAL";
   updateBank({ create: [{ frontmatter: { id: project, kind: "project", name: "Retry notebook",
-    sources: ["SOURCE-DISPATCH-INTERVIEW"], disclosure: "public" }, body: "Built a retry notebook." }] });
+    sources: ["SOURCE-DISPATCH-INTERVIEW"] }, body: "Built a retry notebook." }] });
   approveWordings([{ id: "WORDING-NOTEBOOK", section: "projects", project, text: "Built a retry notebook.",
     citations: [{ id: project, path: "body" }] }]);
   const original = v3.fingerprint(bankDir);
@@ -458,12 +453,10 @@ test("each Wording says which CVs it fits, apart from its approval", async () =>
   expect((await createDraft(job.id, { replace: true, revision: 1 }, d)).draft.roles[0]?.bullets).toEqual([]);
 });
 
-test("a Wording approval survives a disclosure change, never a change of fact", () => {
+test("a Wording approval ends when its fact changes", () => {
   const { d, bank, change, wording } = rehearsal();
   const active = () => activeWordings(bank(), d).map(w => w.id);
   const fact = v3.unstamped(bank().knowledge.get(contribution.id));
-  fact.frontmatter.disclosure = { default: "restricted", instructions: "The customer is confidential." };
-  change({ update: [fact] });
   expect(active()).toEqual([wording.id]);
   fact.body += " The audit lasted two days.";
   change({ update: [fact] });
@@ -497,7 +490,7 @@ test("contact details print on every CV and never reach a model", async () => {
 test("a Summary may name a Project only when a line of the CV comes from it", async () => {
   const { d, change, captured } = rehearsal();
   change({ create: [{ frontmatter: { id: "PROJECT-OTHER", kind: "project", name: "External town prototype", roles: [role],
-    sources: ["SOURCE-DISPATCH-INTERVIEW"], disclosure: "public" }, body: "Built a retry prototype outside the product." }] });
+    sources: ["SOURCE-DISPATCH-INTERVIEW"] }, body: "Built a retry prototype outside the product." }] });
   await checkSavedJob({ job: job.id }, d);
   let view = await createDraft(job.id, { skeleton: true }, d);
   const edit = draftEdit(view);

@@ -50,24 +50,18 @@ export function suggestions(scan: Scan) {
     if (first.kind === "note" && values.body && !values.supersedes && !["cv", "story", "gap"].includes(String(values.source))) {
       plan.push({ inputs: keys(items), action: "record", origin: "note", reason: "Original account",
         record: { frontmatter: { kind: "source", id: "SOURCE-" + slug(owner.slice(4)), title: values.title,
-          type: values.source === "conversation" ? "conversation" : "personal_account", when: values.date, disclosure: "private" },
+          type: values.source === "conversation" ? "conversation" : "personal_account", when: values.date },
           body: String(values.body) } });
     }
     if (first.kind === "attachment") {
       plan.push({ inputs: keys(items), action: "record", origin: "attachment", reason: "Original document",
         record: { frontmatter: { kind: "source", id: "SOURCE-DOCUMENT-" + checksum(owner).slice(0, 16).toUpperCase(),
-          title: owner.split("/").at(-1), type: "document", locator: locator(first), disclosure: "private" }, body: "" } });
+          title: owner.split("/").at(-1), type: "document", locator: locator(first) }, body: "" } });
     }
     if (first.kind === "role") hints.push({ owner, id: owner, kind: "role", employer: values.employer,
-      title: values.title, location: values.location, when: { from: values.start, to: values.end }, needs: "Source and disclosure" });
+      title: values.title, location: values.location, when: { from: values.start, to: values.end }, needs: "Source" });
     if (first.kind === "project") hints.push({ owner, id: "PROJECT-" + owner.slice(5), kind: "project",
-      name: values.name, needs: "Check Product or Engagement, evidence and disclosure" });
-    if (first.visibility) {
-      // V2 visibility names an output. V3 records only whether the fact is sensitive.
-      const limited = ["application_only", "interview_only"].includes(first.visibility);
-      hints.push({ owner, disclosure: first.visibility === "public_cv" ? "public" : limited ? undefined : "private",
-        needs: limited ? "Public, or restricted with the reason it is sensitive" : first.visibility === "public_cv" ? "Check for sensitive details" : undefined });
-    }
+      name: values.name, needs: "Check Product or Engagement and evidence" });
     if (first.kind === "claim") {
       const key = encode(Object.fromEntries(items.filter(i => !archiveField(i)).map(i => [i.field, i.value])));
       duplicates.set(key, [...duplicates.get(key) ?? [], first]);
@@ -102,8 +96,8 @@ function validateOrigin(op: z.infer<typeof record>, items: Input[]) {
     // Preserve a document verbatim, including legacy citations, outside the active graph.
     const first = items[0];
     if (!first || !["claim", "note", "story", "role", "project", "situation"].includes(first.kind) ||
-        items.some(i => i.file !== first.file) || body || f.type !== "document" || f.disclosure !== "private")
-      throw new Error("Expected one private original record");
+        items.some(i => i.file !== first.file) || body || f.type !== "document")
+      throw new Error("Expected one original record");
     f.locator = locator(first);
   } else if (op.origin === "consolidated") {
     const accounts = group(items);
@@ -111,8 +105,8 @@ function validateOrigin(op: z.infer<typeof record>, items: Input[]) {
       i.reference !== i.owner && accounts.has(i.reference));
     if (accounts.size !== 2 || !correction || items.some(i => i.kind !== "note") ||
         [...accounts.values()].some(group => !group.some(i => i.field === "body" && i.value !== body)) ||
-        f.locator || f.type !== "document" || f.disclosure !== "private" || !body.trim())
-      throw new Error("Expected a private consolidation of two linked Note bodies");
+        f.locator || f.type !== "document" || !body.trim())
+      throw new Error("Expected a consolidation of two linked Note bodies");
   } else if (op.origin === "note") {
     if (f.locator || items.some(i => i.kind !== "note") || !items.some(i => i.field === "body" && i.value === body)
       || !["conversation", "personal_account", "document"].includes(String(f.type)))
@@ -174,16 +168,14 @@ export function preview(scan: Scan, raw: unknown, decisions: Decisions = {}) {
       for (const related of owners.get(item.reference) ?? []) context.add(related);
     const original = [...context];
     const digest = checksum({ op, original: original.map(({ digest, ...input }) => input) });
-    const disclosureChange = op.action === "record" && op.record.frontmatter.disclosure !== "private";
 
     const risks = [
       ...(op.action === "record" && op.record.frontmatter.attribution ? ["Check actor and involvement"] : []),
-      ...(disclosureChange ? ["Check disclosure against original audiences"] : []),
       ...(original.some(i => i.reference?.startsWith("source: ")) ? ["Imported evidence needs independent support"] : []),
       ...(new Set(items.map(i => i.owner)).size > 1 ? ["Merge: compare all original accounts"] : []),
       ...(items.some(i => /\d/.test(String(i.value))) ? ["Check dates, quantities and bounds"] : []),
     ];
-    return { id, op, links, original, digest, disclosureChange, risks };
+    return { id, op, links, original, digest, risks };
   }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const byId = new Map(proposals.map(p => [p.id, p]));
   if (byId.size !== proposals.length) throw new Error("Duplicate proposal ID");

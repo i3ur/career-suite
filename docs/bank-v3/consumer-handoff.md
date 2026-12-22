@@ -1,5 +1,7 @@
 # Bank v3 handoff for I5 and I6
 
+> **Old snapshot.** This page describes the state before 22 December 2026. The CV workflow is built, and [ADR 0002](../adr/0002-bank-stores-facts-not-use.md) removed permissions, grants and `disclosure`. Follow the steps in the ADR instead.
+
 **Resume here after the user authorizes app work.** Start with the two I6 Wording blockers below. Keep the live bank untouched and rollout paused.
 
 ## Status at the handoff
@@ -33,7 +35,7 @@ Keep unresolved imports pending. Verify original text and approval against the v
 
 ## Remaining work in order
 
-1. Implement [reusable CV permissions](implementation/i6-cv-workflow.md#reusable-cv-permissions) in the CV app. Carry forward verified CV-only grants for equivalent facts. Check the exact field, confirmed content, audience, purpose and current policy. Avoid repeat prompts for covered use. Revocation or changed support must take effect immediately. Never extend the grant to model calls, other apps or wider disclosure. Keep Wording and Revision approvals separate.
+1. Implement reusable CV permissions in the CV app. Carry forward verified CV-only grants for equivalent facts. Check the exact field, confirmed content, audience, purpose and current policy. Avoid repeat prompts for covered use. Revocation or changed support must take effect immediately. Never extend the grant to model calls, other apps or wider disclosure. Keep Wording and Revision approvals separate.
 2. Resolve the other 11 findings. Prioritize silently omitted Draft lines, cross-version access to exports and Revision filename collisions. Cover stale saves, selection, export retries, damaged history, Setup defaults, Project placement in Learn and stale locks. Review private evidence printed by agent commands before I7.
 3. Rehearse the private consumer import on isolated copies. Review the 19 multi-record mappings against each Wording. Preserve original approvals, targeting tags, presentation preferences and calculation rules. Keep the handoff data and reports outside the public repository.
 4. Verify I5 and I6 together. Exercise both formats, disclosure boundaries, historical downloads and marking a previously exported v2 Revision as sent after a switch. Check that old files remain byte-identical.

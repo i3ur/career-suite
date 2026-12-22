@@ -12,9 +12,8 @@ supports:
   - OBJECTIVE-REDUCE-DUPLICATES
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:8ece45c4cc15a7ca568e9389d8d7d4222359a20e92892379e7d6f483a8bb04c1
+confirmation_hash: v1:58ac893ef427ed0dbb519f1cad06a34da3a55fa0244dea642f97622c6e1735f3
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

@@ -10,7 +10,7 @@ import { build, inspect } from "./candidate.ts";
 import { init, load, paths, recover, regular, snapshot, update, type Paths, type State } from "./workspace.ts";
 
 type Options = { from?: string; workspace?: string; plan?: string; preview?: string; "confirmed-by-user"?: boolean;
-  "acknowledge-history"?: boolean; "allow-disclosure-change"?: boolean };
+  "acknowledge-history"?: boolean };
 
 function checkCandidate(p: Paths, state: State, view: Preview) {
   if (!state.candidate) throw new Error("No candidate");
@@ -56,7 +56,7 @@ export function migrate([command, ...ids]: string[], options: Options) {
   const p = paths(options.workspace);
   if (ids.length && command !== "confirm" && command !== "decline") throw new Error("Unexpected proposal IDs");
   if (command === "rehearse") {
-    if (!options.from || options["confirmed-by-user"] || options.preview || options["allow-disclosure-change"] || options["acknowledge-history"])
+    if (!options.from || options["confirmed-by-user"] || options.preview || options["acknowledge-history"])
       throw new Error("Unsigned rehearsal requires --from V2_DIR without confirmation");
     return rehearse(p, options.from, options.plan ? readPlan(options.plan, p) : undefined);
   }
@@ -135,8 +135,6 @@ export function migrate([command, ...ids]: string[], options: Options) {
     const selected = view.review.filter(r => ids.includes(r.id));
     if (state.operations && selected.every(r => r.status === command) && checksum(state.operations) ===
         checksum(Object.fromEntries(view.review.map(r => [r.id, r.token])))) return { recorded: ids, verdict: command };
-    if (command === "confirm" && selected.some(r => r.disclosureChange) && !options["allow-disclosure-change"])
-      throw new Error("Review disclosure and explicitly --allow-disclosure-change");
     return update(p, state, version, command, next => {
       recordPlan(next, view);
       for (const item of selected) {

@@ -4,6 +4,8 @@
 
 ## Approved private candidate
 
+> **Changed on 22 December 2026** ([ADR 0002](../adr/0002-bank-stores-facts-not-use.md)). Bank v3 no longer has a `disclosure` field. The approved candidate below still has the old format, so the current code cannot read it. It stays as a record. A new private copy replaces it before any release.
+
 On 21 December 2026 the user froze the bank after the following checks passed. The counts describe this approved snapshot. Keep the receipt, fingerprints, private evidence, mappings and reports outside the public checkout.
 
 | Completed step | Verified result |
@@ -21,7 +23,7 @@ The private rehearsal output remains unsigned. The approval receipt is separate,
 ## Remaining work when resumed
 
 - **Evidence limits.** The 113 historical interview labels have no original transcripts. Every retained Claim has support beyond the imported label and archived wording. Keep that limitation visible in the private review.
-- **Consumers (I5–I6, paused).** A separate private handoff preserves Wordings, original approval evidence and scope, targeting tags, presentation preferences, calculation rules, interview reflections and review dates. Use the subsequent mapping corrections with that handoff. Review the 19 multi-record mappings against each Wording. Resolve the [I6 review blockers](bank-v3-implementation.md#milestone-status) and carry forward CV-only permission only for equivalent facts. Approval of the bank grants no automatic approval of revised CV text or wider disclosure.
+- **Consumers (I5–I6, paused).** A separate private handoff preserves Wordings, original approval evidence and scope, targeting tags, presentation preferences, calculation rules, interview reflections and review dates. Use the subsequent mapping corrections with that handoff. Review the 19 multi-record mappings against each Wording. Resolve the [I6 review blockers](bank-v3-implementation.md#milestone-status) and mark each Wording that does not suit a CV. Approval of the bank grants no automatic approval of revised CV text.
 - **Release (I7, pending).** Before relying on the frozen candidate, compare the live input, approval receipt, candidate, attachments and review queue with the verified fingerprints. If anything changed, reconcile affected records and dependencies, renew stale decisions and verify a fresh candidate. Complete the [release gates](#5-verify-the-complete-candidate), including consumer recovery, and obtain [specific live-switch approval](#6-activate-live-with-an-explicit-decision-after-i7).
 - **Cleanup (I8, pending).** Keep v2, the private handoff, backups and historical citations available through the rollback window. Follow the [closure checks](#7-roll-back-or-close) before removing compatibility code.
 
@@ -44,9 +46,9 @@ npm run --silent bank -- migrate rehearse --from "$V2_BANK" --workspace "$privat
 npm run --silent bank -- migrate rehearse --from "$V2_BANK" --workspace "$private/trial" --plan "$private/review/plan.json"
 ```
 
-The trial writes an unsigned proposal, attachments, an inventory with destinations, dispositions and a report. A private document Source with `origin: original` preserves one original record as a byte-identical attachment. It supplies provenance, never independent confirmation. Use `origin: consolidated` for a private document that reconciles two Notes linked by a v2 correction. Map both bodies and the original correction link. Identify the account as a synthesis and check the citing Claims independently. The trial refuses new accounts by default. To rehearse additional conversation evidence, list each new Source ID once in the request’s top-level `privateConversations` array alongside `version` and `plan`. Each listed operation uses `origin: new-account`, `inputs: []`, `type: conversation` and `disclosure: private`. Preserve the scope of the user’s answers and distinguish summaries from quotations. Cite the Source on the records it supports. The report lists these IDs separately from v2 coverage. Listing a Source does not confirm it or authorize release.
+The trial writes an unsigned proposal, attachments, an inventory with destinations, dispositions and a report. A document Source with `origin: original` preserves one original record as a byte-identical attachment. It supplies provenance, never independent confirmation. Use `origin: consolidated` for a document that reconciles two Notes linked by a v2 correction. Map both bodies and the original correction link. Identify the account as a synthesis and check the citing Claims independently. The trial refuses new accounts by default. To rehearse additional conversation evidence, list each new Source ID once in the request’s top-level `privateConversations` array alongside `version` and `plan`. Each listed operation uses `origin: new-account`, `inputs: []` and `type: conversation`. Preserve the scope of the user’s answers and distinguish summaries from quotations. Cite the Source on the records it supports. The report lists these IDs separately from v2 coverage. Listing a Source does not confirm it or authorize release.
 
-The trial round-trips the records in memory and checks the graph. It has no selection manifest and cannot activate. An incomplete mapping exits nonzero. Full coverage only means every input has a disposition. Check values, relationships, attribution and access against the originals separately. Keep the entire workspace private.
+The trial round-trips the records in memory and checks the graph. It has no selection manifest and cannot activate. An incomplete mapping exits nonzero. Full coverage only means every input has a disposition. Check values, relationships, and attribution against the originals separately. Keep the entire workspace private.
 
 ### Synthetic activation and restore
 
@@ -75,7 +77,7 @@ Each operation lists exact inventory keys in `inputs` and gives a `reason`. Thes
     "record": {
       "frontmatter": {
         "id": "PERSON", "kind": "person", "name": "Alex Example",
-        "sources": ["SOURCE-DOCUMENT-B7D1CB50CF76D98D"], "disclosure": "private"
+        "sources": ["SOURCE-DOCUMENT-B7D1CB50CF76D98D"]
       },
       "body": ""
     }
@@ -90,9 +92,9 @@ Each operation lists exact inventory keys in `inputs` and gives a `reason`. Thes
 ```
 
 - A `record` uses the I3 unstamped shape. Supply stable descriptive IDs for interpreted records. Keep an existing valid ID for the same identity. The optional `fields` map narrows an input to a field citation. Repeat a key across records for a split or list several inputs for a merge. An ID may appear in only one record operation.
-- Sources require `origin`. Use `note` for the original Note body, `attachment` for an original file, `original` for a private copy of a v2 record or `consolidated` for two reconciled Notes. Only the synthetic procedure accepts `new-account` with no old inputs and the exact new account. The CLI derives the relative attachment locator from the bytes and uses a binary extension so original Markdown is never parsed as a v3 record. Never supply approval or confirmation fields.
+- Sources require `origin`. Use `note` for the original Note body, `attachment` for an original file, `original` for a copy of a v2 record or `consolidated` for two reconciled Notes. Only the synthetic procedure accepts `new-account` with no old inputs and the exact new account. The CLI derives the relative attachment locator from the bytes and uses a binary extension so original Markdown is never parsed as a v3 record. Never supply approval or confirmation fields.
 - Use `queue` with self-contained private `detail` for unresolved knowledge, including optional fields. Use `archive` for settings, completed logs and CV or maintenance metadata. Use `exclude` only after a deliberate decision to drop the input. Archive material is temporary. Extract anything useful before removing v2.
-- A replacement plan is complete, not a patch. Review all omissions. A decline leaves an open decision. Revise, queue, archive or explicitly exclude it in the next plan. Review the attribution, disclosure, links, sources and original values for each proposed record. The automated checks cannot establish whether a sentence is true.
+- A replacement plan is complete, not a patch. Review all omissions. A decline leaves an open decision. Revise, queue, archive or explicitly exclude it in the next plan. Review the attribution, links, sources and original values for each proposed record. The automated checks cannot establish whether a sentence is true.
 
 ```bash
 migration preview --plan "$private/plan.json"
@@ -104,7 +106,7 @@ migration verify
 migration status
 ```
 
-Use `decline` in place of `confirm` to record a decline. Pass several proposal IDs for a batch. For any proposed disclosure other than plain private, review the audience and explicitly add `--allow-disclosure-change` to confirmation. This conservative check also covers restricted policies. Each decision binds the operation, relevant original values and transitive dependencies. It records the confirmation date once. Rebuilds use that date. A confirmed Person and complete dependency groups are necessary to stage. Unresolved inputs, declined or stale proposals and missing dependencies block final verification.
+Use `decline` in place of `confirm` to record a decline. Pass several proposal IDs for a batch. Each decision binds the operation, relevant original values and transitive dependencies. It records the confirmation date once. Rebuilds use that date. A confirmed Person and complete dependency groups are necessary to stage. Unresolved inputs, declined or stale proposals and missing dependencies block final verification.
 
 `migration diff` shows drift. Check affected files against the previous snapshot, then use `migration refresh --preview "$diff_token" --acknowledge-history` to accept the changed baseline. Missing input keys reopen the affected operations. Revise the plan before confirming again. A new review never changes an earlier manifest in the private history.
 
@@ -140,19 +142,19 @@ See the [synthetic rehearsal tests](../../packages/core/test/migration.test.ts) 
 
 Create one versioned migration manifest for the input snapshot. Record the source format, tool and mapping versions, input digest, target format and the digest of each planned operation. Repeating a preview against identical inputs must preserve proposed IDs and ordering.
 
-For each old record or independently meaningful field, track its source ID or path, digest, proposed destinations, handling decision, reason, evidence, disclosure and incoming references. Include any unresolved question. Assign a stable ID to each proposal. Keep review status in the manifest, outside the bank.
+For each old record or independently meaningful field, track its source ID or path, digest, proposed destinations, handling decision, reason, evidence and incoming references. Include any unresolved question. Assign a stable ID to each proposal. Keep review status in the manifest, outside the bank.
 
 | Old material | Proposed destination | Review carefully |
 | --- | --- | --- |
 | Role, title, dates and location Claims | Role fields with supporting Sources | Contract title versus duties. Resolve disagreements and open-ended dates. |
-| Identity, contact, education, language and profile Claims | Stable Person fields or embedded entries | Preserve credentials and native-language background. Exclude self-rated proficiency. Keep restricted contacts restricted. |
+| Identity, contact, education, language and profile Claims | Stable Person fields or embedded entries | Preserve credentials and native-language background. Exclude self-rated proficiency. |
 | Project, product description and customer context | Product, Project or Engagement, with embedded organisation details | Separate customer assignments from customer products. Personal Projects can have no Role. |
-| Experience Claims | Problem, Objective, Responsibility, Decision, Contribution or Outcome | Split different actors, disclosure rules and independent facts. Preserve joint causes, bounds, intent and unknown results. |
+| Experience Claims | Problem, Objective, Responsibility, Decision, Contribution or Outcome | Split different actors and independent facts. Preserve joint causes, bounds, intent and unknown results. |
 | Reported totals | Aggregate Claim with links to known examples | Never reconstruct a total from an incomplete list. Preserve the scope and original qualifiers. |
 | Skill Claims and Project stacks | Skill, aliases, knowledge, usage, limitations and incoming references | Verify personal usage separately from a team stack. Remove proficiency labels from active knowledge. |
 | Principles, goals, opinions and lessons | Perspective with subtype or Objective | Keep original dates and distinguish historical positions from corrected mistakes. |
 | Situation and time-sensitive details | Person, dated Role fields, Objective or Perspective as appropriate | Compare against existing records. Ask about stale or contradictory information. |
-| Note, Story, source token and original document | Source with original account or verified locator | Preserve source identity and restrictions. Separate generated presentation from first-person evidence. Flag missing originals. |
+| Note, Story, source token and original document | Source with original account or verified locator | Preserve source identity. Separate generated presentation from first-person evidence. Flag missing originals. |
 | Question, Log, pending review and operational settings | Private review queue, audit archive or explicit configuration mapping | Keep unresolved proposals out of confirmed records. Account for settings without a v3 equivalent. |
 | Application Claims, Wordings, target tags and old approval evidence | Private consumer handoff preserved for I6 | Extract reusable facts separately. Keep the exact approved text and original scope. Verify consumer import before retiring the archive. |
 | Derived tenure, summaries, personal feedback and unsupported ratings | Explicit exclusion or application-owned history | Record the reason. Preserve underlying dated experience. Do not recreate excluded feedback as a Perspective. |
@@ -174,7 +176,7 @@ The private review found seven pairs of Notes and ten distinct Claims citing one
 
 | Old input | Proposed target | Effect on current consumers |
 | --- | --- | --- |
-| A review Claim mentions advice, customer implementation and a measured result | One consultant Contribution, one customer Contribution and one Outcome | A line about advice needs only the first. A line about results may need all three and audience checks. |
+| A review Claim mentions advice, customer implementation and a measured result | One consultant Contribution, one customer Contribution and one Outcome | A line about advice needs only the first. A line about results may need all three. |
 | A separate title Claim repeats a Role field | The Role's title field | Preserve both Sources. A consumer citing the title can use the field directly. |
 | An old Skill Claim combines use and an expert label | Skill plus links to the relevant work | Keep the demonstrated work. An old Wording containing the rating needs review before reuse. |
 
@@ -182,13 +184,13 @@ Do not choose the first successor automatically. Map bank references explicitly.
 
 ## 3. Review a small pilot
 
-Use one end-to-end slice before expanding to the whole bank. Include a Person entry, a Role, an Engagement, a Product, a Project, a Skill, a mixed-actor Claim, a restricted detail, Sources and one reusable CV Wording. Add an aggregate with incomplete examples and a Perspective that evolved.
+Use one end-to-end slice before expanding to the whole bank. Include a Person entry, a Role, an Engagement, a Product, a Project, a Skill, a mixed-actor Claim, Sources and one reusable CV Wording. Add an aggregate with incomplete examples and a Perspective that evolved.
 
-1. Present the old facts beside the proposed Statements, field values, links, actor, involvement, Sources and disclosure. Ask short factual questions about gaps. Avoid asking the person to edit YAML.
-2. Separate public and protected details. V2 `visibility` names an output, so it does not carry over. The owner decided on 22 December 2026 that a `public_cv` fact becomes public unless the owner marks it as sensitive. This replaces the earlier rule to keep such facts restricted. Review each `application_only` and `interview_only` fact. Restrict it with a reason when it is sensitive, such as a contact detail. Otherwise make it public and let the [CV app](../../apps/cv/README.md#where-a-fact-may-appear) leave it out. Keep private details private. Hold unknown cases for review.
+1. Present the old facts beside the proposed Statements, field values, links, actor, involvement and Sources. Ask short factual questions about gaps. Avoid asking the person to edit YAML.
+2. Bring every fact in as an ordinary fact. V2 `visibility` names an output, so it does not enter the bank. The inventory keeps it on each Claim. Use it to find Wordings that suit job CVs only or no CV, and mark them in the [CV app](../../apps/cv/README.md#what-suits-a-cv).
 3. Obtain explicit confirmation for the exact proposed records. Record which content was confirmed. A v2 approval stamp covers its original Statement and Wordings only. It cannot confirm new v3 records. Review Wording reuse and any changed CV separately.
 4. Materialise confirmed records only in the isolated candidate. Keep declined, unresolved and stale proposals outside it. A decline cannot silently delete the original fact. Record whether to revise, explicitly exclude or preserve it in the private archive.
-5. Test public CV selection, an anonymous interview answer and a Skill lookup. Compare the answers with the original account. Resolve discrepancies in the conversion rules before repeating the preview.
+5. Test CV selection, an interview answer and a Skill lookup. Compare the answers with the original account. Resolve discrepancies in the conversion rules before repeating the preview.
 
 **Exit check** — Every pilot fact has an explained disposition. The reviewer can trace an answer to a Source and reproduce the old citation. Repeating the pilot creates no duplicates. Changed input invalidates affected decisions.
 
@@ -211,7 +213,7 @@ The [isolated bank checks](#approved-private-candidate) passed. This table cover
 | --- | --- |
 | Structure | Strict v3 validation passes. Exactly one Person, valid stamps, resolvable fields and Sources, correct reference kinds, no contradictory context. |
 | Meaning | Compare representative answers and every high-risk split with the source account. Preserve actor, bounds, time, uncertainty, limitations and joint attribution. |
-| Disclosure | Test public, application, interview and internal use. No protected values leak through prose, combined facts, links or IDs. Verify the public-repository guard on synthetic v2 and v3 roots. |
+| Model input and guard | No Source text, record ID, name, contact detail or profile reaches a model. Verify the public-repository guard on synthetic v2 and v3 roots. |
 | Consumer compatibility | Browse and edit a disposable copy. Run Fit, generic and agent-selected Drafts, Summary, Review and interview prep. Test approval and export with synthetic fixtures only. Verify historical files still open. |
 | Preservation | Compare protected history against baseline. Explain any independent user edits and refresh the baseline before proceeding. No migration-induced changes. |
 | Recovery | Simulate failure before and during activation, repeat an interrupted run, and restore the old bank and associated consumer state. Verify digests and run the old strict checker. |
@@ -232,7 +234,7 @@ Do not switch if any gate fails. Return to the smallest affected review batch.
 
 **Before activation**, leave the live selection alone. Quarantine the failed candidate and preserve the manifest for diagnosis.
 
-**After activation**, pause writers on a broken citation, disclosure failure, changed historical file, unreadable consumer or failed integrity check. Save the v3 state and any new work separately. Restore the previous bank selection and matching consumer mappings together. Restore only affected files from the verified backup if needed. Rebuild indexes, run v2 strict validation and compare protected files before resuming. Never overwrite new user work or replay it automatically into v2.
+**After activation**, pause writers on a broken citation, changed historical file, unreadable consumer or failed integrity check. Save the v3 state and any new work separately. Restore the previous bank selection and matching consumer mappings together. Restore only affected files from the verified backup if needed. Rebuild indexes, run v2 strict validation and compare protected files before resuming. Never overwrite new user work or replay it automatically into v2.
 
 **Close after a successful switch.** Verify that every active consumer uses v3. Test the v3 bank, its original evidence and the independent review queue with v2 and the migration workspace offline. Complete I6 extraction before retiring the archive. Leave past CV files untouched. Record the recovery commit and backup location, then proceed to [I8 cleanup](implementation/i8-clean-up.md).
 

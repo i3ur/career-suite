@@ -4,9 +4,8 @@ kind: product
 name: Parcel Queue
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:4591be65801c4510fb37b5fa8a02abce0550ac6e93ee577ed0b281370532dc7f
+confirmation_hash: v1:cf09a294399c80cfa81cd6417d648afa591fdf1a3e47cc03e4ec84855b1dca46
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

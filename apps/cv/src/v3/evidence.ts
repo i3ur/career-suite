@@ -9,8 +9,7 @@ type Value = string | string[];
 type Bank = v3.Snapshot;
 
 function sourceProof(bank: Bank, id: string) {
-  const { frontmatter, body } = v3.unstamped(bank.knowledge.get(id)) as { frontmatter: Record<string, unknown>; body: string };
-  const { disclosure: _disclosure, ...content } = frontmatter;
+  const { frontmatter: content, body } = v3.unstamped(bank.knowledge.get(id)) as { frontmatter: Record<string, unknown>; body: string };
   const locator = typeof content.locator === "string" ? content.locator : undefined;
   const attachment = locator?.startsWith("attachments/") && !locator.split("/").includes("..") ? join(bank.dir, locator) : undefined;
   const bytes = attachment && existsSync(attachment) ? createHash("sha256").update(readFileSync(attachment)).digest("hex") : undefined;

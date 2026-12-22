@@ -3,7 +3,7 @@
 [Implementation plan](../bank-v3-implementation.md) · Previous: [I2. Resolve and cite knowledge](i2-resolve-and-cite.md) · Next: [I4. Build the migration tools](i4-migration-tools.md)
 
 - [x] Extend the bank CLI with version-aware show, check, stats and formatting. Separate structural errors from optional questions about missing numbers, responsibility or scope. A read or audit must never rewrite data.
-- [x] Keep collection proposals outside the confirmed bank. Preview facts, Sources, attribution, disclosure, links and affected citations together. Bind user confirmation to that exact preview and source revision. Only the CLI writes stamps. Refuse stale input and hand-supplied approval fields.
+- [x] Keep collection proposals outside the confirmed bank. Preview facts, Sources, attribution, links and affected citations together. Bind user confirmation to that exact preview and source revision. Only the CLI writes stamps. Refuse stale input and hand-supplied approval fields.
 - [x] Stage related records together, validate the resulting bank and publish as a unit. Test interruption, concurrent edits and recovery. Reject dangling references and report downstream effects before destructive changes.
 - [x] Update bank intake and Claim skills in `packages/core/skills/`. Keep CV Wording changes in the CV workflow. Ask about concrete missing facts, preserve genuine uncertainty and keep unanswered proposals outside the bank.
 

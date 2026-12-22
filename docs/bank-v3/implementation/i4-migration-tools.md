@@ -4,7 +4,7 @@
 
 - [x] Implement the operations and artifacts in the [migration plan](../bank-v3-migration.md) through the bank CLI and shared readers. Keep the existing legacy conversion command separate.
 - [x] Support read-only inventory, deterministic preview, reviewed decisions, staged materialisation, verification, activation and restore. Verify the input digest before every write. Bind each review decision to the candidate content it covers.
-- [x] Test one-to-many splits, many-to-one reconciliation, unmatched imported evidence, changed restrictions, duplicate runs, partial review and rollback. Use a disposable synthetic bank. Keep consumer files outside the migration.
+- [x] Test one-to-many splits, many-to-one reconciliation, unmatched imported evidence, duplicate runs, partial review and rollback. Use a disposable synthetic bank. Keep consumer files outside the migration.
 
 **Done when** the tools account for every bank input and reference, detect drift and produce the same staged output from the same reviewed plan. No preview, validation or application startup changes the live bank.
 

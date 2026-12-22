@@ -8,12 +8,8 @@ products:
   - PRODUCT-PARCEL-QUEUE
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure:
-  default: public
-  fields:
-    customer: private
 confirmed_at: 2026-01-15
-confirmation_hash: v1:8971862927912799bf850bd065195db09bd7b29098bd17f4688948c3f531adef
+confirmation_hash: v1:8c86f2958f1673ce5772366d5aaa981c5429bf2d5b46abb36c2d18e63d3c4b52
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

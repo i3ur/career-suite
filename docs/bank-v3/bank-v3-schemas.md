@@ -21,7 +21,7 @@ Use `readVersionedBank(bankDir)` from `@career/core` to dispatch by that file. O
 
 ## Schemas
 
-All records require `id`, `kind`, `disclosure`, `confirmed_at` and `confirmation_hash`. IDs use the uppercase kind followed by hyphen-separated uppercase letter or digit groups. Person uses `PERSON`. Optional shared fields are `when`, `valid_from` and `valid_until`. Every record except Source also requires nonempty `sources` and `confirmed_sources`.
+All records require `id`, `kind`, `confirmed_at` and `confirmation_hash`. IDs use the uppercase kind followed by hyphen-separated uppercase letter or digit groups. Person uses `PERSON`. Optional shared fields are `when`, `valid_from` and `valid_until`. Every record except Source also requires nonempty `sources` and `confirmed_sources`.
 
 | Kind | Required beyond shared fields | Optional details |
 | --- | --- | --- |
@@ -44,11 +44,11 @@ A Claim's first paragraph is its Statement. Claims may include `skills` and `exa
 
 Attribution requires an actor and a nonempty list of distinct involvement values. Use `[none]` for confirmed absence and `[unknown]` for missing information. Neither can be combined with another value. See [attribution](bank-v3.md#attribution-and-precision).
 
-### Paths, evidence and disclosure
+### Paths and evidence
 
 Use stable local keys for Person contacts, languages, education, credentials, profiles and Skill usage. Keys start with a lowercase ASCII letter and continue with lowercase letters, digits, underscores or hyphens. Join keys and fields with dots. For example, `v3.fieldValue(person, "education.dispatch_course.issuer")` returns the issuer. Use `body` for Markdown. List positions cannot be cited.
 
-Use `public`, `private` or a map with `default` and optional `fields` overrides. A restricted policy requires nonblank `instructions` even on a field. They give the reason the detail is sensitive, never the name of an application. The default covers the body. Split assertions that need different permissions. Optional `field_sources` maps paths to subsets of `sources`.
+Optional `field_sources` maps paths to subsets of `sources`.
 
 ### Confirmation
 
@@ -63,11 +63,11 @@ The hash detects content changes. It cannot establish user consent. The fixture 
 
 ### Whole-bank checks
 
-The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, context conflicts and effective disclosure. The nearest applicable field policy and field Source list take precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. See [confirmation and batch writes](bank-v3.md#confirm-and-maintain-records). Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
+The [Bank API](bank-v3.md#bank-api) checks cross-record identity, target existence and kinds, field paths, time ordering, and context conflicts. The nearest applicable field Source list takes precedence over record defaults. The bank verifies Source links structurally. The person confirms what they support. See [confirmation and batch writes](bank-v3.md#confirm-and-maintain-records). Consumers retain exact Revision inputs under the [history rule](bank-v3.md#file-contract-decisions).
 
 ## Examples
 
-Each example is a separate file. The examples share one fictional interview. The interview itself is private. The person separately confirmed which details can be shared.
+Each example is a separate file. The examples share one fictional interview.
 
 ### Person
 
@@ -91,9 +91,8 @@ sources:
 field_sources:
   education.dispatch_course:
     - SOURCE-DISPATCH-INTERVIEW
-disclosure: private
 confirmed_at: 2026-01-15
-confirmation_hash: v1:e1466355fa720ec2726b4db046c1feed06a8390276900e47fc7a41bc469815d3
+confirmation_hash: v1:90c5bd2d7849967f71e67634930a14ae22a7c7c16d639e688137dd7d1c4431aa
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 confirmed_field_sources:
@@ -117,9 +116,8 @@ employer: Acme
 title: Software Consultant
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:c7503557d83e246fd0c342fe34155e15dd21ea5c66aad15d4c9c4aed673a9a3b
+confirmation_hash: v1:52d0cfede7435a1ba79a4d9eda117bbb656a4e419a5cf3278d6c1b8ee20310b1
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -136,9 +134,8 @@ kind: product
 name: Parcel Queue
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:4591be65801c4510fb37b5fa8a02abce0550ac6e93ee577ed0b281370532dc7f
+confirmation_hash: v1:cf09a294399c80cfa81cd6417d648afa591fdf1a3e47cc03e4ec84855b1dca46
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -161,12 +158,8 @@ products:
   - PRODUCT-PARCEL-QUEUE
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure:
-  default: public
-  fields:
-    customer: private
 confirmed_at: 2026-01-15
-confirmation_hash: v1:8971862927912799bf850bd065195db09bd7b29098bd17f4688948c3f531adef
+confirmation_hash: v1:8c86f2958f1673ce5772366d5aaa981c5429bf2d5b46abb36c2d18e63d3c4b52
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -187,9 +180,8 @@ engagements:
   - ENGAGEMENT-DISPATCH
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:cef9b79d467e9d4212546cc0c341885cfc2920888d9c46d2b5757be3c3ea301d
+confirmation_hash: v1:ba18d9d3568ac6d00db52d68d60f22782ad535fe2c463590b66948870be5c20e
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -214,9 +206,8 @@ usage:
     description: Ran internal workshops on retry policies.
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:6756c98d0668adf9e6f88241ae83604365b24504001dc4ed832cf2eeea1bf731
+confirmation_hash: v1:f2f4b085443a4725b66fea5c4d77f6c538d472a2454b2144b51420fdabaa0dff
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -233,9 +224,8 @@ kind: problem
 project: PROJECT-RETRY-AUDIT
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:3b3f7737a7a0eee72c616dad2cf57da6a8ddc43080eaf98202b3a7ccb9e562c8
+confirmation_hash: v1:3387b140e43757e823db8ce35944767f07d1bd29b99132fa3487f05ff01e7dd5
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -256,9 +246,8 @@ addresses:
   - PROBLEM-DUPLICATES
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:89ed62801fc7e3631b9c162348ac1cb8364d8c965b516bd67733fbecf9aa303f
+confirmation_hash: v1:5687fd9caebb83c94e9b67fed0a428dd2b714ec25ae1397982de934760ce742f
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -283,9 +272,8 @@ objectives:
   - OBJECTIVE-REDUCE-DUPLICATES
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:d8c0621c2c7c49ef8975546db2e905ccca57ea4b20c1438da4e5c5161ffcbca6
+confirmation_hash: v1:41db2025a0177cff936524cb02246adb2d64d4ded376e3fbb0c25d03e874b18e
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -312,9 +300,8 @@ supports:
   - OBJECTIVE-REDUCE-DUPLICATES
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:8ece45c4cc15a7ca568e9389d8d7d4222359a20e92892379e7d6f483a8bb04c1
+confirmation_hash: v1:58ac893ef427ed0dbb519f1cad06a34da3a55fa0244dea642f97622c6e1735f3
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -348,9 +335,8 @@ supports:
   - OBJECTIVE-REDUCE-DUPLICATES
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:3f5c32e9c674e1240e9f14dca19c2b0d9b2dd2034cb6786015677f3adcc342ef
+confirmation_hash: v1:cc4ed528f2f75b7e7ef39fce94bdef44297546eabb59853a178e020c2edb703b
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -377,11 +363,8 @@ related_decisions:
   - DECISION-REQUEST-KEY
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure:
-  default: restricted
-  instructions: The customer is confidential. Leave out its name.
 confirmed_at: 2026-01-15
-confirmation_hash: v1:f9314ab6dd2cdbadb5bed07a8a719390146cec09d51c596d0839e80ab8bcc1f9
+confirmation_hash: v1:c3be071c8a5961a5e82524b8d2c7cf1b29ec336f8cee92033931a7c353ae4314
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -406,9 +389,8 @@ informed_by:
   - DECISION-REQUEST-KEY
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:c2042cee37805f55b0de56d211cf4c13f81575c062be302e089c5042e6af3d6b
+confirmation_hash: v1:a67c03c2a03167789f1304b535efeedc961f473dbf3766f304f2f1e2b9dbba08
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---
@@ -427,9 +409,8 @@ kind: source
 type: conversation
 title: Dispatch review interview
 when: 2026-01-15
-disclosure: private
 confirmed_at: 2026-01-15
-confirmation_hash: v1:7cdc5602e9089af7ba7d4ff0186c3eaa0d824310cf5534c13662521a32f16b76
+confirmation_hash: v1:da5b9845b4402b61cdd543e4605a05ae5c9e9f97dee971f5f636216bc8a2f53d
 ---
 
 I'm Alex Example. English is my native language. I studied routing systems at Example Academy.
@@ -445,12 +426,11 @@ That taught me to check for lost responses before recommending a retry policy.
 
 I didn't operate their service. They added keys and changed the retry schedule.
 Over the next month duplicates went from 18 to 3 per week. We didn't isolate each change's effect.
-Keep the customer name private and share the results only in anonymous job interviews.
 ```
 
 ## Expected answers
 
-- **Who employed the reviewer?** Follow Contribution → Project → Engagement → Role. The employer was Acme. The customer name remains private.
+- **Who employed the reviewer?** Follow Contribution → Project → Engagement → Role. The employer was Acme.
 - **Who implemented request keys?** The customer did. The reviewer advised. No implementation credit follows from the Outcome link.
-- **Can the public CV include the figures?** Only with a one-time user exception. An anonymous interview also needs explicit permission for that use. Preserve the caveat about simultaneous changes.
+- **Who gets credit for the figures?** The customer made both changes. The reviewer advised. Preserve the caveat about simultaneous changes.
 - **Where was the Skill used?** Combine the workshop entry with the incoming Contribution reference. Return each once and leave proficiency to the consumer.

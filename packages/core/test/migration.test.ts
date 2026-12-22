@@ -10,6 +10,7 @@ import { preview, suggestions, type Operation } from "../src/migration/plan.ts";
 import { fingerprint } from "../src/bank-v3/transaction.ts";
 import { readVersionedBank } from "../src/versioned-bank.ts";
 import { readBankV3 } from "../src/bank-v3/bank.ts";
+import { usableFacts } from "../src/bank-v3/use.ts";
 import { checkBank } from "../src/bank-v2/check.ts";
 
 let temp: string, workspace: string, plan: string, source: string;
@@ -20,7 +21,7 @@ const run = (command: string, options: Parameters<typeof migrate>[1] = {}, ...id
 const yes = (token: string) => ({ preview: token, "confirmed-by-user": true });
 const view = () => preview(scan(source), JSON.parse(readFileSync(plan, "utf8")), state().decisions);
 const save = (ops: Operation[]) => writeFileSync(plan, JSON.stringify(ops));
-const confirm = (...ids: string[]) => run("confirm", { plan, ...yes(view().token), "allow-disclosure-change": true }, ...ids);
+const confirm = (...ids: string[]) => run("confirm", { plan, ...yes(view().token) }, ...ids);
 const complete = () => confirm(...view().review.map(r => r.id));
 const activate = () => {
   complete();
@@ -44,23 +45,22 @@ function pilot() {
   const work = keys(api);
   const skill = keys("CLM-SKILL-GO-01");
   const sources = [account];
-  const disclosure = { default: "restricted", instructions: "CV use only." };
   ops.push(
     { action: "record", inputs: [], reason: "Synthetic clarification", origin: "new-account",
-      record: { frontmatter: { id: account, kind: "source", type: "conversation", title: "API interview", disclosure: "private" },
+      record: { frontmatter: { id: account, kind: "source", type: "conversation", title: "API interview" },
         body: "I built about 12 internal APIs at Acme. I wrote Go services there for three years." } },
     { action: "record", inputs: [attachment + "#file"], reason: "Name on document",
-      record: { frontmatter: { id: "PERSON", kind: "person", name: "Alex Example", sources: [document.record.frontmatter.id], disclosure: "private" }, body: "" } },
+      record: { frontmatter: { id: "PERSON", kind: "person", name: "Alex Example", sources: [document.record.frontmatter.id] }, body: "" } },
     { action: "record", inputs: roleKeys, reason: "Reconcile title", fields: { [title + "#statement"]: "title" },
       record: { frontmatter: { id: role, kind: "role", employer: "Acme", title: "Software Engineer",
-        when: { from: "2020-03", to: "present" }, sources: ["SOURCE-2026-01-02-ACME-TITLE", document.record.frontmatter.id], disclosure }, body: "" } },
+        when: { from: "2020-03", to: "present" }, sources: ["SOURCE-2026-01-02-ACME-TITLE", document.record.frontmatter.id] }, body: "" } },
     { action: "record", inputs: skill, reason: "Practical use only",
-      record: { frontmatter: { id: "SKILL-GO", kind: "skill", name: "Go", sources, disclosure }, body: "" } },
+      record: { frontmatter: { id: "SKILL-GO", kind: "skill", name: "Go", sources }, body: "" } },
     { action: "record", inputs: skill, reason: "Separate use from capability",
-      record: { frontmatter: { id: "CONTRIBUTION-GO", kind: "contribution", role, skills: ["SKILL-GO"], sources, disclosure,
+      record: { frontmatter: { id: "CONTRIBUTION-GO", kind: "contribution", role, skills: ["SKILL-GO"], sources,
         attribution: { actor: "self", involvement: ["implemented"] } }, body: "I wrote Go services for three years." } },
     { action: "record", inputs: work, reason: "Missing imported interview replaced by independent account",
-      record: { frontmatter: { id: "CONTRIBUTION-API", kind: "contribution", role, sources, disclosure,
+      record: { frontmatter: { id: "CONTRIBUTION-API", kind: "contribution", role, sources,
         attribution: { actor: "self", involvement: ["implemented"] } }, body: "I built about 12 internal APIs." } },
     { action: "exclude", inputs: keys("CLM-APP-GLOBEX-MOTIVATION-01"), reason: "Obsolete application preference" },
   );
@@ -101,10 +101,7 @@ it("rehearses split, merge, explicit exclusion, independent attachments, activat
   const doc = checked.entities.find(e => e.frontmatter.kind === "source" && e.frontmatter.locator)!.frontmatter;
   if (doc.kind !== "source") throw new Error();
   expect(readFileSync(join(bank, doc.locator!))).toEqual(readFileSync(join(source, attachment)));
-  const citations = [{ id: "CONTRIBUTION-API", path: "body" }];
-  for (const audience of ["public", "interview", "application", "internal"]) {
-    expect(checked.knowledge.checkDisclosure(citations[0]!, { audience, purpose: "test" }).status).toBe("requires-permission");
-  }
+  expect(usableFacts(checked).filter(f => f.path === "body").map(f => f.citation)).toEqual(expect.arrayContaining([{ id: "CONTRIBUTION-API" }]));
   expect(readFileSync(queue, "utf8")).toContain("Any cloud certifications?");
   writeFileSync(join(bank, "new-work.txt"), "Keep my work");
   const request = run("restore");
@@ -143,9 +140,8 @@ it("stages only complete groups, blocks partial verification and reproduces date
   expect(state().candidate?.digest).toBe(first.digest);
 });
 
-it("binds exact decisions, requires disclosure review and invalidates dependent decisions only", () => {
+it("binds exact decisions and invalidates dependent decisions only", () => {
   const token = view().token;
-  expect(() => run("confirm", { plan, ...yes(token) }, role)).toThrow(/disclosure/);
   complete();
   const ops = pilot();
   const op = ops.find(o => o.action === "record" && o.record.frontmatter.id === account)!;
@@ -249,7 +245,7 @@ it("rehearses the public CLI from inventory to rollback and keeps unrelated file
   };
   expect(execute("inventory").errors).toEqual([]);
   const review = execute("preview", "--plan", plan);
-  execute("confirm", "--plan", plan, "--preview", review.token, "--confirmed-by-user", "--allow-disclosure-change",
+  execute("confirm", "--plan", plan, "--preview", review.token, "--confirmed-by-user",
     ...review.review.map((r: { id: string }) => r.id));
   const candidate = execute("stage");
   const report = execute("verify");
@@ -301,11 +297,8 @@ it("stages the parcel interview across all kinds and preserves attribution and f
     { id: "OUTCOME-DUPLICATE-DISPATCHES", path: "body" },
     { id: "ENGAGEMENT-DISPATCH", path: "customer" },
   ];
-  const cv = await knowledge.release(citations, { audience: "public", purpose: "CV" });
-  expect(cv).toEqual([{ label: "[1]", value: parcel.knowledge.get(citations[0]!.id).body }]);
-  const interview = await knowledge.release(citations, { audience: "interviewer", purpose: "anonymous interview" }, () => true);
-  expect(interview).toHaveLength(2);
-  expect(interview[1]?.value).toContain("never measured separately");
+  for (const citation of citations) expect(knowledge.cite(citation).value).toEqual(parcel.knowledge.cite(citation).value);
+  expect(knowledge.cite(citations[1]!).value).toContain("never measured separately");
   expect(knowledge.cite(citations[1]!).attribution?.actor).toBe("customer");
   expect(knowledge.skillUsage("SKILL-DISTRIBUTED-SYSTEMS")).toHaveLength(2);
 });
@@ -320,12 +313,12 @@ it("detects exact duplicates and explicit disposition conflicts without merging 
   expect(() => preview(report, ops)).toThrow(/Conflicting/);
 });
 
-it("does not reactivate an old confirmation on disclosure edits or accept changed backups", () => {
+it("does not reactivate an old confirmation on edits or accept changed backups", () => {
   complete();
   const ops = pilot();
   const work = ops.find(op => op.action === "record" && op.record.frontmatter.id === "CONTRIBUTION-GO")!;
   if (work.action !== "record") throw new Error();
-  work.record.frontmatter.disclosure = "public";
+  work.record.frontmatter.when = "2021";
   save(ops);
   expect(view().review.find(r => r.id === "CONTRIBUTION-GO")?.status).toBe("stale");
   confirm("PERSON");
@@ -433,14 +426,11 @@ it("rehearses only named private conversations without stamping or counting them
   expect(() => trial("missing", [id, "SOURCE-UNKNOWN"])).toThrow(/missing/);
   expect(() => trial("duplicate", [id, id])).toThrow(/Duplicate/);
   op.record.frontmatter.type = "personal_account";
-  expect(() => trial("wrong-kind", [id])).toThrow(/private conversation/);
-  op.record.frontmatter.type = "conversation";
-  op.record.frontmatter.disclosure = "public";
-  expect(() => trial("public", [id])).toThrow(/private conversation/);
+  expect(() => trial("wrong-kind", [id])).toThrow(/listed conversation/);
   expect(fingerprint(source)).toBe(version);
 });
 
-it("rejects confirmations, unlisted accounts and public copies of original records in a rehearsal", () => {
+it("rejects confirmations, unlisted accounts and edited copies of original records in a rehearsal", () => {
   const options = { from: source, workspace: join(temp, "rejected"), plan };
   const ops = pilot();
   const version = fingerprint(source);
@@ -452,25 +442,21 @@ it("rejects confirmations, unlisted accounts and public copies of original recor
   accountOp.origin = "original";
   accountOp.inputs = [api + "#statement"];
   accountOp.record.frontmatter.type = "document";
-  accountOp.record.frontmatter.disclosure = "public";
-  accountOp.record.body = "";
-  expect(() => preview(scan(source), ops)).toThrow(/private original/);
+  expect(() => preview(scan(source), ops)).toThrow(/one original record/);
   expect(fingerprint(source)).toBe(version);
 });
 
-it("maps both v2 Notes to one private consolidated Source and checks the correction link", () => {
+it("maps both v2 Notes to one consolidated Source and checks the correction link", () => {
   const report = scan(source);
   const correction = report.inputs.find(i => i.field === "supersedes")!;
   const notes = report.inputs.filter(i => i.owner === correction.owner || i.owner === correction.reference);
   const inputs = notes.map(i => i.key);
   const frontmatter = { id: "SOURCE-RECONCILED", kind: "source", type: "document",
-    title: "Consolidated account", disclosure: "private" };
+    title: "Consolidated account" };
   const op = { action: "record", origin: "consolidated", inputs, reason: "Reconcile accounts",
     record: { frontmatter, body: "The title was confirmed. The count was about 12 APIs." } };
   const result = preview(report, [op]);
   for (const key of inputs) expect(result.mappings[key]).toEqual([frontmatter.id]);
   expect(() => preview(report, [{ ...op, inputs: inputs.filter(k => k !== correction.key) }])).toThrow(/linked Note/);
   expect(() => preview(report, [{ ...op, inputs: inputs.filter(k => k !== correction.owner + "#body") }])).toThrow(/linked Note/);
-  frontmatter.disclosure = "public";
-  expect(() => preview(report, [op])).toThrow(/private consolidation/);
 });

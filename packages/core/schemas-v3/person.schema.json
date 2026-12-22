@@ -351,123 +351,6 @@
             "uniqueItems": true
           }
         },
-        "disclosure": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "public",
-                "private"
-              ]
-            },
-            {
-              "type": "object",
-              "properties": {
-                "default": {
-                  "type": "string",
-                  "enum": [
-                    "public",
-                    "private"
-                  ]
-                },
-                "fields": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
-                  },
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "public",
-                          "private"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "default": {
-                            "type": "string",
-                            "const": "restricted"
-                          },
-                          "instructions": {
-                            "type": "string",
-                            "pattern": "\\S"
-                          }
-                        },
-                        "required": [
-                          "default",
-                          "instructions"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "default"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "default": {
-                  "type": "string",
-                  "const": "restricted"
-                },
-                "instructions": {
-                  "type": "string",
-                  "pattern": "\\S"
-                },
-                "fields": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
-                  },
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "public",
-                          "private"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "default": {
-                            "type": "string",
-                            "const": "restricted"
-                          },
-                          "instructions": {
-                            "type": "string",
-                            "pattern": "\\S"
-                          }
-                        },
-                        "required": [
-                          "default",
-                          "instructions"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "default",
-                "instructions"
-              ],
-              "additionalProperties": false
-            }
-          ]
-        },
         "confirmed_at": {
           "type": "string",
           "format": "date",
@@ -508,7 +391,6 @@
         "kind",
         "name",
         "sources",
-        "disclosure",
         "confirmed_at",
         "confirmation_hash",
         "confirmed_sources"

@@ -36,7 +36,7 @@ const USAGE = `usage:
   bank migrate rehearse --from V2_DIR --workspace NEW_TEMP_DIR [--plan FILE]
   bank migrate init|inventory|diff|refresh|preview|confirm|decline|stage|verify|activate|restore|status|recover
     [ID...] --workspace DIR [--plan FILE] [--preview TOKEN] [--confirmed-by-user]
-    [--acknowledge-history] [--allow-disclosure-change] (synthetic rehearsal only)
+    [--acknowledge-history] (synthetic rehearsal only)
   bank convert --to DIR [--bank DIR] [--plan FILE]
   bank init <DIR> [--format v2|v3]`;
 
@@ -47,7 +47,6 @@ function main(argv: string[]): number {
     options: {
       workspace: { type: "string" },
       "acknowledge-history": { type: "boolean" },
-      "allow-disclosure-change": { type: "boolean" },
       help: { type: "boolean" },
       preview: { type: "string" },
       "confirmed-by-user": { type: "boolean" },

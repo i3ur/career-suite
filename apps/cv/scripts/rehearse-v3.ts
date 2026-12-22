@@ -25,9 +25,6 @@ export async function rehearse({ phase = "all", model, checker }: { phase?: stri
   cpSync(join(import.meta.dirname, "../../../packages/core/test/fixtures/sample-bank-v3"), path, { recursive: true });
   const bank = () => v3.readBankV3(path);
   const change = (input: unknown) => v3.applyProposal(path, input, v3.previewProposal(path, input).token, true);
-  const person = v3.unstamped(bank().knowledge.get("PERSON"));
-  person.frontmatter.disclosure = { default: "private", fields: { name: "public", "languages.english.name": "public" } };
-  change({ update: [person] });
   const contribution = { id: "CONTRIBUTION-RETRY-REVIEW" };
   const role = "ROLE-ACME-2024";
   const wording = "Reviewed duplicate dispatches and recommended a unique key for each request.";

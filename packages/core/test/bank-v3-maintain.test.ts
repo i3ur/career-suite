@@ -16,11 +16,11 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-const source = { frontmatter: { id: "SOURCE-TEST", kind: "source", type: "conversation", title: "Test", disclosure: "private" },
+const source = { frontmatter: { id: "SOURCE-TEST", kind: "source", type: "conversation", title: "Test" },
   body: "I reviewed the test plan." };
-const contribution = { frontmatter: { id: "CONTRIBUTION-TEST", kind: "contribution", disclosure: "public",
+const contribution = { frontmatter: { id: "CONTRIBUTION-TEST", kind: "contribution",
   attribution: { actor: "self", involvement: ["reviewed"] }, sources: ["SOURCE-TEST"] }, body: source.body };
-const person = { frontmatter: { id: "PERSON", kind: "person", name: "Test Person", disclosure: "private", sources: ["SOURCE-TEST"] }, body: "" };
+const person = { frontmatter: { id: "PERSON", kind: "person", name: "Test Person", sources: ["SOURCE-TEST"] }, body: "" };
 const batch = { create: [contribution, source] };
 const preview = (input: unknown) => v3.previewProposal(dir, input);
 const apply = (input: unknown) => applyProposal(dir, input, preview(input).token, true);
@@ -174,7 +174,7 @@ describe("private preview and confirmed batch", () => {
     apply(batch);
     apply({ delete: ["SOURCE-TEST", "CONTRIBUTION-TEST"] });
     expect(() => preview(batch)).toThrow(/Retired/);
-    const skill = { frontmatter: { kind: "skill", id: "SKILL-TEST", name: "Demo", disclosure: "private", sources: fields.sources }, body: "" };
+    const skill = { frontmatter: { kind: "skill", id: "SKILL-TEST", name: "Demo", sources: fields.sources }, body: "" };
     const used = { ...skill, frontmatter: { ...skill.frontmatter, usage: { demo: { description: "Test" } } } };
     apply({ create: [used] });
     apply({ update: [skill] });

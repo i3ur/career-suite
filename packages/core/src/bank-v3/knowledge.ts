@@ -1,6 +1,5 @@
 import { dimensions, resolveContext, targets, type Citation, type Context, type Link } from "./context.ts";
 import { nearest } from "./confirmation.ts";
-import { disclosure, policy } from "./disclosure.ts";
 import { entityPath, fieldValue, validate } from "./file.ts";
 import type { Entity } from "./schemas.ts";
 import { checkDates, validity } from "./time.ts";
@@ -11,7 +10,7 @@ const relationships = [
   "objectives", "supports", "implements", "related_contributions", "related_decisions", "informed_by",
   "sources",
 ];
-const internal = new Set(["id", "kind", "disclosure", "confirmed_at", "confirmation_hash",
+const internal = new Set(["id", "kind", "confirmed_at", "confirmation_hash",
   "confirmed_sources", "confirmed_field_sources", "field_sources", "sources"]);
 
 // Migration also needs the edges of a partially reviewed graph.
@@ -57,7 +56,7 @@ export function factPaths(entity: Entity) {
   return [...walk(entity.frontmatter, ""), ...(entity.body ? ["body"] : [])];
 }
 
-/** A checked snapshot for internal queries. Only release() returns external values. */
+/** A checked snapshot for queries. Use usableFacts() for what a model may read. */
 export function createKnowledge(entities: readonly Entity[]) {
   // Public callers can supply mutated records. Validate and copy each one.
   return indexValidated(entities.map(entity => validate(entity, entityPath(entity))));
@@ -103,9 +102,6 @@ export function indexValidated(entities: readonly Entity[]) {
       } catch (error) {
         throw new Error(`${from}.${field}.${path}: ${(error as Error).message}`);
       }
-    }
-    if (typeof f.disclosure === "object") {
-      for (const path of Object.keys(f.disclosure.fields ?? {})) checkPath("disclosure.fields", path);
     }
     if (f.kind !== "source") {
       for (const [path, sources] of Object.entries(f.field_sources ?? {})) {
@@ -154,7 +150,7 @@ export function indexValidated(entities: readonly Entity[]) {
       id, path, value, sources, context: contexts.get(scope)!, when: (usage ?? education ?? f).when,
       attribution: "attribution" in f ? f.attribution : undefined,
       validFrom: f.valid_from, validUntil: f.valid_until, validity: validity(f, asOf),
-      disclosure: policy(entity, path ?? ""), confirmationHash: f.confirmation_hash,
+      confirmationHash: f.confirmation_hash,
     };
   }
 
@@ -185,7 +181,5 @@ export function indexValidated(entities: readonly Entity[]) {
     get, cite, context, relatedExperience, skillUsage,
     linksFrom: (id: string) => [...(outgoing.get(id) ?? [])],
     linksTo: (id: string) => [...(incoming.get(id) ?? [])],
-    ...disclosure(get, (id, field) => field === "locator" || internal.has(field.split(".")[0]!) ||
-      !!outgoing.get(id)?.some(link => link.field === field)),
   };
 }

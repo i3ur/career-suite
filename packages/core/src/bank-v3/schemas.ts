@@ -17,10 +17,6 @@ const list = <T extends z.ZodType>(item: T) => z.array(item).min(1)
 const ref = (kind: string) => z.string().regex(new RegExp(`^${kind.toUpperCase()}(-[A-Z0-9]+)+$`), `expected a ${kind} ID`);
 const refs = (kind: string) => list(ref(kind));
 
-const simple = z.enum(["public", "private"]);
-const restricted = z.strictObject({ default: z.literal("restricted"), instructions: text });
-const fields = z.record(fieldPath, z.union([simple, restricted])).optional();
-const disclosure = z.union([simple, z.strictObject({ default: simple, fields }), restricted.extend({ fields })]);
 const fieldSources = z.record(fieldPath, refs("source")).optional();
 export const evidence = { sources: refs("source"), field_sources: fieldSources };
 const baseline = { confirmed_sources: refs("source"), confirmed_field_sources: fieldSources };
@@ -35,7 +31,7 @@ function record<K extends string, T extends z.ZodRawShape>(kind: K, properties: 
   return z.strictObject({
     frontmatter: z.strictObject({
       id: ref(kind), kind: z.literal(kind), ...time, ...properties,
-      ...evidence, disclosure, ...stamp, ...baseline,
+      ...evidence, ...stamp, ...baseline,
     }),
     body,
   });
@@ -50,7 +46,7 @@ const person = z.strictObject({
     education: entries({ course: text, issuer: text, when: period.optional() }),
     credentials: entries({ name: text, issuer: text.optional(), issued: partial.optional(), expires: partial.optional() }),
     profiles: entries({ name: text, url: z.url() }),
-    ...time, ...evidence, disclosure, ...stamp, ...baseline,
+    ...time, ...evidence, ...stamp, ...baseline,
   }),
   body: z.string(),
 });
@@ -59,7 +55,7 @@ const source = z.strictObject({
   frontmatter: z.strictObject({
     id: ref("source"), kind: z.literal("source"),
     type: z.enum(["conversation", "personal_account", "document", "external_reference"]),
-    title: text, locator: text.optional(), ...time, disclosure, ...stamp,
+    title: text, locator: text.optional(), ...time, ...stamp,
   }),
   body: z.string(),
 }).refine(r => !!(r.body.trim() || r.frontmatter.locator), { path: ["body"], message: "Source needs text or a locator" });

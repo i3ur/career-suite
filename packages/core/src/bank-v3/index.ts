@@ -4,7 +4,6 @@ export { readBankV3 } from "./bank.ts";
 export { entityPath, fieldValue, parseEntityFile, serializeEntity, validate } from "./file.ts";
 export { factPaths, createKnowledge } from "./knowledge.ts";
 export type { Citation, Context, Link } from "./context.ts";
-export type { IntendedUse, PermissionRequest, AskUser } from "./disclosure.ts";
 export type { Validity } from "./time.ts";
 export { fingerprint } from "./transaction.ts";
 export { applyProposal, unstamped, previewProposal } from "./proposal.ts";

@@ -10,9 +10,8 @@ usage:
     description: Ran internal workshops on retry policies.
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:6756c98d0668adf9e6f88241ae83604365b24504001dc4ed832cf2eeea1bf731
+confirmation_hash: v1:f2f4b085443a4725b66fea5c4d77f6c538d472a2454b2144b51420fdabaa0dff
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

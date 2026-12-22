@@ -38,5 +38,5 @@ test("the CV summary editor's system prompt is unchanged", () => {
 test("the v3 Summary and Judge prompts match the synthetic evaluation", () => {
   assert.equal(sha256(V3_SUMMARY_INSTRUCTIONS), "65800c9f51893092bb97687ed4b86a1574909641f2106b97b7cdea441e5d3237");
   assert.equal(sha256(V3_EDITOR_INSTRUCTIONS), "5336189fa491514d56d969e002e61d804b48a84ccbd02132c9ed121ca2bcff90");
-  assert.equal(sha256(V3_JUDGE_INSTRUCTIONS), "327d8b7403a3a29021db76ff0728f6e44cb914021dad4d72ed21aea34e4a1f77");
+  assert.equal(sha256(V3_JUDGE_INSTRUCTIONS), "bb8147f7c2219642c2e8c74339f06c1bfcb76c0f2eede59b66706dc7842a7dd5");
 });

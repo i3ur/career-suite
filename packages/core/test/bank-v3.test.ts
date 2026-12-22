@@ -163,14 +163,14 @@ describe("file contract", () => {
     }
   });
 
-  it("checks attribution, context, disclosure, references and Source content", () => {
+  it("checks attribution, context, references and Source content", () => {
     const e = fixture("contribution");
     const check = (patch: object) => v3.validate({ ...e, frontmatter: { ...e.frontmatter, ...patch } });
     const skill = fixture("skill");
     skill.frontmatter.usage!.workshops!.roles = ["ROLE-OTHER"];
     expect(() => v3.validate(skill)).toThrow(/usage.workshops.role.*cannot also/);
     expect(() => check({ projects: ["PROJECT-A"] })).toThrow(/project.*cannot also/);
-    expect(() => check({ disclosure: { default: "restricted" } })).toThrow(/instructions/);
+    expect(() => check({ disclosure: "public" })).toThrow(/unknown field disclosure/);
     expect(() => check({ skills: ["SKILL-A", "SKILL-A"] })).toThrow(/duplicate/);
     expect(() => check({ attribution: { actor: "self", involvement: ["none", "reviewed"] } })).toThrow(/involvement/);
     expect(() => check({ project: "ROLE-A" })).toThrow(/project ID/);
@@ -180,14 +180,14 @@ describe("file contract", () => {
 });
 
 describe("confirmation", () => {
-  it("ignores YAML formatting but covers actor, prose, order and disclosure", () => {
+  it("ignores YAML formatting but covers actor, prose and order", () => {
     const e = fixture("contribution");
     const text = v3.serializeEntity(e);
     expect(v3.parseEntityFile(text.replace("  - reviewed\n    - advised", "  [reviewed, advised]"))).toEqual(e);
     for (const changed of [
       text.replace("actor: self", "actor: team"), text.replace("I reviewed", "I fixed"),
       text.replace("reviewed\n    - advised", "advised\n    - reviewed"),
-      v3.serializeEntity(fixture("person")).replace("private", "public"),
+      v3.serializeEntity(fixture("person")).replace("Example Academy", "Other Academy"),
     ]) expect(() => v3.parseEntityFile(changed)).toThrow(/confirmation_hash/);
     e.body += " Changed.";
     expect(() => v3.serializeEntity(e)).toThrow(/confirmation_hash/);

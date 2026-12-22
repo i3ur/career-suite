@@ -15,9 +15,8 @@ sources:
 field_sources:
   education.dispatch_course:
     - SOURCE-DISPATCH-INTERVIEW
-disclosure: private
 confirmed_at: 2026-01-15
-confirmation_hash: v1:e1466355fa720ec2726b4db046c1feed06a8390276900e47fc7a41bc469815d3
+confirmation_hash: v1:90c5bd2d7849967f71e67634930a14ae22a7c7c16d639e688137dd7d1c4431aa
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 confirmed_field_sources:

@@ -12,11 +12,8 @@ related_decisions:
   - DECISION-REQUEST-KEY
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure:
-  default: restricted
-  instructions: The customer is confidential. Leave out its name.
 confirmed_at: 2026-01-15
-confirmation_hash: v1:f9314ab6dd2cdbadb5bed07a8a719390146cec09d51c596d0839e80ab8bcc1f9
+confirmation_hash: v1:c3be071c8a5961a5e82524b8d2c7cf1b29ec336f8cee92033931a7c353ae4314
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

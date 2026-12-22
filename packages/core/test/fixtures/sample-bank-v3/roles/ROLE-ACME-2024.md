@@ -8,9 +8,8 @@ employer: Acme
 title: Software Consultant
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:c7503557d83e246fd0c342fe34155e15dd21ea5c66aad15d4c9c4aed673a9a3b
+confirmation_hash: v1:52d0cfede7435a1ba79a4d9eda117bbb656a4e419a5cf3278d6c1b8ee20310b1
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

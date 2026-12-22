@@ -46,8 +46,8 @@ export function rehearse(p: Paths, from: string, input: unknown) {
   for (const { id, op } of view.review) {
     if (op.action !== "record" || op.origin !== "new-account") continue;
     const f = op.record.frontmatter;
-    if (!conversations.delete(id) || f.kind !== "source" || f.type !== "conversation" || f.disclosure !== "private")
-      throw new Error("Unsigned rehearsal requires original evidence or an explicitly listed private conversation");
+    if (!conversations.delete(id) || f.kind !== "source" || f.type !== "conversation")
+      throw new Error("Unsigned rehearsal requires original evidence or an explicitly listed conversation");
   }
   if (conversations.size) throw new Error("Listed conversation missing from new accounts");
   mkdirSync(join(p.root, "attachments"), { mode: 0o700 });

@@ -59,7 +59,6 @@ test("browser follows provenance, prevents stale edits and protects incoming ref
   if (!data.records) throw Error();
   const page = renderToStaticMarkup(<Records data={data} refresh={() => {}} />);
   expect(page).toContain("Sources");
-  expect(page).not.toMatch(/<small>(public|private|Restricted)/);
   const role = data.records.find(r => r.kind === "role")!;
   expect(role.incoming.length).toBeGreaterThan(0);
   expect(role.fields.find(f => f.path === "title")?.sources).toContain("SOURCE-DISPATCH-INTERVIEW");
@@ -83,7 +82,7 @@ test("the model reads every fact, without Sources, record IDs or the person's na
   setup();
   const text = renderBank(loadGapBank());
   for (const fact of ["2025-12", "workshops", "did not operate", "18 to 3", "Example Parcel Co", "Routing systems"]) expect(text).toContain(fact);
-  expect(text).not.toMatch(/ROLE-|SOURCE-|Alex Example|restricted|disclosure/);
+  expect(text).not.toMatch(/ROLE-|SOURCE-|Alex Example/);
 });
 
 test("a disposable v3 Fit cites fields and Claims, detects changes and leaves v2 intact", async () => {
@@ -174,16 +173,6 @@ test("a Fit saved with permission choices still opens and asks for a new check",
   await checkSavedJob({ job: job.id }, deps);
   expect(showJob(job.id).fit?.stale).toBe(false);
   expect(readFit(job.id, deps.fitsDir())!.input).not.toHaveProperty("restricted");
-});
-
-test("a change of disclosure does not change what a check reads", () => {
-  const { dir } = setup();
-  const before = renderBank(loadGapBank());
-  const outcome = v3.unstamped(v3.readBankV3(dir).knowledge.get("OUTCOME-DUPLICATE-DISPATCHES"));
-  outcome.frontmatter.disclosure = "private";
-  const input = { update: [outcome] };
-  v3.applyProposal(dir, input, v3.previewProposal(dir, input).token, true);
-  expect(renderBank(loadGapBank())).toBe(before);
 });
 
 test("changing generation during a check publishes no results", async () => {

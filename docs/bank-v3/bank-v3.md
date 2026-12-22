@@ -11,7 +11,7 @@ The [glossary](../../GLOSSARY.md) and [Bank v2 schemas](../../packages/core/src/
 
 ## What should the bank answer?
 
-A CV writer preparing for an opening should be able to interview the bank. What problem did you face? What did you personally do? Why that approach? What changed, and how do you know? Which details may appear in this CV?
+A CV writer preparing for an opening should be able to interview the bank. What problem did you face? What did you personally do? Why that approach? What changed, and how do you know? Which parts did others do?
 
 The same account should let a brag book group accomplishments by period and a digital twin explain a decision in the person's own terms. Store the confirmed experience once. Each application decides which questions to ask, what conclusions it can support and how to present them.
 
@@ -68,15 +68,14 @@ Use one Markdown file per entity, with YAML front matter for structured properti
 | --- | --- |
 | `id`, `kind` | Required. Choose a descriptive, immutable ID. Renaming a Product leaves its ID intact. |
 | `sources` | At least one Source reference for every entity except a Source. Keep the connection to specific fields when different Sources support different details. |
-| `disclosure` | Required on every entity, including Sources. See disclosure rules below. |
 | `confirmed_at`, `confirmation_hash` | Required. The CLI writes them after the person confirms the content. |
 | `when` | When an event happened. Preserve known precision, including a year, month or interval. |
 | `valid_from`, `valid_until` | Optional period during which a fact or view applied. |
 
 ### What changes require confirmation?
 
-1. The collecting application presents the assertion, its context, attribution, evidence and disclosure together. The person confirms the proposed content. Only confirmed records enter the bank.
-2. The CLI computes a hash over the meaningful content, including the body, embedded facts, attribution, context references, relationships, time and disclosure. Exclude the stamp itself. Formatting-only changes and adding supporting Sources preserve confirmation.
+1. The collecting application presents the assertion, its context, attribution and evidence together. The person confirms the proposed content. Only confirmed records enter the bank.
+2. The CLI computes a hash over the meaningful content, including the body, embedded facts, attribution, context references, relationships and time. Exclude the stamp itself. Formatting-only changes and adding supporting Sources preserve confirmation.
 3. Readers verify the hash. An invalid record cannot supply confirmed facts. A matching hash detects whether covered content changed since stamping. It cannot establish that the account is true.
 4. Correct a mistake under the same ID when the assertion keeps its identity. Git preserves earlier text. For an opinion that genuinely changed, keep the earlier Perspective with its validity period and record the new one with its known dates.
 
@@ -92,7 +91,7 @@ Use an isolated v3 directory. The applications and `bank init` still use v2. The
     {
       "frontmatter": {
         "id": "SOURCE-TEST-REVIEW", "kind": "source", "type": "conversation",
-        "title": "Test review", "disclosure": "private"
+        "title": "Test review"
       },
       "body": "I reviewed the test plan."
     },
@@ -100,7 +99,7 @@ Use an isolated v3 directory. The applications and `bank init` still use v2. The
       "frontmatter": {
         "id": "CONTRIBUTION-TEST-REVIEW", "kind": "contribution",
         "attribution": { "actor": "self", "involvement": ["reviewed"] },
-        "sources": ["SOURCE-TEST-REVIEW"], "disclosure": "public"
+        "sources": ["SOURCE-TEST-REVIEW"]
       },
       "body": "I reviewed the test plan."
     }
@@ -167,39 +166,33 @@ If a consultant recommends a fix and the customer implements it, record who did 
 
 Keep quantities, units, bounds, scope and causal nuance in the Statement. Ask for precise figures when useful. Preserve genuine uncertainty and avoid invented precision. A relationship to an Outcome establishes relevance. The Statement explains whether the work caused the result, contributed alongside other changes, or merely preceded it.
 
-## Disclosure
+## Facts and their use
 
-Every entity explicitly declares `public`, `restricted` or `private`. The collecting agent will usually propose public. Omitting the decision is invalid. Private details are for internal reasoning only.
+**The bank stores facts and their proof. Each application decides what suits its use** ([ADR 0002](../adr/0002-bank-stores-facts-not-use.md)). A record has no public, restricted or private value and names no application or document. The CV app marks each Wording as fit for any CV, job CVs only, or none. Real secrets stay out of the bank.
 
-**The bank records how sensitive a fact is. Each application decides where to use it.** Public means anyone may read the fact. Restricted means it is sensitive. Its instructions give the reason and any condition, such as “The customer is confidential. Leave out the name.” Never name an application or document there: “CV use only” says nothing about the fact and gives the next application no answer. A fact that is only unsuitable for a CV is public in the bank and left out by the CV app.
-
-A field can override its entity's policy. **Disclosure does not propagate through context links.** A private customer name can coexist with a public technical result. A private Source can support a separately confirmed public Statement. Readers must check each detail used in an answer, including paraphrases, combinations of facts, rendered citations and identifying IDs. The most specific field rule applies, followed by its nearest parent rule and then the record default.
-
-Keep details with different permissions separate when practical. For example, an Outcome can describe a public improvement while a second, restricted Outcome holds the exact figures. A public answer must not reconstruct those figures from other details.
-
-The bank checks each restricted use independently. Consumers own any standing permission the user has explicitly granted for a specific use. Without a matching grant, the consumer shows the user the exact value, instructions, intended audience and purpose. The user can permit a one-time exception even outside the stated conditions. Silence or refusal withholds the detail. Permission never changes the policy or authorises a future use. Private fields cannot receive an exception. A policy change needs fresh bank confirmation.
+Two rules hold for every reader. Sources are raw notes and documents, so they are never printed or sent to a model. The person's name, contact details and profiles never go to a model.
 
 ## Bank API
 
-Use `readVersionedBank(dir)` from `@career/core`. For `evidence-bank/3`, use `bank.knowledge`. The reader verifies stamps and checks the complete bank before exposing queries. The checked snapshot is immutable. Reopen after changes. This is a local library. Consumers are trusted to use the API and pass through the user's actual decision.
+Use `readVersionedBank(dir)` from `@career/core`. For `evidence-bank/3`, use `bank.knowledge`. The reader verifies stamps and checks the complete bank before exposing queries. The checked snapshot is immutable. Reopen after changes. This is a local library.
 
 | Internal operation | Result |
 | --- | --- |
 | `get(id)`, `linksFrom(id)`, `linksTo(id)` | Record or named relationships including the field that holds each link. |
-| `cite({ id, path }, asOf?)` | Record or field value with Source IDs, confirmation hash, attribution, dates, validity, policy and context. Omit the path for a whole record. Missing targets or paths fail explicitly. |
+| `cite({ id, path }, asOf?)` | Record or field value with Source IDs, confirmation hash, attribution, dates, validity and context. Omit the path for a whole record. Missing targets or paths fail explicitly. |
 | `context(id)` | Declared IDs, applicable IDs and paths for each dimension. Status is `missing`, `resolved`, `multiple` or `ambiguous`. Conflicts fail validation. |
 | `relatedExperience(id)`, `skillUsage(id)` | Related records and contextual entries, or a Skill's keyed usage plus incoming Claims. Shared Sources never infer experience. |
-| `checkDisclosure(citation, use)` | Internal review result of `allowed`, `requires-permission` or `denied`. Keep requests and diagnostics private. |
+| `v3.usableFacts(bank)` | Every current fact as a citation, value, context and validity. It leaves out Sources, links and the person's identity. |
+| `v3.identifies(bank)` | A check that finds the person's identity or a record ID in text that goes to or comes from a model. |
+| `v3.relatedTo(bank, query)` | IDs of records that share a word with a query, and of records related to them. |
 
-For external use, call `await bank.knowledge.release(citations, { audience, purpose }, askUser)`. Request individual fields such as `body` or `education.dispatch_course.issuer`. Whole records, maps, relationship IDs, Source locators and administrative fields stay internal. Plain lists are single values. Each restricted request carries its citation, exact value, confirmation hash, instructions and intended use. The consumer supplies a callback that checks the user’s permission for the current request. Only an explicit true response for that request releases the value. The bank stores no grants. Consumers must never infer consent from instruction text or reuse a one-time answer.
-
-The result contains only permitted values with local numbered labels. Keep supporting paths and IDs in the consumer's private evidence record. The consumer selects evidence, writes answers and reviews attribution, indirect identifiers, paraphrases, combinations of facts and rendered citations. A field policy cannot detect a secret repeated in public prose. Never send raw internal query results to an external audience.
+Give a model temporary labels instead of record IDs. Keep supporting paths and IDs in the consumer's private evidence record. The consumer selects evidence, writes answers and reviews attribution, paraphrases and combinations of facts.
 
 ## Worked example
 
 These excerpts omit the stamp and confirmed evidence links. The [complete examples](bank-v3-schemas.md#examples) include both.
 
-**Engagement** — The customer's identity is private.
+**Engagement** — It names the customer and the scope.
 
 ```markdown
 ---
@@ -208,10 +201,6 @@ kind: engagement
 role: ROLE-ACME-2024
 customer: Example Parcel Co
 sources: [SOURCE-DISPATCH-INTERVIEW]
-disclosure:
-  default: public
-  fields:
-    customer: private
 ---
 
 Review a parcel dispatch service and recommend changes to its retry policy.
@@ -229,13 +218,12 @@ attribution:
   actor: self
   involvement: [reviewed, advised]
 sources: [SOURCE-DISPATCH-INTERVIEW]
-disclosure: public
 ---
 
 I reviewed duplicate dispatches and recommended a unique key for each request.
 ```
 
-**Outcome** — The customer implemented the change. The figures have their own disclosure rule.
+**Outcome** — The customer implemented the change.
 
 ```markdown
 ---
@@ -247,9 +235,6 @@ attribution:
   actor: customer
   involvement: [advised]
 sources: [SOURCE-DISPATCH-INTERVIEW]
-disclosure:
-  default: restricted
-  instructions: The customer is confidential. Leave out its name.
 ---
 
 The customer added request keys and changed its retry schedule.
@@ -257,13 +242,13 @@ Duplicate dispatches fell from 18 to 3 per week over the next month.
 The effect of each change was never measured separately.
 ```
 
-A public CV could say “Reviewed duplicate dispatches and recommended a unique key for each request.” With permission for that interview the person could also describe the customer's two changes and the observed figures. Neither answer should claim the person implemented the change or that request keys alone caused the reduction.
+A CV could say “Reviewed duplicate dispatches and recommended a unique key for each request.” In an interview the person could also describe the customer's two changes and the observed figures. Neither answer should claim the person implemented the change or that request keys alone caused the reduction.
 
 ## Consumer responsibilities
 
 | Consumer | How it uses the same bank |
 | --- | --- |
-| CV writer | Turn job requirements into interview questions. Search all eligible knowledge, resolve context and cite the supporting records for each line. Keep Wordings, positioning, target-role tags, Reviews and CV approvals in the CV application. |
+| CV writer | Turn job requirements into interview questions. Search all current knowledge, resolve context and cite the supporting records for each line. Keep Wordings, positioning, target-role tags, Reviews and CV approvals in the CV application. |
 | Brag book | Group related work and results into achievements for a period. Count a shared team result once. |
 | Digital twin | Explain decisions from accounts and dated Perspectives. Distinguish the person's stated rationale from a possible explanation. |
 | Gap checker | Infer demonstrated proficiency, recency and breadth for a particular requirement. Preserve limits on experience. |
@@ -280,20 +265,20 @@ This design does not initiate a migration. A future migration should be reviewab
 | Bank v2 material | Proposed treatment |
 | --- | --- |
 | Role headings, profile Claims and fixed CV details | Reconcile duplicates against Role and Person fields. Keep conflicting values for review before choosing one. |
-| Projects and experience Claims | Distinguish Products, Projects and Engagements. Split independent assertions where ownership, context, disclosure or reuse differs. Keep aggregate counts and original accounts. |
+| Projects and experience Claims | Distinguish Products, Projects and Engagements. Split independent assertions where ownership, context or reuse differs. Keep aggregate counts and original accounts. |
 | Skill Claims | Extract Skill references, usage, knowledge and factual boundaries. Leave self-ratings out. |
 | Notes, imported evidence and Stories | Preserve originals as Sources where available. Keep references to imported material. Separate generated presentation from the person's account. |
 | Wordings, approval stamps, Setups and role targeting | Preserve the existing CV material in its application. An old Wording approval cannot confirm a newly split assertion. |
-| Visibility | Review the intended audiences. Preserve existing restrictions until the person confirms the new policy. |
+| Visibility | It says which output a fact suits, so it does not enter the bank. Use it to mark Wordings in the CV app. |
 
 Keep a mapping from each old ID to its successor records or fields. Preview ambiguous replacements for current consumers. Leave old Applications, sent Revisions and their citations intact. Never guess which of several successors an old citation meant.
 
 ### File contract decisions
 
-**Citations.** Use an immutable record ID and an optional dotted field path. For example, cite `PERSON` and `education.dispatch_course.issuer`. Contacts, languages, education, credentials, profiles and Skill usage use stable local keys. Keep a key through corrections and never recycle it. Reordering a map preserves citations. A removed key fails lookup. Cite a simple list as a whole. Disclosure and field evidence use the same paths.
+**Citations.** Use an immutable record ID and an optional dotted field path. For example, cite `PERSON` and `education.dispatch_course.issuer`. Contacts, languages, education, credentials, profiles and Skill usage use stable local keys. Keep a key through corrections and never recycle it. Reordering a map preserves citations. A removed key fails lookup. Cite a simple list as a whole. Field evidence uses the same paths.
 
 **Confirmation.** The [v1 hash](bank-v3-schemas.md#confirmation) covers the original record and field Source links. New supporting links may be added and undone. Removing or replacing a confirmed link requires fresh confirmation. The reader and writer verify the stamp. The CLI owns confirmation and its date.
 
 **Revision history.** A consumer may cite a data commit only when every input it used matches that commit, including supporting context. Otherwise it keeps a private snapshot of the exact inputs and their digest with the Revision. This includes untracked inputs. An unrelated local change does not force a snapshot. A corrected number in today's bank must never replace a historical input. Snapshot storage and verification belong to consumers in I6.
 
-Later milestones test ambiguous Roles, aggregate totals, changed Perspectives and historical corrections. The parcel bank already includes a private customer on a public Engagement.
+Later milestones test ambiguous Roles, aggregate totals, changed Perspectives and historical corrections.

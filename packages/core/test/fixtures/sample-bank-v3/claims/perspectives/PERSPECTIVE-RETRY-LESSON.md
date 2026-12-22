@@ -8,9 +8,8 @@ informed_by:
   - DECISION-REQUEST-KEY
 sources:
   - SOURCE-DISPATCH-INTERVIEW
-disclosure: public
 confirmed_at: 2026-01-15
-confirmation_hash: v1:c2042cee37805f55b0de56d211cf4c13f81575c062be302e089c5042e6af3d6b
+confirmation_hash: v1:a67c03c2a03167789f1304b535efeedc961f473dbf3766f304f2f1e2b9dbba08
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

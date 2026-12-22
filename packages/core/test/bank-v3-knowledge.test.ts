@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { v3 } from "../src/index.ts";
 import { confirmationHash } from "../src/bank-v3/confirmation.ts";
 
@@ -44,7 +44,6 @@ describe("checked evidence", () => {
       .toThrow(/usage.demo.role.*ROLE-LOST/);
     expect(() => v3.createKnowledge(entities.filter(e => e.frontmatter.kind !== "source"))).toThrow(/missing target SOURCE/);
     expect(() => withRecords(variant(project, { field_sources: { absent: [source] } }))).toThrow(/field_sources.absent/);
-    expect(() => withRecords(variant(engagement, { customer: undefined }))).toThrow(/disclosure.fields.customer/);
     expect(() => withRecords(variant(outcome, { examples: [outcome] }))).toThrow(/self-link/);
   });
 
@@ -169,66 +168,40 @@ describe("explicit validity dates", () => {
   });
 });
 
-describe("disclosure for a single intended use", () => {
-  const cv = { audience: "public", purpose: "CV for Example" };
-  const interview = { audience: "anonymous interview", purpose: "Practice session" };
-  const recommendation = { id: contribution, path: "body" };
-  const figures = { id: outcome, path: "body" };
-  const customer = { id: engagement, path: "customer" };
+describe("facts for a consumer", () => {
+  const contacts = { work: { channel: "email", value: "alex@example.test" } };
+  const checked = v3.readBankV3(join(import.meta.dirname, "fixtures/sample-bank-v3"));
 
-  it("requires a purpose and audience, hides private details and never exposes raw citations", async () => {
-    const ask = vi.fn(() => true);
-    await expect(bank.release([recommendation], { ...cv, audience: "" })).rejects.toThrow(/audience/);
-    await expect(bank.release([figures], { ...cv, purpose: "" })).rejects.toThrow(/purpose/);
-    expect(bank.checkDisclosure(customer, cv).status).toBe("denied");
-    expect(await bank.release([customer, { id: source, path: "body" }, { id: project }, { id: contribution, path: "project" },
-      { id: engagement, path: "id" }, { id: outcome, path: "disclosure.instructions" }], cv, ask)).toEqual([]);
-    expect(ask).not.toHaveBeenCalled();
+  it("returns every current fact, without Sources, links and the person's identity", () => {
+    const facts = v3.usableFacts(checked);
+    const value = (id: string, path: string) => facts.find(f => f.citation.id === id && f.path === path)?.value;
+    expect(value(contribution, "body")).toBe(bank.get(contribution).body);
+    expect(value(outcome, "body")).toContain("never measured separately");
+    expect(value(outcome, "attribution.actor")).toBe("customer");
+    expect(value(engagement, "customer")).toBe("Example Parcel Co");
+    expect(value("PERSON", "education.dispatch_course.course")).toBe("Routing systems");
+    expect(value("PERSON", "name")).toBeUndefined();
+    expect(value(contribution, "project")).toBeUndefined();
+    expect(facts.some(f => f.citation.id === source || /^(confirm|sources|field_sources)/.test(f.path))).toBe(false);
   });
 
-  it("allows a one-time exception only on explicit approval of the exact request", async () => {
-    expect(bank.checkDisclosure(figures, interview).status).toBe("requires-permission");
-    expect(await bank.release([figures], interview)).toEqual([]);
-    expect(await bank.release([figures], cv, () => false)).toEqual([]);
-    const ask = vi.fn(async (_request: v3.PermissionRequest) => true);
-    expect(await bank.release([figures], cv, ask)).toHaveLength(1);
-    expect(ask).toHaveBeenCalledWith({ ...cv, citation: figures, instructions: expect.stringContaining("confidential"),
-      confirmationHash: bank.get(outcome).frontmatter.confirmation_hash, value: bank.get(outcome).body });
-    expect(await bank.release([figures], cv)).toEqual([]);
+  it("leaves out facts that no longer apply", () => {
+    const old = { ...checked, knowledge: withRecords(variant(view, { valid_until: "2025-07" })) };
+    expect(v3.usableFacts(old).some(f => f.citation.id === view)).toBe(false);
   });
 
-  it("asks separately for a restricted leaf and never exports a Source locator", async () => {
-    const checked = withRecords(variant(source, { disclosure: "public", locator: "private-name.md" }),
-      variant(engagement, { disclosure: { default: "public", fields: {
-        customer: { default: "restricted", instructions: "Ask before naming" },
-      } } }));
-    expect(await checked.release([{ id: source, path: "locator" }, customer], cv)).toEqual([]);
-    const ask = vi.fn(() => true);
-    expect(await checked.release([customer], cv, ask)).toEqual([{ label: "[1]", value: "Example Parcel Co" }]);
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ instructions: "Ask before naming" }));
+  it("finds the person's identity and record IDs in text", () => {
+    const person = variant("PERSON", { contacts });
+    const entities = checked.entities.map(e => e.frontmatter.id === "PERSON" ? person : e);
+    const identity = v3.identifies({ ...checked, entities, knowledge: v3.createKnowledge(entities) });
+    for (const text of ["By alex  EXAMPLE", "Write to alex@example.test", "See " + role]) expect(identity(text)).toBe(true);
+    expect(identity("Reviewed duplicates for Example Parcel Co")).toBe(false);
   });
 
-  it("applies the closest field policy without exposing protected siblings", async () => {
-    const checked = withRecords(variant("PERSON", { disclosure: { default: "public", fields: {
-      education: "private", "education.dispatch_course.course": "public",
-    } } }));
-    const paths = ["education", "education.dispatch_course", "education.dispatch_course.issuer", "education.dispatch_course.course"];
-    expect(await checked.release(paths.map(path => ({ id: "PERSON", path })), cv)).toEqual([{ label: "[1]", value: "Routing systems" }]);
-  });
-
-  it("lets a synthetic consumer assemble both answers with the original actors and causal limits", async () => {
-    const citations = [recommendation, customer, figures];
-    async function answer(use: v3.IntendedUse, ask?: v3.AskUser) {
-      const facts = await bank.release(citations, use, ask);
-      return facts.map(f => f.value + " " + f.label).join("\n");
-    }
-    const publicText = await answer(cv);
-    const anonymous = await answer(interview, request => request.citation.id === outcome);
-    expect(publicText).toBe(bank.get(contribution).body + " [1]");
-    expect(anonymous).toBe(publicText + "\n" + bank.get(outcome).body + " [2]");
-    expect(anonymous).toContain("The customer added request keys");
-    expect(anonymous).toContain("18 to 3");
-    expect(anonymous).toContain("never measured separately");
-    for (const text of [publicText, anonymous]) expect(text).not.toMatch(/Example Parcel Co|I implemented|SOURCE-|OUTCOME-|\.md/);
+  it("finds records related to a query through their links", () => {
+    const related = v3.relatedTo(checked, "the workshops");
+    expect(related.has(skill)).toBe(true);
+    expect(related.has(contribution)).toBe(true);
+    expect(v3.relatedTo(checked, "of the and").size).toBe(0);
   });
 });

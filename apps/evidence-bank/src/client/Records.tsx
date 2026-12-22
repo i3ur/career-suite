@@ -36,7 +36,7 @@ function locationId() {
 function Detail({ record: r, revision, open, refresh }: { record: Item; revision: string; open: (id: string) => void; refresh: () => void }) {
   const [editing, edit] = useState(false);
   const [body, setBody] = useState(r.draft.body);
-  const [fields, setFields] = useState(() => Object.entries(r.draft.frontmatter).filter(([k]) => !["id", "kind", "disclosure"].includes(k))
+  const [fields, setFields] = useState(() => Object.entries(r.draft.frontmatter).filter(([k]) => !["id", "kind"].includes(k))
     .map(([key, value]) => ({ key, plain: typeof value === "string", text: typeof value === "string" ? value : pretty(value) })));
   const [preview, review] = useState<{ token: string; removing: boolean; details: { review: unknown; affected: string[]; context: unknown; sources: unknown } }>();
   const [error, fail] = useState("");
@@ -45,8 +45,7 @@ function Detail({ record: r, revision, open, refresh }: { record: Item; revision
     wait(true);
     fail("");
     try {
-      // The schema still needs disclosure until step 5 of ADR 0002. Keep it unchanged.
-      const frontmatter: Record<string, unknown> = { id: r.id, kind: r.kind, disclosure: r.draft.frontmatter.disclosure };
+      const frontmatter: Record<string, unknown> = { id: r.id, kind: r.kind };
       if (!removing) for (const { key, text, plain } of fields) {
         if (!text.trim()) continue;
         if (!key || Object.hasOwn(frontmatter, key)) throw new Error("Provide a unique field name.");
