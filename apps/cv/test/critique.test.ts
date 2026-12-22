@@ -148,6 +148,18 @@ describe("headline level (T1)", () => {
     expect(titleLevel("Game Developer C# (w/m/x)")).toBeUndefined();
   });
 
+  it("keeps the judge's T1 score for a lead applying to manage a technical team", () => {
+    const judged = allScores(2);
+    expect(applyLevelCheck(judged, "Game Technology Lead", "R&D Manager – Game Technology")).toEqual(judged);
+    expect(headlineAboveJob("Technical Lead", "Engineering Manager")).toBeUndefined();
+    expect(headlineAboveJob("Director of Engineering", "Engineering Manager")).toMatch(/above/);
+    expect(headlineAboveJob("Engineering Manager", "Senior Engineer")).toMatch(/above/);
+    expect(headlineAboveJob("Technical Lead", "Junior Project Manager")).toMatch(/above/);
+    expect(titleLevel("Junior Engineering Manager")).toBe(1);
+    expect(titleLevel("Senior Engineering Manager")).toBe(4);
+    expect(titleLevel("Principal Engineering Manager")).toBe(5);
+  });
+
   it("flags a headline above the job's level", () => {
     expect(headlineAboveJob("STAFF UNITY ENGINEER", "Senior Unity Developer - Core Game Tech")).toMatch(/above the job's level/);
     expect(headlineAboveJob("Unity Technical Lead", "Game Developer C# (w/m/x)")).toMatch(/above/);
