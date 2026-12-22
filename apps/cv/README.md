@@ -225,7 +225,7 @@ model = "claude-opus-5-5"
 effort = "high"
 ```
 
-Include only the tasks and settings you want to configure. Omitted values use the usual settings. Effort can be `low`, `medium`, or `high`. The built-in CV model is Opus. The writer and critique use high effort by default, and the editor, review, and evaluator use medium. The evaluator needs a model when you request it. Critique accepts Claude models.
+Include only the tasks and settings you want to configure. Omitted values use the usual settings. Effort can be `low`, `medium`, or `high`. The built-in CV model is Opus. The writer and critique use high effort by default, and the editor, review, and evaluator use medium. The evaluator needs a model when you request it. Every task accepts Claude and GPT models.
 
 `--model` and `--effort` override the file for one command. On `draft new` and `draft summary`, they apply to both the writer and editor. `CV_SUMMARY_MODEL` still takes precedence over the file for those two calls. `REVIEW_MODEL` still takes precedence for factual review and accepts Claude model IDs. The writer, editor, and critique use `REVIEW_MODEL` as a fallback when those tasks have no other model choice. For example, `npm run cv -- review JOB-… --effort high` uses the resolved review model with high effort.
 

@@ -1,7 +1,7 @@
 import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataFolder, findDataRoot } from "@career/core";
-import { GapError, isModelId, isStructuredModel, type ModelId, type StructuredModel } from "@career/gap-checker";
+import { GapError, isModelId, isStructuredModel, type StructuredModel } from "@career/gap-checker";
 import { parse } from "smol-toml";
 import { z } from "zod";
 
@@ -24,9 +24,7 @@ const fileSchema = z.strictObject({
       evaluator: settings.optional(),
     }).optional(),
     review: settings.optional(),
-    critique: settings.extend({
-      model: z.custom<ModelId>(isModelId, "Expected a supported Claude model ID").optional(),
-    }).optional(),
+    critique: settings.optional(),
   }).optional(),
 });
 
@@ -109,9 +107,6 @@ export function loadCvModelSettings(root = findDataRoot(), env = process.env) {
     if (!explicit.success) {
       const issue = explicit.error.issues[0]!;
       throw new GapError(`${String(issue.path[0])}: ${issue.message}.`, 400);
-    }
-    if (task === "cv.critique" && explicit.data.model !== undefined && !isModelId(explicit.data.model)) {
-      throw new GapError("cv.critique requires a supported Claude model ID.", 400);
     }
     const entry = tasks[task];
     const model = explicit.data.model

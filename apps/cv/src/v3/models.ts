@@ -82,6 +82,18 @@ function checkText(text: string, sensitive: (text: string) => boolean) {
   if (sensitive(text)) throw new GapError("Your name, contact details or a bank ID were found in a model input or output. Review the text.", 409);
 }
 
+const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+
+/** One entry per sentence. A sentence ends only before a space, so ".NET" stays whole. */
+export function splitSentences(text: string): string[] {
+  const parts: string[] = [];
+  for (const { segment } of segmenter.segment(text)) {
+    if (parts.length && !/\s$/.test(parts.at(-1)!)) parts[parts.length - 1] += segment;
+    else parts.push(segment);
+  }
+  return parts.map(part => part.trim()).filter(Boolean);
+}
+
 export async function writtenSummary(target: string, draft: CvDraft, body: CallBody, bank: Bank, deps: DraftDeps) {
   const ctx = callContext(target, "summary", draft, body, bank, deps);
   const job = ctx.p.source.job;
@@ -113,9 +125,8 @@ export async function writtenSummary(target: string, draft: CvDraft, body: CallB
     throw new GapError("Evidence or model settings changed before the Summary editor call. Retry.", 409);
   const second = await call(deps, ctx.settings[1]!, V3_EDITOR_INSTRUCTIONS,
     { ...jobInput, evidence: editFacts.map(({ label, fact }) => ({ label, ...fact })), summary: editorLines }, editorSchema);
-  const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
   const summary = second.output.summary.map(l => from(editFacts, l)).flatMap(l =>
-    [...sentences.segment(l.text)].map(({ segment }) => ({ text: segment.trim(), claims: l.claims })).filter(l => l.text));
+    splitSentences(l.text).map(text => ({ text, claims: l.claims })));
   if (!summary.length) throw new GapError("The Summary editor returned no supported lines.", 422);
   const latest = bankV3(deps);
   if (!latest || callContext(target, "summary", draft, body, latest, deps).scope !== ctx.scope)

@@ -107,7 +107,7 @@ test.each([
   ['[cv.summary.edtior]\neffort = "low"', /cv\.summary.*edtior/],
   ['[cv.review]\nmodel = "unknown"', /cv\.review\.model/],
   ['[cv.review]\neffort = "extreme"', /cv\.review\.effort/],
-  ['[cv.critique]\nmodel = "gpt-6.3-astra"', /cv\.critique\.model.*Claude/],
+  ['[cv.critique]\nmodel = "unknown"', /cv\.critique\.model/],
 ])("reports invalid model configuration %s", (toml, message) => {
   const root = dataRootOf(deps().cvsDir());
   writeFileSync(dataFolder(root).models, toml);
@@ -116,8 +116,9 @@ test.each([
 
 test("validates a one-off critique model and keeps its configured effort", () => {
   const root = dataRootOf(deps().cvsDir());
-  writeFileSync(dataFolder(root).models, '[cv.critique]\neffort = "low"\n');
+  writeFileSync(dataFolder(root).models, '[cv.critique]\nmodel = "gpt-6.3-astra"\neffort = "low"\n');
   const { resolve } = loadCvModelSettings(root, {});
-  expect(() => resolve("cv.critique", { model: "gpt-6.3-astra" })).toThrow("cv.critique requires a supported Claude model");
+  expect(resolve("cv.critique")).toEqual({ model: "gpt-6.3-astra", effort: "low" });
+  expect(() => resolve("cv.critique", { model: "unknown" })).toThrow("Expected a supported Claude or GPT model ID");
   expect(resolve("cv.critique", { model: "claude-sonnet-5-5" })).toEqual({ model: "claude-sonnet-5-5", effort: "low" });
 });

@@ -9,14 +9,14 @@
  * Prints per case: your rating, the rule score, the judge's own weighted
  * rating, and per part where you rated parts; then mean absolute error and
  * rank correlation. --save writes every critique as JSON. One model call per
- * case (GAP_MODE). Writes nothing in the data folder. Not part of `npm run check`.
+ * case (GPT through Codex CLI, Claude through GAP_MODE). Writes nothing in the data folder. Not part of `npm run check`.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { isModelId, type ModelId } from "@career/gap-checker";
+import { isStructuredModel } from "@career/gap-checker";
 import { critiqueCv, PART_WEIGHTS, PARTS, type Critique, type Part } from "../src/critique.ts";
 
 const { values } = parseArgs({
@@ -29,8 +29,8 @@ const { values } = parseArgs({
     synthetic: { type: "boolean", default: false },
   },
 });
-if (!isModelId(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
-const model: ModelId = values.model;
+if (!isStructuredModel(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
+const model = values.model;
 if (values.synthetic) {
   const { rehearse } = await import("./rehearse-v3.ts");
   await rehearse({ phase: "critique", model });

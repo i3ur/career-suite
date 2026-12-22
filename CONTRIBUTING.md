@@ -27,7 +27,7 @@ npm run --silent data-root -- --json
 
 Use the local web page (`npm start`) or ask Claude Code to run the steps through skills. PDF and DOCX export use LibreOffice (`soffice`) and poppler (`pdftotext`). [Claude Code](https://claude.com/claude-code)
 
-The fit check uses Claude. The CV writer, editor, evaluator and factual review also support GPT through the signed-in Codex CLI. Set their model and reasoning effort in your private `models.toml`. [CV model settings](apps/cv/README.md#choose-models-and-reasoning-effort)
+The fit check uses Claude. The CV writer, editor, evaluator, factual review and critique also support GPT through the signed-in Codex CLI. Set their model and reasoning effort in your private `models.toml`. [CV model settings](apps/cv/README.md#choose-models-and-reasoning-effort)
 
 ## Development
 

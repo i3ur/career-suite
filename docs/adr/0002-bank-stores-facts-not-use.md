@@ -1,6 +1,6 @@
 # 0002: The bank stores facts, and each app decides what suits its use
 
-Date: 2026-12-22. Status: accepted. The work is in progress (see Steps).
+Date: 2026-12-22. Status: accepted. All steps are done (see Steps).
 
 ## Goal
 
@@ -27,8 +27,8 @@ One step at a time. The user checks each result before the next step starts.
 - [x] 3. CV app: prompts, grants and the restricted-fact rules are gone. The Wording choice stays. Contact details print on every CV. The Summary names a Project or Product only when a line of the CV comes from it.
 - [x] 4. Other readers: the Gap Checker, the fit check, interview preparation and the Evidence Bank page use every current fact and ask for no permission. A fit saved with permission choices opens as stale.
 - [x] 5. Bank v3 format: `disclosure` is gone from the schemas, migration, sample bank and docs, and “public” from the v3 Judge prompt.
-- [ ] 6. Convert a new private copy of the bank. Mark the Wordings that do not suit a CV.
-- [ ] 7. Make one generic CV and one job CV from that copy, and check them with the user.
+- [x] 6. A new private copy of the bank uses the new format. The Wordings that do not suit a CV are marked, and “never done” and “not known” sentences are gone from its facts.
+- [x] 7. Make one generic CV and one job CV from that copy, and check them with the user.
 
 The switch from v2 to v3 is a separate decision after step 7.
 
