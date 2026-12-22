@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@career/core": "*"
+    "@career/core": "*",
+    "@career/gap-checker": "*"
   }
 }

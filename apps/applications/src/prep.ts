@@ -6,7 +6,9 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { readVersionedBank, requireV2, v3, cvFolder, dataFolder, dataRootOf, readJobs, v2, type Job } from "@career/core";
+import { readVersionedBank, requireV2, v3, cvFolder, dataFolder, dataRootOf, jobFit, readJobs, resultFolder, v2, type Job } from "@career/core";
+import { currentFit, evaluationBank } from "@career/gap-checker";
+import { renderPackV3, type Topic } from "./prep-v3.ts";
 import { cleanUrl, listJobFiles, roleFromJobFile } from "./scan.ts";
 import { findRow, readTracker, TrackerError, type TrackerRow } from "./tracker.ts";
 
@@ -291,14 +293,50 @@ const citeClaim = (record: BankRecord, bucket: Bucket) =>
 const citeBlocked = (record: BankRecord) =>
   `- \`${record.id}\` — ${first(record, "visibility") || "visibility-missing"} — not eligible for this company`;
 
-interface PackInput {
+interface HeadInput {
   row: TrackerRow;
   version: number;
   jobFile?: string;
   jdText?: string;
   companyDir: string;
+}
+
+interface PackInput extends HeadInput {
   records: Map<string, BankRecord>;
   job?: Job;
+}
+
+/** The pack's title, tracker lines and interview date. */
+function packHead({ row, version, jobFile, jdText, companyDir }: HeadInput, extra: string[] = []): string[] {
+  const slug = row.company_slug ?? "";
+  const company = row.company ?? "";
+  const role = row.role ?? "";
+  const when = row.next_event?.at || "unknown";
+  const companyRel = (path: string) => posix(relative(resolve(companyDir), resolve(path)));
+  const jdRel = jobFile ? companyRel(jobFile) : "";
+  const jdTextRel = jdText ? companyRel(jdText) : "";
+  let cvPath = row.file?.path ?? "";
+  if (cvPath.startsWith(`${slug}/`)) cvPath = cvPath.slice(slug.length + 1);
+  return [
+    `# Interview prep pack — ${company} — ${role}`,
+    "",
+    `- **pack_version:** ${version}`,
+    `- **row_id:** ${row.id ?? ""}`,
+    `- **company_slug:** ${slug}`,
+    `- **role:** ${role}`,
+    `- **tracker_status:** ${row.status ?? ""}`,
+    `- **next_event:** ${when}`,
+    `- **jd:** ${jdRel}`,
+    `- **jd_text:** ${jdTextRel}`,
+    `- **cv:** ${cvPath}`,
+    `- **accepted_cv:** ${acceptedCv(companyDir)}`,
+    ...extra,
+    "",
+    "## When",
+    "",
+    when,
+    "",
+  ];
 }
 
 export function renderPack({ row, version, jobFile, jdText, companyDir, records, job }: PackInput): string {
@@ -375,34 +413,15 @@ export function renderPack({ row, version, jobFile, jdText, companyDir, records,
     })
     .map((record) => `- \`${record.id}\` — ${first(record, "missing_competency")} — ${first(record, "question")}`);
 
-  const when = row.next_event?.at || "unknown";
-  const companyRel = (path: string) => posix(relative(resolve(companyDir), resolve(path)));
-  const jdRel = jobFile ? companyRel(jobFile) : "";
-  const jdTextRel = jdText ? companyRel(jdText) : "";
-  let cvPath = row.file?.path ?? "";
-  if (cvPath.startsWith(`${slug}/`)) cvPath = cvPath.slice(slug.length + 1);
+  const jdRel = jobFile ? posix(relative(resolve(companyDir), resolve(jobFile))) : "";
+  const jdTextRel = jdText ? posix(relative(resolve(companyDir), resolve(jdText))) : "";
   const profileLine = profileIds.map((id) => `\`${id}\``).join(", ") || "none";
 
   const lines: string[] = [
-    `# Interview prep pack — ${company} — ${role}`,
-    "",
-    `- **pack_version:** ${version}`,
-    `- **row_id:** ${row.id ?? ""}`,
-    `- **company_slug:** ${slug}`,
-    `- **role:** ${role}`,
-    `- **tracker_status:** ${row.status ?? ""}`,
-    `- **next_event:** ${when}`,
-    `- **jd:** ${jdRel}`,
-    `- **jd_text:** ${jdTextRel}`,
-    `- **cv:** ${cvPath}`,
-    `- **accepted_cv:** ${acceptedCv(companyDir)}`,
-    `- **positioning:** ${profileLine}`,
-    "- **iur:** IUR-41 pack. IUR-23 (interview preparation page) may consume this file later. This file is not that page.",
-    "",
-    "## When",
-    "",
-    when,
-    "",
+    ...packHead({ row, version, jobFile, jdText, companyDir }, [
+      `- **positioning:** ${profileLine}`,
+      "- **iur:** IUR-41 pack. IUR-23 (interview preparation page) may consume this file later. This file is not that page.",
+    ]),
     "## Sources",
     "",
     "Facts below are bank IDs. The accepted CV and JD are context. The CV is not a wording source.",
@@ -524,7 +543,7 @@ export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersio
     const jdText = readableMarkdownJd(jobFile, row.role ?? "");
     const job = savedJobFor(paths.jobs ?? dataFolder(dataRootOf(dir)).jobs, row, [jdText, jobFile]);
     const text = selected.format === v3.FORMAT
-      ? interviewPack(selected.bank, row)
+      ? interviewPack(selected.bank, { row, version, jobFile, jdText, companyDir }, dataRootOf(dir), job)
       : renderPack({ row, version, jobFile, jdText, companyDir, records: loadRecords(paths.bank), job });
     mkdirSync(packDir, { recursive: true });
     writeFileSync(join(packDir, "v" + version + ".md"), text, { flag: "wx", mode: 0o600 });
@@ -587,27 +606,19 @@ export function prepareRow(paths: PrepPaths, row: TrackerRow): PackResult & { re
   };
 }
 
-function answers(bank: v3.Snapshot) {
-  const facts = v3.usableFacts(bank);
-  const responses: string[] = [];
-  const notes: string[] = [];
-  for (const fact of facts) {
-    const { id } = fact.citation;
-    if (fact.path !== "body" || !["responsibility", "decision", "contribution", "outcome"].includes(fact.kind)) continue;
-    const field = (path: string) => facts.find(f => f.citation.id === id && f.path === path)?.value;
-    const actor = field("attribution.actor");
-    const involvement = field("attribution.involvement");
-    notes.push([id, "Sources " + fact.sources.join(", "), "Role context " + fact.context.role.status,
-      ...fact.context.role.ids, fact.validity].join(" · "));
-    if (!actor || !involvement || fact.validity !== "applicable") continue;
-    responses.push(["### " + fact.kind + " · " + actor, "My involvement · " + String(involvement), String(fact.value)].join("\n\n"));
-  }
-  return { responses, notes };
-}
-
-export function interviewPack(bank: v3.Snapshot, row: TrackerRow) {
-  const { responses, notes } = answers(bank);
-  return ["# Interview preparation · " + row.role, "## Private preparation",
-    "Check who did what before you speak.",
-    ...notes, "## Interview-ready answers", ...responses].join("\n\n") + "\n";
+/** A v3 pack: the job's requirements with the facts for each one. A current fit check chooses them, else shared words. */
+function interviewPack(bank: v3.Snapshot, input: HeadInput, dataRoot: string, job?: Job): string {
+  const topics: Topic[] = job
+    ? (job.requirements ?? [])
+        .map((r) => ({ section: r.need === "must" ? "Must-have" : "Nice-to-have", ref: r.id, text: r.requirement }))
+        .sort((a, b) => Number(a.section !== "Must-have") - Number(b.section !== "Must-have"))
+    : quoteSections(input.jdText).map(([section, text]) => ({ section, text }));
+  const source = job
+    ? `Requirements from the saved job \`jobs/${job.id}.md\`.`
+    : topics.length
+      ? "Requirements quoted from the job description. There is no saved job with a requirement list."
+      : "There is no saved job with a requirement list, and no requirements to quote from the job description.";
+  const fits = resultFolder(dataFolder(dataRoot).fits, 3);
+  const fit = job && currentFit(job.id, { fitsDir: () => fits }, evaluationBank(bank));
+  return renderPackV3({ head: packHead(input), bank, topics, source, fit: job && fit && jobFit(job, fit, []) });
 }

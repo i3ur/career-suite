@@ -17,9 +17,28 @@ A tracker row id. The dashboard writes it into `applications/<slug>/interview-pr
 
 ## Bank v3
 
-Check `npm run --silent bank -- stats --json`. For `evidence-bank/3`, run `npm run applications:prep -- init --row-id <id>`. Keep old packs intact. Use `--new-version` for fresh work. The saved pack contains private preparation and answers. Keep supporting IDs private. Never credit the person with a customer's decision or a team's implementation.
+Check `npm run --silent bank -- stats --json`. For `evidence-bank/3`, follow this section only. The remaining sections apply to v2.
 
-Keep unanswered questions outside the bank. Stop here for v3. The remaining instructions apply to v2.
+Rules:
+
+- The bank ids in the pack are for the user. Keep them out of anything said or sent.
+- Never credit the person with a customer's decision or a team's work. Each fact says who did it and what the person's part was.
+- Keep unanswered questions in the pack, not in the bank. A new fact goes through `bank-claim`.
+- Leave old packs, `accepted` and CV files in place.
+
+```
+- [ ] 1. Run `npm run --silent applications:prep -- init --row-id <id>` (`--new-version` for fresh work)
+- [ ] 2. Read the pack. If it has no requirement list, ask the user whether to save the job and make one (`job-reqs`), then run `init --new-version`
+- [ ] 3. Settle every `- [ ]` line under "Requirements and facts"
+- [ ] 4. Update "Gaps" and "Interview-ready answers" to match
+- [ ] 5. Report the pack path and the gaps
+```
+
+With a current fit check, the pack takes each requirement's facts and verdict from it, and the lines are already `[x]`. Without one, the pack only finds facts that share words with the requirement. A fit check calls a model, so ask the user before you run `job-fit`.
+
+To settle a line in step 3, search the bank for a better fact when the shown ones do not fit. Then remove the facts that do not fit and replace the status with `- [x] Strong`, `- [x] Partial` or `- [x] Gap`. "No match found" is not a gap until you have searched the bank, and "Words not found in the bank" shows where a possible match may hide one. A nice-to-have line with no fact is a talking point.
+
+Done when the pack has no `- [ ]` line, "Gaps" lists each Must-have marked Gap, and every story answers a requirement.
 
 ## Hard rules
 

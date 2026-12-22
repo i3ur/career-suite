@@ -36,7 +36,9 @@ A Fit saved before permissions were removed still opens. It shows as stale until
 
 ## Prepare an interview
 
-Run `npm run applications:prep -- init --row-id ROW --new-version` for a fresh pack. Existing packs remain intact. Private preparation keeps evidence references. Answers use every current statement with recorded attribution, so read them before you speak. The pack is private.
+Run `npm run applications:prep -- init --row-id ROW --new-version` for a fresh pack. Existing packs remain intact. The pack is private.
+
+The pack starts from the job's requirements. A current Fit names the facts for each one. Without a current Fit, the pack shows facts that share words with the requirement and asks you to check them. It then lists the gaps and tells each matching piece of work as a story: problem, goal, decision, work and result, with who did what. Facts that match no requirement stay out. Making a pack calls no model.
 
 Self Education has no direct bank reader. Historical CV and application files stay in place. In a synthetic v3 root, the CV app supports agent and Fit selection, generic Setups, Summary, Review, approval, export and learning. The evidence record belongs to the approved Revision. See the [CV rehearsal commands](../../apps/cv/README.md#isolated-migration-and-verification).
 

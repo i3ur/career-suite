@@ -118,6 +118,8 @@ test("interview answers keep attribution and rationale in new packs without touc
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "v1.md"), "old");
   const row = { id: "acme::lead-example", company_slug: "acme", company: "Acme", role: "Lead Example", status: "interview" };
+  mkdirSync(join(applications, "acme/job"));
+  writeFileSync(join(applications, "acme/job/Lead Example at Acme.md"), "Lead Example\n\n## Requirements\n\n- Fix duplicate dispatches\n");
   const tracker = JSON.stringify({ version: 2, rows: [row] });
   writeFileSync(join(applications, "tracker.json"), tracker);
   const result = packForRowId({ applications, bank: dir }, row.id, "init", { newVersion: true });
