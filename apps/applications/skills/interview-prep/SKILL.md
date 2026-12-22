@@ -38,7 +38,9 @@ With a current fit check, the pack takes each requirement's facts and verdict fr
 
 To settle a line in step 3, search the bank for a better fact when the shown ones do not fit. Then remove the facts that do not fit and replace the status with `- [x] Strong`, `- [x] Partial` or `- [x] Gap`. "No match found" is not a gap until you have searched the bank, and "Words not found in the bank" shows where a possible match may hide one. A nice-to-have line with no fact is a talking point.
 
-Done when the pack has no `- [ ]` line, "Gaps" lists each Must-have marked Gap, and every story answers a requirement.
+"Duties to expect questions about" lists the saved job's duties, which no check rates. Name the ones the bank has no fact for when you report the gaps.
+
+Done when the pack has no `- [ ]` line, "Gaps" lists each Must-have marked Gap or Partial, and every story answers a requirement.
 
 ## Hard rules
 

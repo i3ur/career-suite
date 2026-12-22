@@ -137,12 +137,63 @@ describe("Bank v3 interview pack", () => {
     // The fit says gap, though a course shares the word.
     expect(under(current, "R2")).not.toContain("PERSON");
     expect(section(current, "Gaps")).toContain("R2 · Routing — gap");
+    expect(section(current, "Gaps")).not.toContain("Partly covered");
     expect(current).not.toContain("- [ ]");
 
     save("lead", [{ id: "R1", requirement: "Prevent duplicate parcel dispatches", need: "must" }]);
     const stale = pack("lead");
     expect(stale).toContain("The fit check is out of date");
     expect(under(stale, "R1")).toContain("Possible match");
+  });
+
+  it("names partly covered must-haves next to the gaps, with the reason", () => {
+    const { root, bank, save, pack } = setup();
+    const job = save("lead", [
+      { id: "R1", requirement: "Prevent duplicate dispatches", need: "must" },
+      { id: "R2", requirement: "Routing", need: "nice" },
+    ]);
+    writeFit({
+      id: fitId(job.id), job: job.id, checked: "2026-10-02", summary: "Fine",
+      input: { requirements: requirementDigest(job), evidence: digest(evaluationBank(v3.readBankV3(bank)).facts) },
+      lines: ["R1", "R2"].map((ref) => ({ ref, verdict: "partial" as const, claims: [], citations: [{ id: "RESPONSIBILITY-AUDIT" }], reasoning: `Only a part of ${ref}.` })),
+    }, join(root, "fits", "v3"));
+    const gaps = section(pack("lead"), "Gaps");
+    expect(gaps).toContain("Partly covered, prepare an honest answer:");
+    expect(gaps).toContain("R1 · Prevent duplicate dispatches — Only a part of R1.");
+    expect(gaps).not.toContain("R2");
+  });
+
+  it("shows the saved job's duties, and no such section without them", () => {
+    const { root, save, pack } = setup();
+    const job = save("lead", [{ id: "R1", requirement: "Prevent duplicate dispatches", need: "must" }]);
+    expect(pack("lead")).not.toContain("Duties to expect");
+    writeJob({ ...job, duties: ["Second-level support"] }, join(root, "jobs"));
+    expect(section(pack("lead"), "Duties to expect questions about")).toContain("- Second-level support");
+  });
+
+  it("keeps a story short when a fact has many links, and tells no fact twice", () => {
+    const { bank, save, pack } = setup();
+    const base = v3.unstamped(v3.readBankV3(bank).knowledge.get("CONTRIBUTION-RETRY-REVIEW"));
+    const create = Array.from({ length: 9 }, (_, i) => {
+      const copy = structuredClone(base);
+      copy.frontmatter.id = `CONTRIBUTION-EXTRA-${i}`;
+      copy.body = `Extra parcel work number ${i}${i === 8 ? " for zebras" : ""}.`;
+      return copy;
+    });
+    const input = { create };
+    v3.applyProposal(bank, input, v3.previewProposal(bank, input).token, true);
+    save("lead", [
+      { id: "R1", requirement: "Timeout", need: "must" },
+      { id: "R2", requirement: "Zebra", need: "must" },
+    ]);
+    const answers = section(pack("lead"), "Interview-ready answers");
+    const told = answers.split(/^### /m).slice(1);
+    expect(told).toHaveLength(2);
+    for (const story of told) expect(story.match(/^- \*\*/gm)!.length).toBeLessThanOrEqual(6);
+    expect(answers).toMatch(/more linked facts? in the bank not shown/);
+    expect(answers).toMatch(/See also: Story 1/);
+    const facts = answers.match(/^- \*\*.*$/gm)!;
+    expect(new Set(facts).size).toBe(facts.length);
   });
 
   it("chooses no facts when the job has no requirements", () => {

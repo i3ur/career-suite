@@ -18,9 +18,14 @@ type Unit = { id: string; path?: string; text: string; search: string };
 type Match = { status: FitVerdict | "possible" | "none"; units: Unit[]; more: number; missing?: string[]; reasoning?: string };
 
 const MAX_MATCHES = 5;
-/** Unchecked matches that start a story, per requirement: the rest wait until someone checks them. */
-const STORY_MATCHES = 2;
+/** Stories each requirement may start: the other facts stay under the requirement. */
+const STORIES_PER_REQUIREMENT = 2;
+/** A story is one answer, so it has room for few facts: at most this many, and two of each kind besides the first. */
+const MAX_STORY_FACTS = 6;
+const MAX_PER_KIND = 2;
 const STORY_KINDS = ["problem", "objective", "responsibility", "decision", "contribution", "outcome"] as const;
+/** What an answer needs most, after the fact it starts from. */
+const STORY_NEEDS: readonly string[] = ["outcome", "problem", "decision", "objective", "contribution", "responsibility"];
 const STORY_LABELS: Record<(typeof STORY_KINDS)[number], string> = {
   problem: "Problem", objective: "Goal", responsibility: "Responsibility",
   decision: "Decision", contribution: "Work", outcome: "Result",
@@ -140,44 +145,71 @@ function factLine(bank: v3.Snapshot, unit: Unit): string {
 }
 
 /**
- * The Claims that tell one story with this one: its direct links, then what
- * those build on and the results they led to. It stops there, because one
- * problem or goal can join a whole project.
+ * The Claims that could tell one story with this one, nearest first: its direct
+ * links, then what those build on and the results they led to. It stops there,
+ * because one problem or goal can join a whole project.
  */
-function storyOf(bank: v3.Snapshot, id: string): string[] {
+function linkedClaims(bank: v3.Snapshot, id: string): { near: string[]; far: string[] } {
   const inStory = (other: string) =>
-    (STORY_KINDS as readonly string[]).includes(bank.knowledge.get(other).frontmatter.kind) &&
-    bank.knowledge.cite({ id: other }).validity !== "inactive";
+    (STORY_KINDS as readonly string[]).includes(kindOf(bank, other)) && bank.knowledge.cite({ id: other }).validity !== "inactive";
   const to = (from: string) => bank.knowledge.linksFrom(from).map((link) => link.to).filter(inStory);
   const from = (target: string) => bank.knowledge.linksTo(target).map((link) => link.from).filter(inStory);
-  const near = [...to(id), ...from(id)];
-  const results = near.flatMap(from).filter((other) => bank.knowledge.get(other).frontmatter.kind === "outcome");
-  return [...new Set([id, ...near, ...near.flatMap(to), ...results])];
+  const near = new Set([...to(id), ...from(id)]);
+  near.delete(id);
+  const far = new Set([...near].flatMap((other) => [...to(other), ...from(other).filter((x) => kindOf(bank, x) === "outcome")]));
+  far.delete(id);
+  return { near: [...near], far: [...far].filter((other) => !near.has(other)) };
+}
+
+const kindOf = (bank: v3.Snapshot, id: string): string => bank.knowledge.get(id).frontmatter.kind;
+
+type Story = { members: string[]; more: number; seeAlso: Set<number> };
+
+/** One answer around a fact: that fact and the linked ones it needs most. Facts another story tells are only pointed to. */
+function storyOf(bank: v3.Snapshot, lead: string, told: Story[]): Story {
+  const { near, far } = linkedClaims(bank, lead);
+  const members = [lead];
+  const seeAlso = new Set<number>();
+  const perKind = new Map<string, number>();
+  let more = 0;
+  const byNeed = (ids: string[]) => [...ids].sort((a, b) => STORY_NEEDS.indexOf(kindOf(bank, a)) - STORY_NEEDS.indexOf(kindOf(bank, b)));
+  for (const id of [...byNeed(near), ...byNeed(far)]) {
+    const teller = told.findIndex((story) => story.members.includes(id));
+    if (teller >= 0) {
+      if (near.includes(id)) seeAlso.add(teller + 1);
+      continue;
+    }
+    const kind = kindOf(bank, id);
+    const count = perKind.get(kind) ?? 0;
+    if (members.length >= MAX_STORY_FACTS || count >= MAX_PER_KIND) {
+      more++;
+      continue;
+    }
+    perKind.set(kind, count + 1);
+    members.push(id);
+  }
+  return { members, more, seeAlso };
 }
 
 function stories(bank: v3.Snapshot, matches: { topic: Topic; match: Match }[]): string[] {
-  const reasons = new Map<string, Set<string>>();
-  for (const { topic, match } of matches) {
-    for (const { id } of match.status === "possible" ? match.units.slice(0, STORY_MATCHES) : match.units) {
-      if (!(STORY_KINDS as readonly string[]).includes(bank.knowledge.get(id).frontmatter.kind)) continue;
-      if (!reasons.has(id)) reasons.set(id, new Set());
-      reasons.get(id)!.add(topic.text);
+  const told: Story[] = [];
+  const cited = matches.map(({ topic, match }) => ({
+    topic,
+    // Unchecked matches past the first ones are too weak to start or join a story.
+    ids: (match.status === "possible" ? match.units.slice(0, STORIES_PER_REQUIREMENT) : match.units)
+      .map(({ id }) => id)
+      .filter((id) => (STORY_KINDS as readonly string[]).includes(kindOf(bank, id))),
+  }));
+  for (const { ids } of cited) {
+    for (const id of ids) {
+      if (told.filter(({ members }) => ids.some((other) => members.includes(other))).length >= STORIES_PER_REQUIREMENT) break;
+      if (!told.some(({ members }) => members.includes(id))) told.push(storyOf(bank, id, told));
     }
   }
-  // Work on the same problem or goal is one story, told once.
-  const told: Set<string>[] = [];
-  for (const lead of reasons.keys()) {
-    if (told.some((story) => story.has(lead))) continue;
-    const members = storyOf(bank, lead);
-    const same = told.find((story) => members.some((id) => story.has(id)));
-    if (same) for (const id of members) same.add(id);
-    else told.push(new Set(members));
-  }
   const out: string[] = [];
-  for (const [index, story] of told.entries()) {
-    const members = [...story];
-    const requirements = new Set(members.flatMap((id) => [...(reasons.get(id) ?? [])]));
-    out.push(`### Story ${index + 1}`, "", `For: ${[...requirements].map(flat).join(" / ")}`, "");
+  for (const [index, { members, more, seeAlso }] of told.entries()) {
+    const requirements = new Set(cited.filter(({ ids }) => ids.some((id) => members.includes(id))).map(({ topic }) => flat(topic.text)));
+    out.push(`### Story ${index + 1}`, "", `For: ${[...requirements].join(" / ")}`, "");
     const places = [...new Set(members.map((id) => where(bank, id)).filter(Boolean))];
     if (places.length) out.push(places.join(" / "), "");
     for (const kind of STORY_KINDS) {
@@ -188,6 +220,8 @@ function stories(bank: v3.Snapshot, matches: { topic: Topic; match: Match }[]): 
         out.push(`- **${STORY_LABELS[kind]}:** ${flat(entity.body)}${notes ? ` (${notes})` : ""}`);
       }
     }
+    if (seeAlso.size) out.push(`- See also: ${[...seeAlso].sort((a, b) => a - b).map((n) => `Story ${n}`).join(", ")}.`);
+    if (more) out.push(`- ${more} more linked fact${more === 1 ? "" : "s"} in the bank not shown.`);
     out.push("");
   }
   return out;
@@ -210,10 +244,12 @@ export interface PackV3Input {
   topics: Topic[];
   /** Where the topics come from. */
   source: string;
+  /** The saved job's duties. The fit check does not rate them. */
+  duties?: string[];
   fit?: JobFit;
 }
 
-export function renderPackV3({ head, bank, topics, source, fit }: PackV3Input): string {
+export function renderPackV3({ head, bank, topics, source, duties = [], fit }: PackV3Input): string {
   const current = fit && !fit.stale ? fit : undefined;
   const rows = new Map(current?.rows.map((row) => [row.ref, row]));
   const all = units(bank);
@@ -237,7 +273,7 @@ export function renderPackV3({ head, bank, topics, source, fit }: PackV3Input): 
 
   const basis = current
     ? `Facts come from the fit check of ${current.checked}.`
-    : `${fit ? "The fit check is out of date" : "This job has no fit check for this bank"}, so facts were found by shared words. Check each one. Stories start from the ${STORY_MATCHES} best matches of each requirement.`;
+    : `${fit ? "The fit check is out of date" : "This job has no fit check for this bank"}, so facts were found by shared words. Check each one. Stories start from the ${STORIES_PER_REQUIREMENT} best matches of each requirement.`;
   const lines = [...head, "## Private preparation", "", "Bank ids are for you. Do not say or send them. Check who did what before you speak.", "",
     "## Requirements and facts", "", source, ""];
   if (topics.length) lines.push(basis, "");
@@ -252,12 +288,23 @@ export function renderPackV3({ head, bank, topics, source, fit }: PackV3Input): 
     lines.push("");
   }
 
+  if (duties.length) {
+    lines.push("## Duties to expect questions about", "", "From the saved job. No facts were looked up for these, and the fit check does not rate them.", "",
+      ...duties.map((duty) => `- ${flat(duty)}`), "");
+  }
+
   const open = matches.filter(({ match: m }) => m.status === "gap" || m.status === "none");
+  const partial = matches.filter(({ topic, match: m }) => m.status === "partial" && !isNice(topic));
+  const label = (topic: Topic) => `- ${topic.ref ? `${topic.ref} · ` : ""}${flat(topic.text)}`;
   const openLine = ({ topic, match: m }: (typeof matches)[number]) =>
-    `- ${topic.ref ? `${topic.ref} · ` : ""}${flat(topic.text)} — ${m.status === "gap" ? "gap" : "no match found, please check"}`;
+    `${label(topic)} — ${m.status === "gap" ? "gap" : "no match found, please check"}`;
   const must = open.filter(({ topic }) => !isNice(topic));
   const nice = open.filter(({ topic }) => isNice(topic));
   lines.push("## Gaps", "", ...(must.length ? must.map(openLine) : ["- none"]), "");
+  if (partial.length) {
+    lines.push("Partly covered, prepare an honest answer:", "",
+      ...partial.map(({ topic, match: m }) => `${label(topic)}${m.reasoning ? ` — ${flat(m.reasoning)}` : ""}`), "");
+  }
   if (nice.length) lines.push("Nice-to-have, only talking points:", "", ...nice.map(openLine), "");
 
   const told = stories(bank, matches);

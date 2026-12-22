@@ -620,5 +620,5 @@ function interviewPack(bank: v3.Snapshot, input: HeadInput, dataRoot: string, jo
       : "There is no saved job with a requirement list, and no requirements to quote from the job description.";
   const fits = resultFolder(dataFolder(dataRoot).fits, 3);
   const fit = job && currentFit(job.id, { fitsDir: () => fits }, evaluationBank(bank));
-  return renderPackV3({ head: packHead(input), bank, topics, source, fit: job && fit && jobFit(job, fit, []) });
+  return renderPackV3({ head: packHead(input), bank, topics, source, duties: job?.duties, fit: job && fit && jobFit(job, fit, []) });
 }
