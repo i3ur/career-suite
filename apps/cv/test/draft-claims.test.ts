@@ -74,7 +74,7 @@ test("claim add: only on the user's say-so, only approved CV-eligible Claims, st
   expect((await cv(d, "review", job.id, "--json")).json().review.code).toEqual([]);
 
   // Drafting again keeps it.
-  const again = (await cv(d, "draft", "new", job.id, "--replace", "--json")).json();
+  const again = (await cv(d, "draft", "new", job.id, "--replace", "--revision", "3", "--json")).json();
   expect(again.draft.added).toEqual(["CLM-ACME-EMBED-01"]);
   expect(again.draft.roles[0].bullets.map((b: { claims: string[] }) => b.claims[0])).toContain("CLM-ACME-EMBED-01");
 

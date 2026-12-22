@@ -4,6 +4,8 @@ import { GapError } from "@career/gap-checker";
 import type { DraftDeps } from "./draft.ts";
 import type { SentDeps } from "./lifecycle.ts";
 import type { LearnResponse } from "./view.ts";
+import { bankV3 } from "./v3/store.ts";
+import { decideLearnV3, listLearnV3 } from "./v3/learn.ts";
 
 /**
  * Learn from sent CVs (roadmap 1.9): the wordings you improved by hand on two
@@ -19,11 +21,15 @@ function proposals(deps: LearnDeps): LearnProposal[] {
 }
 
 export function listLearn(deps: LearnDeps): LearnResponse {
+  const bank = bankV3(deps);
+  if (bank) return listLearnV3(bank, deps);
   return { proposals: proposals(deps) };
 }
 
 /** Accepts or declines one open proposal; returns the proposals left and what changed. */
 export function decideLearn(id: string, decision: "accept" | "decline", deps: LearnDeps): LearnResponse {
+  const bank = bankV3(deps);
+  if (bank) return decideLearnV3(id, decision, bank, deps);
   const p = proposals(deps).find((x) => x.id === id);
   if (!p) throw new GapError(`No open proposal ${id}.`, 404);
   const today = deps.today();

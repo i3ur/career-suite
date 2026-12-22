@@ -19,7 +19,7 @@ function claimLookup(bank: GapBank): (id: string) => CitedClaim {
 export function fitView(job: Job, fit: Fit, gaps: Gap[], bank: GapBank): FitView {
   const claim = claimLookup(bank);
   const { rows, ...rest } = jobFit(job, fit, gaps);
-  return {
+  const result = {
     ...rest,
     rows: rows.map((r) => ({ ...r, claims: r.citations?.map(c => {
       const id = [c.id, c.path].filter(Boolean).join(".");
@@ -29,6 +29,9 @@ export function fitView(job: Job, fit: Fit, gaps: Gap[], bank: GapBank): FitView
     }) ?? r.claims.map(claim) })),
     cvClaims: fitClaims(fit).map(claim),
   };
+  if (fit.input) result.cvClaims = [...new Map(result.rows.filter(r => r.verdict !== "gap")
+    .flatMap(r => r.claims.filter(c => !c.missing).map(c => [c.id, c] as const))).values()];
+  return result;
 }
 
 export function jobSummary(job: Job, fit: Fit | undefined): JobSummary {

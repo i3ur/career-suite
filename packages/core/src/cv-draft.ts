@@ -61,6 +61,7 @@ export type DraftProject = {
   name: string;
   /** "2025–Present", or "". */
   dates: string;
+  claims?: string[];
   bullets: DraftLine[];
 };
 
@@ -96,6 +97,8 @@ export type CvDraft = {
    */
   headline: string;
   descriptor: string;
+  headlineCitations?: string[];
+  descriptorCitations?: string[];
   /** Prints the relocation line (the job needs a move). */
   relocation: boolean;
   revision: number;
@@ -581,18 +584,19 @@ export function parseLine(raw: string): DraftLine {
  * the condensed Roles become one `**Earlier roles:** …` line at the end of the
  * experience. The draft file keeps each Role's heading, so it reads back.
  */
-export function draftToMarkdown(draft: CvDraft, options: { printed?: boolean } = {}): string {
+export function draftToMarkdown(draft: CvDraft, options: { printed?: boolean; omitEmpty?: boolean } = {}): string {
   const [name, ...rest] = draft.header;
   const out: string[] = [];
   if (name) out.push(`# ${cite(name)}`);
   out.push(...rest.map((l) => cite(l)));
   const section = (key: Exclude<LineSection, "header">, bullets = false) => {
+    if (options.omitEmpty && !draft[key].length) return;
     out.push("", `## ${HEADINGS[key]}`, "");
     out.push(...draft[key].map((l) => cite(l, bullets)));
   };
   section("summary");
   section("skills", true);
-  out.push("", `## ${EXPERIENCE}`);
+  if (!options.omitEmpty || draft.roles.length) out.push("", `## ${EXPERIENCE}`);
   const condensed = new Set(options.printed ? (draft.condensed ?? []) : []);
   for (const r of draft.roles) {
     if (condensed.has(r.role)) continue;

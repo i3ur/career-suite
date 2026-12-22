@@ -109,7 +109,7 @@ The same rule applies to totals. Suppose Alex later confirms nine audits and des
 
 **Context travels through links. Permission stays with the detail.** The customer name is private on the [Engagement](../../packages/core/test/fixtures/sample-bank-v3/engagements/ENGAGEMENT-DISPATCH.md). The recommendation is public. The Outcome carries a restriction on its entire body. This lets a writer describe the work without exposing the customer or the results.
 
-Every record, including each Source, needs an explicit disclosure policy. A collector can suggest public. The person confirms the choice. Private details stay internal. For each restricted use, show the person the exact value, instructions, audience and purpose and obtain explicit permission for that use. Silence means omit it.
+Every record, including each Source, needs an explicit disclosure policy. A collector can suggest public. The person confirms the choice. Restrict a fact because it is sensitive, and give that reason. Leave the choice of document to each application. Private details stay internal. For each restricted use, show the person the exact value, instructions, audience and purpose and obtain explicit permission for that use. Silence means omit it.
 
 Now rewrite the opening line for two audiences.
 

@@ -34,6 +34,7 @@ export async function generateStructured<S extends z.ZodType>(options: {
   schema: S;
   model: StructuredModel;
   effort?: "low" | "medium" | "high";
+  retry?: boolean;
 }): Promise<StructuredResult<z.infer<S>>> {
   if (!isStructuredModel(options.model)) throw new Error("Unknown structured model");
   const effort = options.effort ?? "medium";
@@ -75,5 +76,5 @@ export async function generateStructured<S extends z.ZodType>(options: {
       usage: { inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens },
     };
   };
-  return once().catch((e: unknown) => (isStructuredOutputFailure(e) ? once() : Promise.reject(e)));
+  return once().catch((e: unknown) => (options.retry !== false && isStructuredOutputFailure(e) ? once() : Promise.reject(e)));
 }

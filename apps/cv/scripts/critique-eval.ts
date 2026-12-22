@@ -26,10 +26,16 @@ const { values } = parseArgs({
     jobs: { type: "string", default: "3" },
     save: { type: "string" },
     "career-tracker": { type: "string", default: join(homedir(), "work", "career-tracker") },
+    synthetic: { type: "boolean", default: false },
   },
 });
 if (!isModelId(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
 const model: ModelId = values.model;
+if (values.synthetic) {
+  const { rehearse } = await import("./rehearse-v3.ts");
+  await rehearse({ phase: "critique", model });
+  process.exit(process.exitCode ?? 0);
+}
 const evals = join(values["career-tracker"]!, "evals");
 
 type Case = { id: string; cv: string; posting: string; rating: number; comment: string; sections?: Partial<Record<Part, number>> };

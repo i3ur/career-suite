@@ -5,6 +5,7 @@ import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, 
 import { api, CV_BASE } from "./api.ts";
 import { DraftPage } from "./DraftPage.tsx";
 import { LearnPage } from "./LearnPage.tsx";
+import { MaterialPage } from "./MaterialPage.tsx";
 
 /**
  * CV at /cv: job intake (save a posting) and the fit view of a
@@ -192,7 +193,7 @@ function JobList() {
           />
         )}
       </Section>
-      {data?.limited ? <Message tone="warn">Bank v3 supports job checks. CV editing and learning become available in I6.</Message> : <>
+      {data?.v3 && <p><a href={`${CV_BASE}/material`}>Manage CV Wordings and Setups</a></p>}
       <Section title="Learn from sent CVs">
         <p className="cv-muted">
           Wordings you improved by hand on sent CVs, proposed as the Claims' new defaults. <a href={`${CV_BASE}/learn`}>Open the proposals</a>
@@ -201,7 +202,7 @@ function JobList() {
       <Section title="Generic CVs">
         <p className="cv-muted">A CV for no job in particular, from a saved setup: its Claims and its headline.</p>
         {setups && <SetupTable setups={setups.setups} />}
-      </Section></>}
+      </Section>
     </Page>
   );
 }
@@ -370,7 +371,6 @@ function JobPage({ id }: { id: string }) {
             </p>
             <FitTable fit={fit} />
           </Section>
-          {view.limited ? <Message tone="warn">V3 CV drafting is unavailable until I6.</Message> : <>
           <Section title="CV draft">
             <Card>
               {view.draft ? (
@@ -379,19 +379,21 @@ function JobPage({ id }: { id: string }) {
                   {view.draft.fit !== fit.checked && <Badge tone="warn">fit checked again since</Badge>}
                 </p>
               ) : (
-                <p className="cv-muted">No draft yet. A draft uses only the Claims below, plus your name, contact, education, languages and role headings.</p>
+                <p className="cv-muted">{view.v3 ? "No Draft yet. The page selects approved Wordings using this Fit." :
+                  "No draft yet. A draft uses only the Claims below, plus your name, contact, education, languages and role headings."}</p>
               )}
               <Button variant="primary" href={`${CV_BASE}/${job.id}/draft`}>
                 {view.draft ? "Open the draft" : "Draft a CV"}
               </Button>
             </Card>
           </Section>
-          <Section title="Claims a CV for this job may use">
+          <Section title={view.v3 ? "Fit evidence" : "Claims a CV for this job may use"}>
             <Card>
-              <p className="cv-muted">Every Claim a strong or partial line cites. A job CV uses only these.</p>
+              <p className="cv-muted">{view.v3 ? "Evidence cited by strong and partial Fit results." :
+                "Every Claim a strong or partial line cites. A job CV uses only these."}</p>
               <Claims claims={fit.cvClaims} />
             </Card>
-          </Section></>}
+          </Section>
         </>
       )}
       <Section title="Posting">
@@ -419,6 +421,8 @@ export function CvApp({ pathname }: { pathname: string }) {
   const draft = draftJobFromPath(pathname);
   const page = /^\/cv\/learn\/?$/.test(pathname) ? (
     <LearnPage />
+  ) : /^\/cv\/material\/?$/.test(pathname) ? (
+    <MaterialPage />
   ) : draft ? (
     <DraftPage id={draft} />
   ) : id ? (

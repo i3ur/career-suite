@@ -61,7 +61,7 @@ test("the jobs commands the table names exist in npm run jobs", () => {
   for (const c of JOBS_COMMANDS) expect(jobsCli).toContain(`npm run ${c.name.replace(" ", " -- ")} `);
 });
 
-test("only claim add, approve, sent and learn accept/decline are the user's, and each one writes", () => {
-  expect(COMMANDS.filter((c) => c.user).map((c) => c.name)).toEqual(["claim add", "approve", "sent", "learn accept", "learn decline"]);
+test("user decisions require confirmation and write", () => {
+  expect(COMMANDS.filter((c) => c.user).map((c) => c.name)).toEqual(["setup apply", "wording approve", "wording use", "claim add", "approve", "sent", "learn accept", "learn decline"]);
   expect(COMMANDS.filter((c) => c.user && !c.writes)).toEqual([]);
 });

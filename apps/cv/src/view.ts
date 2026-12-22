@@ -1,4 +1,4 @@
-import type { FitCounts, FitVerdict, CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal, ReviewFinding } from "@career/core";
+import type { v3, FitCounts, FitVerdict, CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal, ReviewFinding } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -52,6 +52,7 @@ export type JobSummary = {
 
 export type JobView = {
   limited?: boolean;
+  v3?: true;
   job: JobSummary & { posting: string };
   fit?: FitView;
   /** The job's CV draft, if there is one. */
@@ -61,6 +62,7 @@ export type JobView = {
 /** A Claim as the draft editor shows it. */
 export type DraftClaim = {
   id: string;
+  citation?: v3.Citation;
   /** Its first wording, else its statement: what a new line from it says. */
   text: string;
   wordings: string[];
@@ -79,6 +81,12 @@ export type DraftClaim = {
 };
 
 export type DraftView = {
+  v3?: true;
+  reviewStale?: true;
+  reviewDigest?: string;
+  exportBlocked?: string;
+  revisionToken?: string;
+  availableWordings?: { id: string; text: string; claims: string[]; section: string; role?: string; project?: string }[];
   draft: CvDraft;
   issues: DraftIssue[];
   /** Every Claim the draft cites or may cite, by id. */
@@ -102,7 +110,7 @@ export type DraftView = {
 };
 
 /** An approved revision as the page lists it (its draft copy stays on the server). */
-export type VersionSummary = Omit<CvVersion, "draft">;
+export type VersionSummary = Omit<CvVersion, "draft"> & { v3?: true; legacy?: true; exported?: boolean; damaged?: boolean };
 
 /** A generic CV setup and its draft, if any (roadmap 1.7). */
 export type SetupSummary = {
@@ -115,7 +123,7 @@ export type SetupSummary = {
   draft?: { revision: number; edited: string };
 };
 
-export type SetupsResponse = { setups: SetupSummary[] };
+export type SetupsResponse = { setups: SetupSummary[]; v3?: true };
 
 /** A CV template the renderer offers (tools/cv-render). */
 export type CvTemplate = { id: string; name: string; description: string };
@@ -132,11 +140,13 @@ export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "educati
   /** Left out: kept as they are. */
   headline?: string;
   descriptor?: string;
+  headlineCitations?: string[];
+  descriptorCitations?: string[];
 };
 
-export type JobsResponse = { limited?: boolean; jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
+export type JobsResponse = { limited?: boolean; v3?: true; jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
 
 export type ApiError = { error: string };
 
 /** Learn from sent CVs (roadmap 1.9): open proposals, and what the last decision changed. */
-export type LearnResponse = { proposals: LearnProposal[]; done?: string };
+export type LearnResponse = { v3?: true; proposals: LearnProposal[]; done?: string };

@@ -5,6 +5,8 @@ description: Show the wordings the user improved by hand on sent CVs, proposed a
 
 # Learn from sent CVs
 
+When `cv learn --json` returns `v3: true`, present the exact Wording and every citation. Acceptance approves that combination for reuse in the CV app. Declines suppress the same proposal. If the person reports a new fact or correction, use the v3 bank confirmation workflow from `bank-claim`.
+
 When two or more sent CVs reword the same Claim the same way by hand, code proposes that wording as the Claim's new first wording. Later CVs then start from it. The user decides on each proposal: accept, decline, or later. The bank changes only when the user accepts.
 
 Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.

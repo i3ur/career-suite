@@ -36,5 +36,13 @@ function lifecycleNext({ revision, review, export: exported, versions }: Lifecyc
 }
 
 export function draftNext(view: DraftView): NextStep {
+  if (view.v3) {
+    const version = view.versions.find(v => v.revision === view.draft.revision);
+    if (version?.sent) return { step: "done", reason: `Revision ${version.revision} was sent on ${version.sent}.` };
+    if (version && view.export?.revision === version.revision)
+      return { step: "sent", user: true, reason: `Revision ${version.revision} is exported: mark it sent once the user has sent it.` };
+    if (version && view.exportBlocked) return { step: "fix", reason: view.exportBlocked };
+    if (version) return { step: "export", reason: `Revision ${version.revision} is approved with its template and ready to export.` };
+  }
   return lifecycleNext({ revision: view.draft.revision, review: view.review, export: view.export, versions: view.versions });
 }

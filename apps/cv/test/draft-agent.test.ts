@@ -91,7 +91,7 @@ test("claim add is refused on an agent draft; a draft new without --skeleton goe
   const add = await cv(d, "claim", "add", job.id, "CLM-ACME-EMBED-01", "--confirmed-by-user");
   expect([add.code, add.err]).toEqual([1, expect.stringContaining("may cite any CV-eligible Claim already")]);
 
-  const again = (await cv(d, "draft", "new", job.id, "--replace", "--json")).json();
+  const again = (await cv(d, "draft", "new", job.id, "--replace", "--revision", "1", "--json")).json();
   expect(again.draft.selection).toBeUndefined();
   expect(again.addable.map((c: { id: string }) => c.id)).toContain("CLM-ACME-EMBED-01");
 });

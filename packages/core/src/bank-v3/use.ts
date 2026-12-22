@@ -5,11 +5,26 @@ import type { IntendedUse, PermissionRequest } from "./disclosure.ts";
 import { factPaths } from "./knowledge.ts";
 import { folders } from "./schemas.ts";
 import { hash } from "./transaction.ts";
+import type { Context } from "./context.ts";
 
 export type Snapshot = ReturnType<typeof readBankV3>;
 export type Choice = PermissionRequest & { suggested: boolean };
 export type PermissionReview = { token: string; choices: Choice[] };
 export type Selection = { token: string; indices: number[] };
+
+/** Project only public context paths, using the consumer's temporary labels. */
+export function disclosedRoutes(bank: Snapshot, context: Context, label: (id: string) => string | undefined,
+  transitLabel: (id: string) => string | undefined = label) {
+  return Object.entries(context).flatMap(([name, dimension]) => {
+    const paths = dimension.paths.flatMap(route => {
+      if (!route.every(l => bank.knowledge.cite({ id: l.from, path: l.field }).disclosure === "public")) return [];
+      if (!label(route.at(-1)!.to)) return [];
+      const labels = route.map((link, index) => index === route.length - 1 ? label(link.to) : transitLabel(link.to));
+      return labels.every(l => l !== undefined) ? [labels as string[]] : [];
+    });
+    return paths.length ? [{ name, status: dimension.status, paths }] : [];
+  });
+}
 
 const pending = new Map<string, { digest: string; expires: number }>();
 function binding(value: unknown) {

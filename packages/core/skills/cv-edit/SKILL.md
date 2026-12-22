@@ -5,6 +5,8 @@ description: Change a job's CV draft, save it and review it again. Use when the 
 
 # Edit the CV
 
+For a v3 Draft, use `draft show --edit` and `draft save --file`. Each line's `claims` list contains its citation keys, including dotted field paths. Put factual headline and descriptor citations in `headlineCitations` and `descriptorCitations`. Use the Draft view's `availableWordings` for exact text and its complete support. A saved edit needs a new Review. If a changed fact needs bank confirmation, use `bank-claim` first.
+
 You change an **edit file** in a scratch folder; `draft save` checks it and writes the draft. The user is not a native English speaker: use plain, short sentences, and ask about facts, not English wording.
 
 Run commands from career-suite as `npm run --silent cv -- <command> --json`; `npm run cv` with no command lists them all. First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.

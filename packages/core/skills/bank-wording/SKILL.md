@@ -5,7 +5,7 @@ description: Write and approve Claim wordings in the Evidence Bank. Use when the
 
 # Bank wording
 
-Check `npm run --silent bank -- stats --json` first. Stop for v3 or an unreadable bank. The v3 bank has no CV Wordings.
+Check `npm run --silent bank -- stats --json` first. For v3, use the [CV Wording workflow](../../../../apps/cv/README.md#bank-v3) and `cv wording preview`. Ask the user to approve the exact text and citations before using `cv wording approve`. The steps below apply to v2.
 
 Turn a Claim's `statement` into `wording` lines the user approves, then stamp the Claim with `bank approve`. The pre-commit hook in career-data blocks a commit while a printed Claim has no wording (`wording-missing`) or its statement or wordings changed since the last approval (`wording-changed`). Code never judges the words: the user's approval is the check.
 

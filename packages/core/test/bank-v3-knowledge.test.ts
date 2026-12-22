@@ -192,7 +192,7 @@ describe("disclosure for a single intended use", () => {
     expect(await bank.release([figures], cv, () => false)).toEqual([]);
     const ask = vi.fn(async (_request: v3.PermissionRequest) => true);
     expect(await bank.release([figures], cv, ask)).toHaveLength(1);
-    expect(ask).toHaveBeenCalledWith({ ...cv, citation: figures, instructions: expect.stringContaining("anonymously"),
+    expect(ask).toHaveBeenCalledWith({ ...cv, citation: figures, instructions: expect.stringContaining("confidential"),
       confirmationHash: bank.get(outcome).frontmatter.confirmation_hash, value: bank.get(outcome).body });
     expect(await bank.release([figures], cv)).toEqual([]);
   });

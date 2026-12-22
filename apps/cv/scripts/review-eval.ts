@@ -29,10 +29,16 @@ const { values } = parseArgs({
     model: { type: "string", default: "claude-opus-5-5" },
     jobs: { type: "string", default: "4" },
     "career-tracker": { type: "string", default: join(homedir(), "work", "career-tracker") },
+    synthetic: { type: "boolean", default: false },
   },
 });
 if (!isStructuredModel(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
 const model: StructuredModel = values.model;
+if (values.synthetic) {
+  const { rehearse } = await import("./rehearse-v3.ts");
+  await rehearse({ phase: "review", model, checker: values.checker });
+  process.exit(process.exitCode ?? 0);
+}
 const ct = values["career-tracker"]!;
 const evals = join(ct, "evals");
 const python = existsSync(join(ct, ".venv", "bin", "python")) ? join(ct, ".venv", "bin", "python") : "python3";

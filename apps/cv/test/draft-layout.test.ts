@@ -80,7 +80,7 @@ test("projects and condensed earlier roles: saved from the edit file, checked, k
   expect(printed).toContain("## Projects\n\n### Route planner\n\n- Built a route planner in Go");
 
   // Drafting again keeps the condensed Roles (a layout choice), not the project lines.
-  const again = (await cv(d, "draft", "new", job.id, "--replace", "--json")).json();
+  const again = (await cv(d, "draft", "new", job.id, "--replace", "--revision", "4", "--json")).json();
   expect(again.draft.condensed).toEqual(["ROLE-INITECH-2012", "ROLE-GLOBEX-2008"]);
   expect(again.draft.projects).toBeUndefined();
 });

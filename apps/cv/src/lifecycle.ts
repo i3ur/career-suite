@@ -1,7 +1,8 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   checkDraft,
+  cvDraftId,
   cvsFolder,
   cvVersionId,
   EXPORT_FORMATS,
@@ -9,6 +10,8 @@ import {
   exportPath,
   readDraft,
   readExport,
+  readJob,
+  readSetup,
   readReview,
   readVersion,
   versionFile,
@@ -18,8 +21,11 @@ import {
 } from "@career/core";
 import { GapError } from "@career/gap-checker";
 import { draftCitations, draftSource, type DraftDeps } from "./draft.ts";
-import { fileTitle } from "./export.ts";
-import { applicationsRoot } from "./application.ts";
+import { type ExportDeps } from "./export.ts";
+import { applicationsRoot, copyExact } from "./application.ts";
+import { bankV3, locations, validTarget } from "./v3/store.ts";
+import { approveV3, markSentV3, versionFileV3 } from "./v3/history.ts";
+import type { CallBody } from "./v3/models.ts";
 
 /**
  * Approve and mark sent (roadmap 1.7), which replace Career Tracker's
@@ -91,6 +97,11 @@ export function approveDraft(target: string, body: { revision?: unknown; accept?
   return version;
 }
 
+export async function approveRevision(target: string, body: CallBody & { accept?: unknown; reviewDigest?: unknown }, deps: ExportDeps) {
+  const selected = bankV3(deps);
+  return selected ? approveV3(target, body, selected, deps) : approveDraft(target, body, deps);
+}
+
 const APPLICATION = /^[a-z0-9][a-z0-9._-]*$/;
 
 
@@ -104,14 +115,20 @@ export function listApplications(deps: SentDeps): string[] {
     .sort();
 }
 
-export function markSent(target: string, body: { revision?: unknown; application?: unknown }, deps: SentDeps): CvVersion {
-  deps.readBank();
+export function markSent(target: string, body: { revision?: unknown; application?: unknown; generation?: unknown }, deps: SentDeps): CvVersion {
+  validTarget(target);
+  const revision = body.revision;
+  if (typeof revision !== "number") throw new GapError("Give the exported Revision.", 400);
   const dir = deps.cvsDir();
-  const draft = readDraft(target, dir);
-  if (!draft) throw new GapError("This CV has no draft yet.", 404);
-  const revision = revisionOf(body, draft.revision);
-  const version = readVersion(draft.id, revision, dir);
+  const hasV3 = existsSync(join(locations(deps).revision(target, revision), "export", "export.json"));
+  const hasV2 = readExport(target, dir)?.revision === revision;
+  if (!body.generation && hasV3 && hasV2) throw new GapError("Select --legacy or --v3 for this Revision.", 409);
+  if (body.generation === "v3" || (!body.generation && (hasV3 || !hasV2 && bankV3(deps))))
+    return markSentV3(target, body, deps);
+  if (body.generation && body.generation !== "v2") throw new GapError("Choose v2 or v3.", 400);
+  const version = readVersion(cvDraftId(target), revision, dir);
   if (!version) throw new GapError(`Approve revision ${revision} first.`, 409);
+  const draft = version.draft;
   if (version.sent) throw new GapError(`Revision ${revision} was already marked sent on ${version.sent}.`, 409);
   const exported = readExport(target, dir);
   if (!exported || exported.revision !== revision || !EXPORT_FORMATS.every((f) => existsSync(exportPath(draft, f, dir))))
@@ -132,8 +149,8 @@ export function markSent(target: string, body: { revision?: unknown; application
 
   if (folder) {
     const pdf = versionFile(draft.id, revision, "pdf", dir);
-    const name = sendableName(folder, exportFileName(draft, fileTitle(draftSource(target, deps)), "pdf"), pdf, revision);
-    copyFileSync(pdf, join(folder, name));
+    const source = draft.job ? readJob(target, deps.jobsDir()) : readSetup(target, dir);
+    const name = copyExact(pdf, folder, exportFileName(draft, source ?? { title: target }, "pdf"), revision);
     const pointer = [
       "kind: cv-accepted",
       `revision: ${revision}`,
@@ -146,20 +163,28 @@ export function markSent(target: string, body: { revision?: unknown; application
   return sent;
 }
 
-/** The file name in the application folder; never replaces a different file already there. */
-function sendableName(folder: string, name: string, pdf: string, revision: number): string {
-  const path = join(folder, name);
-  if (!existsSync(path) || readFileSync(path).equals(readFileSync(pdf))) return name;
-  return name.replace(/\.pdf$/, `_r${revision}.pdf`);
-}
-
 /** A sent version's file, with the name it should get. */
-export function versionDownload(target: string, revision: number, format: ExportFormat, deps: DraftDeps): { path: string; name: string } {
+export function versionDownload(target: string, revision: number, format: ExportFormat, deps: DraftDeps,
+  generation?: "v2" | "v3"): { path: string; name: string } {
+  validTarget(target);
+  if (generation === "v3") return versionFileV3(target, revision, format, deps);
   const dir = deps.cvsDir();
-  const draft = readDraft(target, dir);
-  const version = draft && readVersion(draft.id, revision, dir);
-  const path = draft ? versionFile(draft.id, revision, format, dir) : "";
-  if (!draft || !version?.sent || !existsSync(path)) throw new GapError(`Revision ${revision} has no sent ${format.toUpperCase()}.`, 404);
-  const name = exportFileName(version.draft, fileTitle(draftSource(target, deps)), format).replace(new RegExp(`\\.${format}$`), `_r${revision}.${format}`);
+  const id = cvDraftId(target);
+  const version = readVersion(id, revision, dir);
+  const hasV3 = existsSync(join(locations(deps).revision(target, revision), "export", "export.json"));
+  const liveExport = version && !version.sent && readExport(target, dir)?.revision === revision &&
+    (generation === "v2" || !hasV3 && bankV3(deps));
+  if (generation !== "v2" && hasV3 && !version?.sent && !liveExport)
+    return versionFileV3(target, revision, format, deps);
+  if (!generation && hasV3) {
+    let selected: ReturnType<typeof bankV3>;
+    try { selected = bankV3(deps); }
+    catch { throw new GapError("Both formats have this Revision. Select v2 or v3 for the download.", 409); }
+    if (selected) return versionFileV3(target, revision, format, deps);
+  }
+  const path = version && !version.sent && liveExport ? exportPath(version.draft, format, dir) : versionFile(id, revision, format, dir);
+  if (!version || (!version.sent && !liveExport) || !existsSync(path)) throw new GapError(`Revision ${revision} has no sent ${format.toUpperCase()}.`, 404);
+  const source = target.startsWith("SETUP-") ? readSetup(target, dir) : readJob(target, deps.jobsDir());
+  const name = exportFileName(version.draft, source ?? { title: target }, format).replace(new RegExp(`\\.${format}$`), `_r${revision}.${format}`);
   return { path, name };
 }

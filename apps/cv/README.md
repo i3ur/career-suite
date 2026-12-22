@@ -4,6 +4,56 @@ Makes a CV for a job description (JD) from the Evidence Bank. Every line cites t
 
 Words in bold are in [GLOSSARY.md](../../GLOSSARY.md).
 
+## Bank v3
+
+The CV app uses the bank selected by the shared data root. A v3 CV keeps its working Drafts, Wordings, Setups, Reviews and history in `cvs/v3/`. Existing v2 history is available from the Versions list or `cv versions`. Use `--legacy` or `--v3` with `cv version-file` and `cv sent` when both formats have the same target and revision number. Replacing a Draft requires `--replace --revision N` for the current Revision.
+
+1. **Approve Wordings.** Open **Manage CV Wordings and Setups** from CV, or use `cv wording preview --file FILE` and `cv wording approve --file FILE --token TOKEN --confirmed-by-user`. The JSON has a `wordings` array with `id`, `text`, `section`, and `citations`. Add `roleTags`, `role`, or `project` when useful. A citation is `{"id":"CONTRIBUTION-RETRY-REVIEW"}` or `{"id":"ROLE-ACME-2024","path":"title"}`. Review the text and exact support together. Changed support requires new approval.
+2. **Select.** Run a fresh Fit for a new job selection. `draft new --skeleton` gives the agent access to the eligible bank for selection under [ADR 0001](../../docs/adr/0001-agent-picks-job-cv-lines.md). Choose approved experience Wordings exactly as saved. The page uses Fit citations and approved Wordings for automatic placement. Add individual citations explicitly when needed. For a generic CV, select the Setup that matches the target or the one the person named. A Setup lists approved Wording IDs in order, with its own headline and descriptor citations. Job Drafts take their positioning from their own job and evidence.
+3. **Review.** The Summary writer and editor use relevant eligible evidence. The code check and Judge verify the Draft, including factual headline and descriptor lines. Changes to supporting facts, context or selection can make the Review stale. An unrelated bank addition can make the Fit stale while the Review stays current.
+4. **Approve and export.** Choose the template before approval. The first export checks current supporting facts, renders the approved input, and keeps both files and their digests. Use `cv version show <target> <revision>` to verify the private evidence record and `cv version-file <target> <revision> pdf` to retrieve the exported PDF. Mark sent records the exact export after you send it.
+5. **Learn.** Accepting a repeated Wording from sent files approves its exact text and citations for reuse. Factual corrections go through the bank's confirmation workflow.
+
+### Experience in a Summary
+
+For a dated experience total, add `"experience":{"method":"calendar","asOf":"2025-12"}` to a Summary Wording. Cite each selected Role’s `when.from`, `when.to` and title or a Contribution for that Role. Use year-month dates. The preview counts distinct months through the cutoff, including both endpoints. It checks a leading lower bound such as “3+ years” or “Over 3 years”. Check that the selected work supports the subject of the line.
+
+For approximate time on a specific activity, use `"method":"estimates"`. Cite the dates and one Contribution with an explicit “about N years” estimate per completed, non-overlapping Role. Give the total first and the parts in chronological order. The preview shows the calculation. Changed support invalidates approval. Review still checks the rest of the line and sends the calculation to the Judge.
+
+The evidence record contains the facts and context used, exact Review and Wordings, and render input. A data Git commit is recorded only after checking the relevant files against it. The private evidence record remains available when the Fit, bank records or Git history change. Keep it with the local history.
+
+### What suits a CV
+
+The bank stores facts. The CV app decides what suits a CV ([ADR 0002](../../docs/adr/0002-bank-stores-facts-not-use.md)). It asks for no permissions.
+
+- **A Wording is the text that may print.** Automatic selection and new lines in an agent Draft use approved Wordings only. A fact without a Wording never becomes an experience line by itself.
+- **Each Wording fits** any CV, job CVs only, or none. Set `use` to `any`, `job` or `none` in a Wording proposal, or run `cv wording use <WORDING-id> none --confirmed-by-user`. This is separate from approval of the text.
+- **The Summary** may use facts behind a fitting Wording, Role and Person fields, and Skill fields. It may name a Project or Product only when another line of the same CV comes from it.
+- **Contact details** print on every CV. Delete the line from a Draft when you do not want it.
+- **Models never get** Sources, or the person's name, contact details and profile links. `src/v3/evidence.ts` enforces this.
+
+A Wording approval covers its text and facts. A changed fact needs a new approval.
+
+### Isolated migration and verification
+
+`cv wording extract --from V2-BANK --file MAPPINGS` produces a private preview. The JSON file has `mappings` from old Claim IDs to proposed v3 citations. Extraction retains the old approval evidence. Choose one successor for competing alternatives. When several records support different parts of the same Wording, keep only the selected `citations` and add a `complementary` array to that proposal. Each entry pairs a selected `citation` with a distinct verbatim `excerpt` from the Wording. Include each citation exactly once. Extraction never makes this choice automatically. Pass the same `--from V2-BANK` to both `wording preview` and `wording approve` so the app verifies the original each time. The Judge checks even exact approved Wordings during Review. Leave ambiguous and unsupported items pending in the private preview. `cv setup extract --from V2-CVS --file MAPPINGS` previews Setup replacements using a map from old IDs to approved v3 Wording IDs. Review the order and supply supporting headline or descriptor citations in the Setup preview. Carry forward reusable Setups only. Keep the original archive for rollback and historical access.
+
+For example, the following selection separates an advisory contribution from a customer action in “Reviewed duplicate dispatches and the customer changed its retry schedule.” Keep the original text, ID, tags and archive evidence from extraction.
+
+```json
+{
+  "citations": [{"id":"CONTRIBUTION-RETRY-REVIEW"}, {"id":"OUTCOME-DUPLICATE-DISPATCHES"}],
+  "complementary": [
+    {"citation":{"id":"CONTRIBUTION-RETRY-REVIEW"}, "excerpt":"Reviewed duplicate dispatches"},
+    {"citation":{"id":"OUTCOME-DUPLICATE-DISPATCHES"}, "excerpt":"the customer changed its retry schedule"}
+  ]
+}
+```
+
+The model rehearsal creates its own synthetic root. Use `npm run cv:review-eval -- --synthetic` for the code check and Judge, `npm run cv:critique-eval -- --synthetic` for the critique, and `node --import tsx apps/cv/scripts/compare-summary.ts --synthetic` for a Summary and Review. `node --import tsx apps/cv/scripts/rehearse-v3.ts` also exercises approval, actual PDF and DOCX rendering, and marking sent in the disposable root.
+
+The rest of this guide describes the v2 file layout and workflow.
+
 ## How a CV is made
 
 A CV is picked, not written. Every line is an approved Wording of the Claims it cites, word for word. Code and a model check it. Only you approve it. If a fact is missing from the bank, it becomes a new Claim first, from your own words.
@@ -101,6 +151,8 @@ npm run cv:critique -- cv.md --posting posting.md
 ```
 
 It scores 22 rules in five parts (top, Skills, recent roles, earlier roles, whole CV), 0–2 each, quotes the line behind every score, and names the three fixes that matter most. It writes `cvs/critiques/CRITIQUE-<id>-r<revision>.md`. Rules: `src/critique.ts`.
+
+The headline check groups R&D Manager, Engineering Manager, Technical Manager and Software Development Manager with Lead and Staff. A Director headline still exceeds that level. For titles without a recognised level, the check allows up to Senior.
 
 ## Command line, for agents
 

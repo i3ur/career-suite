@@ -5,6 +5,8 @@ description: Ask the user to approve a job's reviewed CV draft, save that revisi
 
 # Approve and export the CV
 
+For a v3 Draft, show the exact Revision, current Review, and chosen template in the approval request. Pass the agreed template to `cv approve --revision N --template ID --confirmed-by-user`. Export renders the approved input and archives the first PDF and DOCX. Use `cv version-file` for the exact archived file and `cv version show` for the evidence record.
+
 Ask the user to approve the reviewed CV draft, save the approved revision, and export it as PDF and DOCX. Approval is the user's decision. You only ask, and run `approve` after the user's yes in chat.
 
 Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.

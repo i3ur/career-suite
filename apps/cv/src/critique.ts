@@ -14,7 +14,7 @@ import { z } from "zod";
  * should not guess (lines per role, numbers, length).
  */
 
-export const CRITIQUE_VERSION = "c4";
+export const CRITIQUE_VERSION = "c5";
 
 export const PARTS = ["top", "skills", "recent", "earlier", "whole"] as const;
 export type Part = (typeof PARTS)[number];
@@ -327,8 +327,8 @@ export function factsText(f: CvFacts): string {
 // ------------------------------------------------------------------ headline level
 
 /**
- * Seniority words, low to high. Lead and Staff share a rank (both above Senior);
- * a title with none of them has no stated level.
+ * The headline check groups technical management with Lead and Staff.
+ * Manager alone can also name a job function (e.g. Junior Project Manager).
  */
 const LEVELS: readonly [RegExp, number][] = [
   [/\b(intern|internship|working student|werkstudent|trainee|early careers?|graduate|junior)\b/i, 1],
@@ -338,11 +338,13 @@ const LEVELS: readonly [RegExp, number][] = [
   [/\b(head of|director|vp|vice president|cto)\b/i, 6],
 ];
 const UNSTATED_CEILING = 3;
+const TECHNICAL_MANAGER = /\b(engineering|technical|r\s*&\s*d|research and development|software development)\s+manager\b/i;
 
 /** The highest seniority a title names, or undefined when it names none. */
 export function titleLevel(title: string): number | undefined {
   let level: number | undefined;
   for (const [re, rank] of LEVELS) if (re.test(title)) level = Math.max(level ?? 0, rank);
+  if (level !== 1 && TECHNICAL_MANAGER.test(title)) return Math.max(level ?? 0, 4);
   return level;
 }
 
@@ -494,11 +496,11 @@ export function scoreCritique(out: CritiqueOutput, extra: Pick<Critique, "model"
 }
 
 /** `jobTitle` defaults to the posting's first line. */
-export async function critiqueCv(options: { cv: string; posting: string; model: StructuredModel; effort?: ModelEffort; jobTitle?: string }): Promise<Critique> {
+export async function critiqueCv(options: { cv: string; posting: string; model: StructuredModel; effort?: ModelEffort; jobTitle?: string; isolated?: boolean }): Promise<Critique> {
   const visible = visibleText(options.cv);
   const facts = cvFacts(visible);
   const result = await generateStructured({
-    kind: "critique",
+    kind: options.isolated ? "cv-v3" : "critique",
     system: CRITIQUE_INSTRUCTIONS,
     prompt: critiquePrompt(visible, options.posting, facts),
     schema: critiqueSchema,

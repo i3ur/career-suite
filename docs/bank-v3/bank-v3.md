@@ -169,7 +169,9 @@ Keep quantities, units, bounds, scope and causal nuance in the Statement. Ask fo
 
 ## Disclosure
 
-Every entity explicitly declares `public`, `restricted` or `private`. The collecting agent will usually propose public. Omitting the decision is invalid. Restricted details need instructions specifying when disclosure is permitted. Private details are for internal reasoning only.
+Every entity explicitly declares `public`, `restricted` or `private`. The collecting agent will usually propose public. Omitting the decision is invalid. Private details are for internal reasoning only.
+
+**The bank records how sensitive a fact is. Each application decides where to use it.** Public means anyone may read the fact. Restricted means it is sensitive. Its instructions give the reason and any condition, such as “The customer is confidential. Leave out the name.” Never name an application or document there: “CV use only” says nothing about the fact and gives the next application no answer. A fact that is only unsuitable for a CV is public in the bank and left out by the CV app.
 
 A field can override its entity's policy. **Disclosure does not propagate through context links.** A private customer name can coexist with a public technical result. A private Source can support a separately confirmed public Statement. Readers must check each detail used in an answer, including paraphrases, combinations of facts, rendered citations and identifying IDs. The most specific field rule applies, followed by its nearest parent rule and then the record default.
 
@@ -247,7 +249,7 @@ attribution:
 sources: [SOURCE-DISPATCH-INTERVIEW]
 disclosure:
   default: restricted
-  instructions: May be discussed anonymously in a job interview.
+  instructions: The customer is confidential. Leave out its name.
 ---
 
 The customer added request keys and changed its retry schedule.

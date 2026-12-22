@@ -11,6 +11,12 @@ Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; wi
 
 First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
+## Bank v3
+
+Use the [v3 CV workflow](../../../../apps/cv/README.md#bank-v3). Run `jobs show` and refresh a stale Fit before new selection. Ask about relocation as usual. A job uses its posting and evidence. For a generic target, use the Setup that matches the target or the one the person named. If there is no match, prepare a Setup preview for that target.
+
+For a job, run `cv draft new <JOB-id> --skeleton --json`. Read `claims` for context fields and `availableWordings` for exact approved text and its complete citation list. Shortlist across the eligible bank, guided by the Fit. Keep the approved text and every citation when adding a line. Propose new text in a separate `cv wording preview`. Ask the user to confirm the exact text and evidence before approval. Ask before resolving ambiguous Role placement. Use `draft show --edit` and `draft save --file` for the edits. Run `draft summary --revision N` and `review --revision N`. The output Draft view gives the next step. Skip the v2 Claim-only and bank Wording instructions below.
+
 ## Steps
 
 1. **Find the job.** Run `jobs list --json` and match the user's words to a job's `id`, `title` and `company`. Ask only if the words fit more than one job (or none).
@@ -19,10 +25,10 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
    - `fit.stale: true`: the requirement list changed after the check. Say so, and offer `job-fit` again before the CV. Go on with the old fit only if the user says so.
 3. **Look for a draft.** Run `cv draft show <JOB-id> --json`.
    - It fails with `status: 404` ("has no draft yet"): go to step 4.
-   - A draft exists: show it short (step 7: headline, revision, `next.step`). If `fitChecked` is newer than `draft.fit`, say that the fit was checked again after this draft. Ask: go on with this draft (then hand over to `cv-edit`), or make a new one? A new one drops the old draft and all its edits. Make it only after the user's yes, with `--replace`.
+   - A draft exists: show it short (step 7: headline, revision, `next.step`). If `fitChecked` is newer than `draft.fit`, say that the fit was checked again after this draft. Ask: go on with this draft (then hand over to `cv-edit`), or make a new one? A new one drops the old draft and all its edits. Make it only after the user's yes, with `--replace --revision N` using the revision you showed.
 4. **Ask about relocation.** Every time, before `draft new`, ask: "Should this CV say that you will relocate for this job?" Yes → add `--relocation`. Do not decide this from the posting.
 5. **Make the draft.**
-   1. Run `cv draft new <JOB-id> --skeleton [--relocation] [--replace] --json`: the fixed parts only, marked `selection: agent`, so it may cite any CV-eligible Claim.
+   1. Run `cv draft new <JOB-id> --skeleton [--relocation] [--replace --revision N] --json`: the fixed parts only, marked `selection: agent`, so it may cite any CV-eligible Claim.
    2. Pick the lines: follow [SELECTION.md](SELECTION.md).
    3. Explain that the writer and editor run in sequence (two model calls), then run `cv draft summary <JOB-id> --json`: the summary writer writes the headline, descriptor and Summary from the posting, the fit, the bank and your lines. The editor refines the Summary from selected evidence. Both prompts live in `rules.md` in this folder.
 6. **Run the review.** Say first that it takes about a minute (one Opus call). Run `cv review <JOB-id> --json`. It runs the code check and the faithfulness judge on the saved draft. The judge's prompt is `rules.md` in this folder.

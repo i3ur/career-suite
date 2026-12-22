@@ -3,6 +3,8 @@ import { GapError } from "@career/gap-checker";
 import { draftCitations, draftSource, type DraftDeps } from "./draft.ts";
 import { judgeDraft } from "./judge.ts";
 import { loadCvModelSettings, type ModelOverride } from "./model-settings.ts";
+import { reviewV3, type CallBody } from "./v3/models.ts";
+import { bankV3 } from "./v3/store.ts";
 
 /**
  * Reviews a job's saved CV draft (roadmap 1.5): the code check, then the
@@ -14,7 +16,9 @@ export type ReviewDeps = DraftDeps & {
   judge?: typeof judgeDraft;
 };
 
-export async function reviewSavedDraft(target: string, body: ModelOverride, deps: ReviewDeps): Promise<CvReview> {
+export async function reviewSavedDraft(target: string, body: CallBody, deps: ReviewDeps): Promise<CvReview> {
+  const selected = bankV3(deps);
+  if (selected) return reviewV3(target, body, selected, deps);
   const draft = readDraft(target, deps.cvsDir());
   if (!draft) throw new GapError("This CV has no draft yet.", 404);
   const source = draftSource(target, deps);

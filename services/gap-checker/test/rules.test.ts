@@ -17,7 +17,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
 test("the system prompt read from job-fit/rules.md is unchanged", () => {
   assert.equal(sha256(instructions()), SYSTEM_PROMPT_SHA256);
-  assert.equal(sha256(instructions({ facts: [], claims: [], roles: [] })), "886cd8690462638094fdb641479ff8f946ae85fc101ab45a60bd24db6c5edc96");
+  assert.equal(sha256(instructions({ facts: [], claims: [], roles: [] })), "87e04c450ce43dbaa64333e31a175c941755aaa8351f1d1be8d6f68f266c73ea");
 });
 
 test("the fixed-list prompt is unchanged", () => {

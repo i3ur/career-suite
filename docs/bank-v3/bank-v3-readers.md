@@ -38,7 +38,7 @@ For restricted checks, reusable requirements come from the public pass or the sa
 
 Run `npm run applications:prep -- init --row-id ROW --new-version` for a fresh pack. Existing packs remain intact. Private preparation keeps evidence references and warnings. Answers use public statements with recorded attribution. Run `npm run applications:prep -- answers --row-id ROW` in an interactive terminal for a one-time answer. Select each required field, including restricted actor and involvement fields. The command prints the answer without saving it. Check combinations of details before speaking. Exact name filtering cannot detect every paraphrase.
 
-Self Education has no direct bank reader. Historical CV and application files stay in place. V3 job checks are available in the CV app. Drafting, review, export, approval and learning depend on I6. A Fit cannot serve as a Revision snapshot.
+Self Education has no direct bank reader. Historical CV and application files stay in place. In a synthetic v3 root, the CV app supports agent and Fit selection, generic Setups, Summary, Review, approval, export and learning. The evidence record belongs to the approved Revision. See the [CV rehearsal commands](../../apps/cv/README.md#isolated-migration-and-verification).
 
 ## Verification
 

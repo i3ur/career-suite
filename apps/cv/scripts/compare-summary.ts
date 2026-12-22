@@ -15,8 +15,14 @@ const { positionals: ids, values } = parseArgs({
     judge: { type: "boolean" },
     evaluate: { type: "boolean" },
     evaluator: { type: "string" },
+    synthetic: { type: "boolean" },
   },
 });
+if (values.synthetic) {
+  const { rehearse } = await import("./rehearse-v3.ts");
+  await rehearse({ phase: "summary", model: values.model ?? "claude-sonnet-5-5" });
+  process.exit(process.exitCode ?? 0);
+}
 if (!ids.length) throw new Error("Pass one or more JOB ids.");
 const { resolve, hasFile } = loadCvModelSettings();
 const { writer, editor } = summarySettings(resolve, values);

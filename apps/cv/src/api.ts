@@ -1,14 +1,19 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { type v3, cvsDir, readDraft, readGaps, readJob, readJobs, readSetups, requireV2 } from "@career/core";
-import { reviewSavedJob, currentFit, bankDir, checkSavedJob, defaultJobDeps, defaultModel, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
+import { type v3, cvsDir, readDraft, readGaps, readJob, readJobs, readSetups, readVersionedBank, requireV2 } from "@career/core";
+import { reviewSavedJob, currentFit, bankDir, checkSavedJob, defaultJobDeps, defaultModel, evaluationBank, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
-import { approveDraft, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
+import { approveRevision, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
 import { reviewSavedDraft, type ReviewDeps } from "./review.ts";
 import { decideLearn, listLearn } from "./learn.ts";
 import { jobSummary, jobView } from "./fit.ts";
 import type { JobsResponse, JobView, SetupsResponse } from "./view.ts";
+import { bankV3 } from "./v3/store.ts";
+import { loadSaved } from "./v3/draft.ts";
+import type { CallBody } from "./v3/models.ts";
+import { setupPreview, setups as v3Setups, wordingBatch, wordings } from "./v3/material.ts";
+import { historicalV3, listHistory } from "./v3/history.ts";
 
 /**
  * The CV app's JSON API, served by the home screen under /api/cv. It runs
@@ -47,6 +52,8 @@ export const defaultCvDeps: CvDeps = {
   ...defaultJobDeps,
   cvsDir: () => cvsDir(),
   readBank: () => requireV2(bankDir()),
+  readSelectedBank: () => readVersionedBank(bankDir()),
+  gapBank: bank => evaluationBank(bank, "", ""),
   renderer: pythonRenderer(),
 };
 
@@ -93,13 +100,18 @@ export async function loadJobView(id: string, deps: CvDeps): Promise<JobView | u
   if (!job) return undefined;
   const bank = await deps.loadBank();
   const view = jobView(job, currentFit(id, deps, bank), readGaps(deps.gapsDir()), bank);
-  if (bank.facts) return { ...view, limited: true };
-  const draft = readDraft(id, deps.cvsDir());
+  if (bank.facts) view.v3 = true;
+  const draft = bank.facts ? loadSaved(id, deps) : readDraft(id, deps.cvsDir());
   if (draft) view.draft = { revision: draft.revision, edited: draft.edited, fit: draft.fit };
   return view;
 }
 
 export function listSetups(deps: CvDeps): SetupsResponse {
+  if (bankV3(deps)) return { v3: true, setups: v3Setups(deps).map(s => {
+    const draft = loadSaved(s.id, deps);
+    return { id: s.id, title: s.title, headline: s.headline, descriptor: s.descriptor, default: false, claims: s.wordings.length,
+      ...(draft && { draft: { revision: draft.revision, edited: draft.edited } }) };
+  }) };
   const setups = readSetups(deps.cvsDir()).map((s) => {
     const draft = readDraft(s.id, deps.cvsDir());
     return {
@@ -121,7 +133,13 @@ export function listJobs(deps: CvDeps): JobsResponse {
     // Newest first.
     .sort((a, b) => b.saved.localeCompare(a.saved) || a.id.localeCompare(b.id))
     .map((job) => jobSummary(job, currentFit(job.id, deps, bank)));
-  return { jobs, ...(bank?.facts && { limited: true }), models: MODELS, defaultModel: defaultModel() };
+  return { jobs, ...(bank?.facts && { v3: true }), models: MODELS, defaultModel: defaultModel() };
+}
+
+export function requireBankV3(deps: CvDeps) {
+  const bank = bankV3(deps);
+  if (!bank) throw new GapError("This operation needs the selected data root to contain a v3 bank.", 409);
+  return bank;
 }
 
 /**
@@ -145,6 +163,33 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       send(res, 200, listSetups(deps));
       return true;
     }
+    if (path === "/api/cv/setups" && req.method === "POST") {
+      const bank = requireBankV3(deps);
+      const body = await readJson(req);
+      if (body.token !== undefined && body.confirmed !== true) throw new GapError("Confirm the exact Setup preview first.", 409);
+      send(res, 200, setupPreview(body.setup, bank, deps, body.token));
+      return true;
+    }
+    if (path === "/api/cv/wordings") {
+      const bank = requireBankV3(deps);
+      if (req.method === "GET") send(res, 200, { wordings: wordings(deps) });
+      else if (req.method === "POST") {
+        const body = await readJson(req);
+        if (body.token !== undefined && body.confirmed !== true) throw new GapError("Confirm the exact Wording preview first.", 409);
+        send(res, 200, wordingBatch(body.wordings, bank, deps, body.token));
+      } else send(res, 405, { error: "Use GET or POST." });
+      return true;
+    }
+    const historyPath = path.match(/^\/api\/cv\/(?:jobs\/(JOB-[A-Z0-9-]+)|setups\/(SETUP-[A-Z0-9-]+))\/versions\/(\d+)$/);
+    if (historyPath && req.method === "GET") {
+      send(res, 200, historicalV3((historyPath[1] ?? historyPath[2])!, Number(historyPath[3]), deps));
+      return true;
+    }
+    const historyList = path.match(/^\/api\/cv\/(?:jobs\/(JOB-[A-Z0-9-]+)|setups\/(SETUP-[A-Z0-9-]+))\/versions$/);
+    if (historyList && req.method === "GET") {
+      send(res, 200, { versions: listHistory((historyList[1] ?? historyList[2])!, deps) });
+      return true;
+    }
     if (path === "/api/cv/learn" && req.method === "GET") {
       send(res, 200, listLearn(deps));
       return true;
@@ -161,7 +206,9 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
     const versionPath = path.match(/^\/api\/cv\/(?:jobs\/(JOB-[A-Z0-9-]+)|setups\/(SETUP-[A-Z0-9-]+))\/versions\/(\d+)\/(docx|pdf)$/);
     if (versionPath && req.method === "GET") {
       const format = versionPath[4] as "docx" | "pdf";
-      const file = versionDownload((versionPath[1] ?? versionPath[2])!, Number(versionPath[3]), format, deps);
+      const options = new URL(req.url ?? "/", "http://localhost").searchParams;
+      const generation = options.get("legacy") === "1" ? "v2" : options.get("format") === "v3" ? "v3" : undefined;
+      const file = versionDownload((versionPath[1] ?? versionPath[2])!, Number(versionPath[3]), format, deps, generation);
       download(res, file, format);
       return true;
     }
@@ -169,7 +216,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
     if (lifecyclePath && req.method === "POST") {
       const id = (lifecyclePath[1] ?? lifecyclePath[2])!;
       const body = await readJson(req);
-      if (lifecyclePath[3] === "approve") approveDraft(id, body, deps);
+      if (lifecyclePath[3] === "approve") await approveRevision(id, body as CallBody, deps);
       else markSent(id, body, deps);
       send(res, 200, loadDraft(id, deps));
       return true;
@@ -194,7 +241,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       else send(res, 405, { error: `${req.method} is not allowed here.` });
       return true;
     }
-    const claimPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/claims\/(CLM-[A-Z0-9-]+)$/);
+    const claimPath = path.match(/^\/api\/cv\/jobs\/((?:JOB|SETUP)-[A-Z0-9-]+)\/claims\/([A-Z][A-Z0-9-]*(?:\.[a-z][a-z0-9_-]*)*)$/);
     if (claimPath) {
       const [, id, claim] = claimPath as unknown as [string, string, string];
       if (req.method === "POST") send(res, 200, addDraftClaim(id, claim, await readJson(req), deps));

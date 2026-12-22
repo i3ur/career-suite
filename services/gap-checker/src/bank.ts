@@ -116,11 +116,7 @@ export function evaluationBank(bank: v3.Snapshot, posting: string, model: string
     const field = path.replace(/^(usage|languages|education|credentials)\.([^.]+)/, (_, k, key) => k + "." + group(id + "." + key));
     const links = bank.knowledge.linksFrom(id).filter(l => groups.has(l.to) && !l.field.startsWith("usage.") && !l.field.startsWith("field_sources.") &&
       bank.knowledge.cite({ id, path: l.field }).disclosure === "public").map(l => [l.field, group(l.to)]);
-    const routes = Object.entries(context).flatMap(([name, dimension]) => {
-      const paths = dimension.paths.filter(route => route.every(l => groups.has(l.to) &&
-        bank.knowledge.cite({ id: l.from, path: l.field }).disclosure === "public"));
-      return paths.length ? [{ name, status: dimension.status, paths: paths.map(route => route.map(l => group(l.to))) }] : [];
-    });
+    const routes = v3.disclosedRoutes(bank, context, id => groups.get(id));
     return { label: "E" + (i + 1), citation, sources, restricted, policy: bank.knowledge.cite({ id, path }).disclosure,
       external: { group: group(id), kind, field, value, validity, restricted, links, routes } };
   });

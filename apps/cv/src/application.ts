@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { writeFileSync, copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dataFolder, resolveDataRoot, type Job } from "@career/core";
 
@@ -66,12 +66,25 @@ export function copyToApplication(
 ): string[] {
   const written = files.map(({ from, name }) => {
     const target = join(folder, name);
-    const keep = existsSync(target) && !owned.includes(name) && !readFileSync(target).equals(readFileSync(from));
-    const to = keep ? name.replace(/(\.[a-z]+)$/, `_r${revision}$1`) : name;
-    copyFileSync(from, join(folder, to));
-    return to;
+    if (!owned.includes(name)) return copyExact(from, folder, name, revision);
+    copyFileSync(from, target);
+    return name;
   });
   // The last export's own copies under other names are out of date.
   for (const name of owned) if (!written.includes(name)) rmSync(join(folder, name), { force: true });
   return written;
+}
+
+/** Place a copy under the usual name or an unused revision-suffixed name. */
+export function copyExact(from: string, folder: string, name: string, revision: number) {
+  const bytes = readFileSync(from);
+  for (let i = 0; ; ++i) {
+    const dest = i ? name.replace(/(\.[^.]+)$/, "_r" + revision + (i > 1 ? "_" + i : "") + "$1") : name;
+    const path = join(folder, dest);
+    try { writeFileSync(path, bytes, { flag: "wx", mode: 0o600 }); return dest; }
+    catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      if (readFileSync(path).equals(bytes)) return dest;
+    }
+  }
 }

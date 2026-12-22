@@ -16,7 +16,7 @@ export function proposalOrigin(p: Pick<LearnProposal, "group" | "sources">): str
   return `${from}: ${p.sources.join(", ")}`;
 }
 
-function ProposalCard({ p, busy, onDecide }: { p: LearnProposal; busy: boolean; onDecide: (id: string, d: "accept" | "decline") => void }) {
+function ProposalCard({ p, busy, onDecide, v3 }: { p: LearnProposal; busy: boolean; v3?: true; onDecide: (id: string, d: "accept" | "decline") => void }) {
   return (
     <Card>
       <p>
@@ -33,7 +33,8 @@ function ProposalCard({ p, busy, onDecide }: { p: LearnProposal; busy: boolean; 
           variant="primary"
           size="sm"
           disabled={busy}
-          onClick={() => window.confirm(`Make "${p.value}" the first wording of ${p.claim}? This changes the bank.`) && onDecide(p.id, "accept")}
+          onClick={() => window.confirm(v3 ? `Approve "${p.value}" for reuse with ${p.claim}?` :
+            `Make "${p.value}" the first wording of ${p.claim}? This changes the bank.`) && onDecide(p.id, "accept")}
         >
           Accept
         </Button>
@@ -61,7 +62,8 @@ export function LearnPage() {
       .finally(() => setBusy(false));
   };
   return (
-    <Page title="Learn from sent CVs" description="Claims you reworded the same way on two sent CVs. Accept to make your wording the Claim's first one, so later CVs start from it.">
+    <Page title="Learn from sent CVs" description={data?.v3 ? "Repeated edits from sent CVs. Accept to approve the exact Wording and citations for reuse." :
+      "Claims you reworded the same way on two sent CVs. Accept to make your wording the Claim's first one, so later CVs start from it."}>
       <p>
         <a href={CV_BASE}>← All jobs</a>
       </p>
@@ -69,7 +71,7 @@ export function LearnPage() {
       {data?.done && <Message tone="good">{data.done}</Message>}
       {!data && !error && <p className="cv-muted">Loading…</p>}
       {data && !data.proposals.length && <EmptyState title="Nothing to learn yet">No Claim was reworded the same way on two sent CVs.</EmptyState>}
-      {data?.proposals.map((p) => <ProposalCard key={p.id} p={p} busy={busy} onDecide={decide} />)}
+      {data?.proposals.map((p) => <ProposalCard key={p.id} p={p} busy={busy} v3={data.v3} onDecide={decide} />)}
     </Page>
   );
 }

@@ -156,7 +156,8 @@ test("draft: built from the fit, edited, and checked on save", async () => {
     expect(((await refused.json()) as { error: string }).error).toContain("CLM-K8S-01");
     expect((await call("PUT", { revision: 2, draft: edit([{ text: "x <!-- y -->", claims: [] }]) })).status).toBe(400);
 
-    const replaced = (await (await call("POST", { replace: true })).json()) as DraftView;
+    expect((await call("POST", { replace: true })).status).toBe(409);
+    const replaced = (await (await call("POST", { replace: true, revision: 2 })).json()) as DraftView;
     expect([replaced.draft.revision, replaced.draft.summary.length]).toEqual([3, 1]);
   });
 });
@@ -381,7 +382,7 @@ test("generic CV: drafted from a saved setup's Claims and headline, then reviewe
     expect((await call("export/pdf", "GET")).headers.get("content-disposition")).toBe('attachment; filename="Ada_Example_Senior_Go_Engineer_CV.pdf"');
     expect(readSetups(d.cvsDir()).map((s) => s.id)).toEqual(["SETUP-GO"]);
 
-    // A new job CV starts with the default setup's headline.
+    // V2 retains the default Setup when the Summary writer keeps its input.
     const jobCv = (await (await fetch(`${url}/api/cv/jobs/${job.id}/draft`, { method: "POST", body: "{}" })).json()) as DraftView;
     expect([jobCv.draft.headline, jobCv.draft.descriptor]).toEqual(["Senior Go Engineer", "Go · Services"]);
   });

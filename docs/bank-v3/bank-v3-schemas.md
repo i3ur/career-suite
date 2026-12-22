@@ -48,7 +48,7 @@ Attribution requires an actor and a nonempty list of distinct involvement values
 
 Use stable local keys for Person contacts, languages, education, credentials, profiles and Skill usage. Keys start with a lowercase ASCII letter and continue with lowercase letters, digits, underscores or hyphens. Join keys and fields with dots. For example, `v3.fieldValue(person, "education.dispatch_course.issuer")` returns the issuer. Use `body` for Markdown. List positions cannot be cited.
 
-Use `public`, `private` or a map with `default` and optional `fields` overrides. A restricted policy requires nonblank `instructions` even on a field. The default covers the body. Split assertions that need different permissions. Optional `field_sources` maps paths to subsets of `sources`.
+Use `public`, `private` or a map with `default` and optional `fields` overrides. A restricted policy requires nonblank `instructions` even on a field. They give the reason the detail is sensitive, never the name of an application. The default covers the body. Split assertions that need different permissions. Optional `field_sources` maps paths to subsets of `sources`.
 
 ### Confirmation
 
@@ -379,9 +379,9 @@ sources:
   - SOURCE-DISPATCH-INTERVIEW
 disclosure:
   default: restricted
-  instructions: May be discussed anonymously in a job interview.
+  instructions: The customer is confidential. Leave out its name.
 confirmed_at: 2026-01-15
-confirmation_hash: v1:02ea9fd3df0b8a322adebdbf219f64aab6f40eb8b8cd2b3152907cacc742afad
+confirmation_hash: v1:f9314ab6dd2cdbadb5bed07a8a719390146cec09d51c596d0839e80ab8bcc1f9
 confirmed_sources:
   - SOURCE-DISPATCH-INTERVIEW
 ---

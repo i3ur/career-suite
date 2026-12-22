@@ -1,9 +1,9 @@
 import {
+  defaultSetup,
   agentAllowed,
   allowedClaims,
   allowedFrom,
   buildDraft,
-  defaultSetup,
   isSetupId,
   readSetup,
   readVersions,
@@ -35,11 +35,17 @@ import {
   type DraftProject,
   type Fit,
   type v2,
+  type v3,
+  type readVersionedBank,
 } from "@career/core";
-import { GapError } from "@career/gap-checker";
+import { GapError, type evaluationBank, type generateStructured, type JobDeps } from "@career/gap-checker";
 import { loadCvModelSettings, summarySettings, type ModelOverride } from "./model-settings.ts";
 import { withSummary, writeSummaryText } from "./summary.ts";
 import type { DraftClaim, DraftEdit, DraftView } from "./view.ts";
+import { build, changeCitation, ensureSameDraft, loadSaved, requireDraft, assertRevision, save } from "./v3/draft.ts";
+import { viewV3 } from "./v3/history.ts";
+import { writtenSummary, type CallBody } from "./v3/models.ts";
+import { bankV3, locations, write } from "./v3/store.ts";
 
 /**
  * A CV draft (roadmap 1.4): built from the Claims its job's fit allows, or for
@@ -59,6 +65,10 @@ export type DraftDeps = {
   fitsDir: () => string;
   cvsDir: () => string;
   readBank: () => v2.BankV2;
+  readSelectedBank?: typeof readVersionedBank;
+  currentBank?: JobDeps["currentBank"];
+  gapBank?: (bank: v3.Snapshot) => ReturnType<typeof evaluationBank>;
+  v3Model?: typeof generateStructured;
   today: () => string;
   /** Tests can replace both model calls with a single fake. */
   summaryWriter?: typeof writeSummaryText;
@@ -181,6 +191,11 @@ export function draftView(
 }
 
 export function loadDraft(target: string, deps: DraftDeps): DraftView | undefined {
+  const selected = bankV3(deps);
+  if (selected) {
+    const saved = loadSaved(target, deps);
+    return saved ? viewV3(target, saved, selected, deps) : undefined;
+  }
   const draft = readDraft(target, deps.cvsDir());
   if (!draft) return undefined;
   const { source, bank } = inputs(target, deps);
@@ -204,12 +219,23 @@ async function writtenTop(draft: CvDraft, source: DraftSource & { setup?: undefi
  */
 export async function createDraft(
   target: string,
-  body: ModelOverride & { relocation?: unknown; replace?: unknown; skeleton?: unknown },
+  body: CallBody & { relocation?: unknown; replace?: unknown; skeleton?: unknown },
   deps: DraftDeps,
 ): Promise<DraftView> {
+  const selected = bankV3(deps);
+  if (selected) {
+    const before = loadSaved(target, deps);
+    let draft = build(target, body, selected, deps);
+    if (draft.job && !draft.selection && draft.roles.some(r => r.bullets.length))
+      draft = await writtenSummary(target, draft, body, selected, deps);
+    ensureSameDraft(target, before, deps);
+    write(locations(deps).draft(target), draft, { previous: before });
+    return viewV3(target, draft, selected, deps);
+  }
   const { source, bank } = inputs(target, deps);
   const old = readDraft(target, deps.cvsDir());
   if (old && body.replace !== true) throw new GapError("This CV already has a draft. Draft again only to replace it and lose your edits.", 409);
+  if (old && old.revision !== body.revision) throw new GapError("Give the current revision before replacing this Draft.", 409);
   const skeleton = body.skeleton === true;
   if (skeleton && source.setup) throw new GapError("A skeleton is for a job CV: a generic CV's lines come from its setup.", 400);
   const relocation = body.relocation === true;
@@ -232,6 +258,8 @@ export async function createDraft(
     if (condensed.length && !condensedProblem({ roles: draft.roles, condensed })) draft.condensed = condensed;
   }
   if (!source.setup && !skeleton) draft = await writtenTop(draft, source, bank, body, deps);
+  if (readDraft(target, deps.cvsDir())?.revision !== old?.revision)
+    throw new GapError("The Draft changed while drafting. Reload and retry.", 409);
   writeDraft(draft, deps.cvsDir());
   const x = extras(target, draft, deps);
   return draftView(draft, source, bank, x.review, x.exported, x.versions);
@@ -241,7 +269,17 @@ export async function createDraft(
  * Writes a job CV's headline, descriptor and Summary again and
  * saves them as a new revision; the rest of the draft stays as it is.
  */
-export async function rewriteSummary(target: string, body: ModelOverride & { revision?: unknown }, deps: DraftDeps): Promise<DraftView> {
+export async function rewriteSummary(target: string, body: CallBody, deps: DraftDeps): Promise<DraftView> {
+  const selected = bankV3(deps);
+  if (selected) {
+    const before = requireDraft(target, deps);
+    assertRevision(target, before, body, deps);
+    const written = await writtenSummary(target, before, body, selected, deps);
+    ensureSameDraft(target, before, deps);
+    const draft = { ...written, revision: before.revision + 1, edited: deps.today() };
+    write(locations(deps).draft(target), draft, { previous: before });
+    return viewV3(target, draft, selected, deps);
+  }
   const { source, bank } = inputs(target, deps);
   if (source.setup) throw new GapError("The summary writer needs a job: a generic CV's Summary comes from its setup.", 400);
   const old = readDraft(target, deps.cvsDir());
@@ -316,7 +354,9 @@ function cleanHeadline(value: unknown, where: string): string {
  * draft changed since the page loaded it or a line cites a Claim the fit
  * doesn't allow, the user didn't add, and the saved draft didn't cite already.
  */
-export function saveDraft(target: string, body: { revision?: unknown; draft?: unknown }, deps: DraftDeps): DraftView {
+export function saveDraft(target: string, body: { revision?: unknown; revisionToken?: unknown; draft?: unknown }, deps: DraftDeps): DraftView {
+  const selected = bankV3(deps);
+  if (selected) return viewV3(target, save(target, body, selected, deps), selected, deps);
   const { source, bank } = inputs(target, deps);
   const old = readDraft(target, deps.cvsDir());
   if (!old) throw new GapError("This job has no draft yet.", 404);
@@ -380,7 +420,12 @@ function claimChange(target: string, claim: unknown, body: { revision?: unknown 
  * and its wordings approved. Stored in the draft (`added`), never in the fit.
  * A new revision, so the review must run again; adding no line yet.
  */
-export function addDraftClaim(target: string, claim: unknown, body: { revision?: unknown }, deps: DraftDeps): DraftView {
+export function addDraftClaim(target: string, claim: unknown, body: { revision?: unknown; revisionToken?: unknown }, deps: DraftDeps): DraftView {
+  const selected = bankV3(deps);
+  if (selected) {
+    changeCitation(target, claim, body, true, selected, deps);
+    return viewV3(target, requireDraft(target, deps), selected, deps);
+  }
   const { claim: id, old, source, bank } = claimChange(target, claim, body, deps);
   if (old.selection === "agent" && !source.setup)
     throw new GapError("This draft's lines were picked from the whole bank: it may cite any CV-eligible Claim already. Add a line instead.", 400);
@@ -403,7 +448,12 @@ export function addDraftClaim(target: string, claim: unknown, body: { revision?:
  * Takes back a Claim the user added. Lines that cite it stay (kept, with a
  * warning) until they are deleted; the review flags them if the fit lacks it.
  */
-export function removeDraftClaim(target: string, claim: unknown, body: { revision?: unknown }, deps: DraftDeps): DraftView {
+export function removeDraftClaim(target: string, claim: unknown, body: { revision?: unknown; revisionToken?: unknown }, deps: DraftDeps): DraftView {
+  const selected = bankV3(deps);
+  if (selected) {
+    changeCitation(target, claim, body, false, selected, deps);
+    return viewV3(target, requireDraft(target, deps), selected, deps);
+  }
   const { claim: id, old, source, bank } = claimChange(target, claim, body, deps);
   if (!old.added?.includes(id)) throw new GapError(`${id} was not added to this CV.`, 404);
   const rest = old.added.filter((x) => x !== id);

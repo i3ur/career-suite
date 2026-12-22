@@ -1,19 +1,22 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { dataRootOf } from "@career/core";
+import { dataRootOf, requireV2, v3 } from "@career/core";
 import { GapError } from "@career/gap-checker";
-import { defaultCvDeps, listJobs, listSetups, loadJobView, type CvDeps } from "./api.ts";
+import { defaultCvDeps, listJobs, listSetups, loadJobView, requireBankV3, type CvDeps } from "./api.ts";
 import { PART_NAMES, PARTS } from "./critique.ts";
 import { runCritique, type CritiqueOptions } from "./critique-run.ts";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft } from "./export.ts";
 import { decideLearn, listLearn } from "./learn.ts";
-import { approveDraft, listApplications, markSent, versionDownload } from "./lifecycle.ts";
+import { approveRevision, listApplications, markSent, versionDownload } from "./lifecycle.ts";
 import { initCvModelSettings } from "./model-settings.ts";
 import { draftNext } from "./next.ts";
 import { reviewSavedDraft } from "./review.ts";
 import type { DraftEdit, DraftView, LearnResponse } from "./view.ts";
+import { extractSetups, extractWordings, setupPreview, setWordingUse, wordingBatch, wordings } from "./v3/material.ts";
+import { historicalV3, listHistory } from "./v3/history.ts";
+import type { CallBody } from "./v3/models.ts";
 
 /**
  * npm run cv -- <command>: the CV app's actions without the page or the
@@ -44,6 +47,10 @@ type Values = {
   posting?: string;
   title?: string;
   out?: string;
+  token?: string;
+  legacy?: boolean;
+  v3?: boolean;
+  from?: string;
 };
 
 export type CvCliDeps = CvDeps & { critique?: CritiqueOptions["critique"] };
@@ -105,13 +112,15 @@ function readEdit(v: Values): Record<string, unknown> {
 const accepted = (v: Values) => (v.accept ?? []).flatMap((a) => a.split(",")).map((a) => a.trim()).filter(Boolean);
 
 /** A draft as the save command takes it back. */
-export function draftEdit(view: DraftView): { revision: number; draft: DraftEdit } {
+export function draftEdit(view: DraftView): { revision: number; revisionToken?: string; draft: DraftEdit } {
   const d = view.draft;
   return {
     revision: d.revision,
+    ...(view.revisionToken && { revisionToken: view.revisionToken }),
     draft: {
       headline: d.headline,
       descriptor: d.descriptor,
+      ...(view.v3 && { headlineCitations: d.headlineCitations ?? [], descriptorCitations: d.descriptorCitations ?? [] }),
       header: d.header,
       summary: d.summary,
       skills: d.skills,
@@ -161,6 +170,26 @@ function learnResult(r: LearnResponse) {
 }
 
 const fileResult = (f: { path: string; name: string }) => ({ json: f, text: [f.path] });
+const privateResult = (value: unknown) => ({ json: value, text: [JSON.stringify(value, null, 2)] });
+
+// Keep private context in local evidence files. Agent previews need only the cited values.
+function evidenceResult(value: unknown) {
+  return privateResult(JSON.parse(JSON.stringify(value, (key, item) => {
+    if (key === "related" && Array.isArray(item)) return item.map(({ citation }) => ({ citation }));
+    return item;
+  })));
+}
+
+function cvCall(values: Values): CallBody {
+  return { revision: revision(values), model: values.model, effort: values.effort, template: values.template };
+}
+
+function materialEdit(values: Values, kind: string) {
+  if (values.token !== undefined && !values["confirmed-by-user"]) throw new GapError(USER_ONLY, 409);
+  const body = readEdit(values);
+  if (!(kind in body)) throw new GapError("The file needs a " + kind + " property.", 400);
+  return body[kind];
+}
 
 export const COMMANDS: Command[] = [
   {
@@ -201,6 +230,78 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "setup preview",
+    args: "--file FILE",
+    about: "preview a v3 generic Setup",
+    routes: ["POST /api/cv/setups"],
+    run: ({ values, deps }) => privateResult(setupPreview(materialEdit(values, "setup"), requireBankV3(deps), deps)),
+  },
+  {
+    name: "setup extract",
+    args: "--from V2-CVS --file MAPPINGS",
+    about: "preview active Setup replacements using approved v3 Wording IDs",
+    routes: [],
+    run: ({ values, deps }) => {
+      if (!values.from) throw new GapError("Give the isolated v2 CV archive with --from.", 400);
+      return privateResult(extractSetups(values.from, readEdit(values).mappings, deps, requireBankV3(deps)));
+    },
+  },
+  {
+    name: "setup apply",
+    args: "--file FILE --token TOKEN --confirmed-by-user",
+    about: "save the approved Setup preview",
+    routes: ["POST /api/cv/setups"],
+    writes: true,
+    user: true,
+    run: ({ values, deps }) => {
+      if (!values.token) throw new GapError("Give the exact Setup preview token.", 400);
+      return privateResult(setupPreview(materialEdit(values, "setup"), requireBankV3(deps), deps, values.token));
+    },
+  },
+  {
+    name: "wordings",
+    args: "",
+    about: "list CV-owned Wordings",
+    routes: ["GET /api/cv/wordings"],
+    run: ({ deps }) => { requireBankV3(deps); return privateResult({ wordings: wordings(deps) }); },
+  },
+  {
+    name: "wording preview",
+    args: "--file FILE [--from V2-BANK]",
+    about: "preview text and supporting v3 citations for a batch of Wordings",
+    routes: ["POST /api/cv/wordings"],
+    run: ({ values, deps }) => evidenceResult(wordingBatch(materialEdit(values, "wordings"), requireBankV3(deps), deps, undefined, values.from ? requireV2(values.from) : undefined)),
+  },
+  {
+    name: "wording approve",
+    args: "--file FILE [--from V2-BANK] --token TOKEN --confirmed-by-user",
+    about: "approve the exact Wording preview",
+    routes: ["POST /api/cv/wordings"],
+    writes: true,
+    user: true,
+    run: ({ values, deps }) => {
+      if (!values.token) throw new GapError("Give the exact Wording preview token.", 400);
+      return privateResult(wordingBatch(materialEdit(values, "wordings"), requireBankV3(deps), deps, values.token, values.from ? requireV2(values.from) : undefined));
+    },
+  },
+  {
+    name: "wording use",
+    args: "<WORDING-id> <any | job | none> --confirmed-by-user",
+    about: "say which CVs a Wording fits: any CV, job CVs only, or none (the user's decision)",
+    routes: [], writes: true, user: true,
+    run: ({ args, deps }) => privateResult(setWordingUse(args[0]!, args[1], requireBankV3(deps), deps)),
+  },
+  {
+    name: "wording extract",
+    args: "--from V2-BANK --file MAPPINGS",
+    about: "preview reusable v2 Wordings with their original approval and proposed successor citations",
+    routes: [],
+    run: ({ values, deps }) => {
+      if (!values.from) throw new GapError("Give the isolated v2 archive with --from.", 400);
+      return evidenceResult(extractWordings(requireV2(values.from), readEdit(values).mappings, requireBankV3(deps)));
+    },
+  },
+  {
     name: "draft show",
     args: "<JOB-id | SETUP-id> [--edit]",
     about: "the CV draft, its checks, review, export, versions and next step; --edit prints it as the edit file draft save takes",
@@ -216,14 +317,14 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "draft new",
-    args: "<JOB-id | SETUP-id> [--relocation] [--replace] [--skeleton] [--model M] [--effort E]",
+    args: "<JOB-id | SETUP-id> [--relocation] [--replace --revision N] [--skeleton] [--model M] [--effort E]",
     about:
       "a new draft from the job's fit or the setup; for a job the summary writer writes the headline and Summary (model call; --replace drops the old draft and its edits). --skeleton: a job CV with the fixed parts only, for the agent to fill (cv-draft skill); it may cite any CV-eligible Claim",
     routes: both("POST", "draft"),
     writes: true,
     run: async ({ args, values, deps }) =>
       draftResult(
-        await createDraft(args[0]!, values, deps),
+        await createDraft(args[0]!, { ...values, revision: revision(values) }, deps),
         values.skeleton ? "Skeleton drafted: pick the lines, then draft summary." : "Drafted.",
       ),
   },
@@ -234,7 +335,7 @@ export const COMMANDS: Command[] = [
     routes: ["POST /api/cv/jobs/:job/draft/summary"],
     writes: true,
     run: async ({ args, values, deps }) =>
-      draftResult(await rewriteSummary(args[0]!, { revision: revision(values), model: values.model, effort: values.effort }, deps), "Summary written."),
+      draftResult(await rewriteSummary(args[0]!, cvCall(values), deps), "Summary written."),
   },
   {
     name: "draft save",
@@ -263,12 +364,12 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "review",
-    args: "<JOB-id | SETUP-id> [--model M] [--effort E]",
+    args: "<JOB-id | SETUP-id> [--revision N] [--model M] [--effort E]",
     about: "code check and faithfulness judge on the saved draft (model call)",
     routes: both("POST", "review"),
     writes: true,
     run: async ({ args, values, deps }) => {
-      const review = await reviewSavedDraft(args[0]!, values, deps);
+      const review = await reviewSavedDraft(args[0]!, cvCall(values), deps);
       return draftResult(mustDraft(args[0]!, deps), `Reviewed revision ${review.revision}: ${review.result} (${review.code.length} code, ${review.judge.length} judge).`);
     },
   },
@@ -302,34 +403,52 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "approve",
-    args: "<JOB-id | SETUP-id> --revision N [--accept AT,…] --confirmed-by-user",
+    args: "<JOB-id | SETUP-id> --revision N [--accept AT,…] [--template T] --confirmed-by-user",
     about: "approve a reviewed revision (the user's decision)",
     routes: both("POST", "approve"),
     writes: true,
     user: true,
-    run: ({ args, values, deps }) => {
-      const v = approveDraft(args[0]!, { revision: revision(values), accept: accepted(values) }, deps);
+    run: async ({ args, values, deps }) => {
+      const body = cvCall(values);
+      const v = await approveRevision(args[0]!, { ...body, accept: accepted(values) }, deps);
       return draftResult(mustDraft(args[0]!, deps), `Approved revision ${v.revision} on ${v.approved}.`);
     },
   },
   {
     name: "sent",
-    args: "<JOB-id | SETUP-id> --revision N [--application FOLDER] --confirmed-by-user",
+    args: "<JOB-id | SETUP-id> --revision N [--application FOLDER] [--legacy | --v3] --confirmed-by-user",
     about: "mark the exported revision sent; keeps its files (the user's decision)",
     routes: both("POST", "sent"),
     writes: true,
     user: true,
     run: ({ args, values, deps }) => {
-      const v = markSent(args[0]!, { revision: revision(values), application: values.application }, deps);
+      const v = markSent(args[0]!, { revision: revision(values), application: values.application,
+        generation: values.legacy ? "v2" : values.v3 ? "v3" : undefined }, deps);
+      if (values.legacy || values.v3 || !loadDraft(args[0]!, deps)) return privateResult({ revision: v.revision, sent: v.sent });
       return draftResult(mustDraft(args[0]!, deps), `Marked revision ${v.revision} sent on ${v.sent}${v.application ? `; PDF copied to applications/${v.application}` : ""}.`);
     },
   },
   {
     name: "version-file",
-    args: "<JOB-id | SETUP-id> <N> docx|pdf",
-    about: "path of a sent revision's file",
+    args: "<JOB-id | SETUP-id> <N> docx|pdf [--legacy | --v3]",
+    about: "path of an archived revision's export",
     routes: [...both("GET", "versions/:n/docx"), ...both("GET", "versions/:n/pdf")],
-    run: ({ args, deps }) => fileResult(versionDownload(args[0]!, Number(args[1]), format(args[2]), deps)),
+    run: ({ args, deps, values }) => fileResult(versionDownload(args[0]!, Number(args[1]), format(args[2]), deps,
+      values.legacy ? "v2" : values.v3 ? "v3" : undefined)),
+  },
+  {
+    name: "versions",
+    args: "<JOB-id | SETUP-id>",
+    about: "list approved and sent revisions independently of the active bank",
+    routes: both("GET", "versions"),
+    run: ({ args, deps }) => privateResult({ versions: listHistory(args[0]!, deps) }),
+  },
+  {
+    name: "version show",
+    args: "<JOB-id | SETUP-id> <N>",
+    about: "verify and show the approved v3 Revision and its saved evidence",
+    routes: both("GET", "versions/:n"),
+    run: ({ args, deps }) => evidenceResult(historicalV3(args[0]!, Number(args[1]), deps)),
   },
   {
     name: "applications",
@@ -455,6 +574,10 @@ export async function runCv(argv: string[], deps: CvCliDeps = defaultCvDeps, io:
         posting: { type: "string" },
         title: { type: "string" },
         out: { type: "string" },
+        from: { type: "string" },
+        token: { type: "string" },
+        legacy: { type: "boolean", default: false },
+        v3: { type: "boolean", default: false },
       },
     });
   } catch (e) {

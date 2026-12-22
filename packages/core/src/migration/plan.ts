@@ -38,9 +38,6 @@ const locator = (i: Input) => "attachments/" + i.digest + ".bin";
 export function suggestions(scan: Scan) {
   const plan: Operation[] = [];
   const hints = [];
-  const scopes: Record<string, string> = {
-    public_cv: "CV use only.", application_only: "Job applications only.", interview_only: "Interviews only.",
-  };
   const duplicates = new Map<string, Input[]>();
   for (const [owner, items] of group(scan.inputs)) {
     const first = items[0]!;
@@ -66,8 +63,10 @@ export function suggestions(scan: Scan) {
     if (first.kind === "project") hints.push({ owner, id: "PROJECT-" + owner.slice(5), kind: "project",
       name: values.name, needs: "Check Product or Engagement, evidence and disclosure" });
     if (first.visibility) {
-      const instructions = scopes[first.visibility];
-      hints.push({ owner, disclosure: instructions ? { default: "restricted", instructions } : "private" });
+      // V2 visibility names an output. V3 records only whether the fact is sensitive.
+      const limited = ["application_only", "interview_only"].includes(first.visibility);
+      hints.push({ owner, disclosure: first.visibility === "public_cv" ? "public" : limited ? undefined : "private",
+        needs: limited ? "Public, or restricted with the reason it is sensitive" : first.visibility === "public_cv" ? "Check for sensitive details" : undefined });
     }
     if (first.kind === "claim") {
       const key = encode(Object.fromEntries(items.filter(i => !archiveField(i)).map(i => [i.field, i.value])));

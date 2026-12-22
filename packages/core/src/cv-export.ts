@@ -47,8 +47,10 @@ export function exportPath(draft: Pick<CvDraft, "id">, format: ExportFormat, dir
  * The renderer drops the HTML comments (the cited ids), so only the CV's own
  * words print. Career Tracker's renderer reads the same text the same way.
  */
-export function renderInput(draft: CvDraft): string {
-  return `---\nid: ${draft.id}\nrevision: ${draft.revision}\n---\n\n${withHeadline(draft, draftToMarkdown(draft, { printed: true }))}\n`;
+export function renderInput(draft: CvDraft, options: { citations?: boolean; omitEmpty?: boolean } = {}): string {
+  const markdown = draftToMarkdown(draft, { printed: true, omitEmpty: options.omitEmpty });
+  const body = options.citations === false ? markdown.replace(/\s*<!--[^\n]*?-->/g, "") : markdown;
+  return `---\nid: ${draft.id}\nrevision: ${draft.revision}\n---\n\n${withHeadline(draft, body)}\n`;
 }
 
 /**
