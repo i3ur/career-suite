@@ -79,11 +79,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** One gap check. `posting` is the text, a URL or a local file path; the service tells them apart. */
-export function requestReport(posting: string, model?: string, options?: { generation: string; review?: boolean; selection?: unknown }): Promise<GapResponse> {
+export function requestReport(posting: string, model?: string, generation?: string): Promise<GapResponse> {
   return call("/report", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(options && { "x-bank-generation": options.generation }) },
-    body: JSON.stringify({ posting, model, review: options?.review, selection: options?.selection }),
+    headers: { "Content-Type": "application/json", ...(generation && { "x-bank-generation": generation }) },
+    body: JSON.stringify({ posting, model }),
   });
 }
 

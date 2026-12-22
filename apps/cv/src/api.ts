@@ -1,7 +1,7 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { type v3, cvsDir, readDraft, readGaps, readJob, readJobs, readSetups, readVersionedBank, requireV2 } from "@career/core";
-import { reviewSavedJob, currentFit, bankDir, checkSavedJob, defaultJobDeps, defaultModel, evaluationBank, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
+import { cvsDir, readDraft, readGaps, readJob, readJobs, readSetups, readVersionedBank, requireV2 } from "@career/core";
+import { currentFit, bankDir, checkSavedJob, defaultJobDeps, defaultModel, evaluationBank, GapError, MODELS, saveJobPosting, type JobDeps } from "@career/gap-checker";
 import { addDraftClaim, createDraft, loadDraft, removeDraftClaim, rewriteSummary, saveDraft } from "./draft.ts";
 import { exportedFile, exportSavedDraft, pythonRenderer, type ExportDeps } from "./export.ts";
 import { approveRevision, listApplications, markSent, versionDownload, type SentDeps } from "./lifecycle.ts";
@@ -53,7 +53,7 @@ export const defaultCvDeps: CvDeps = {
   cvsDir: () => cvsDir(),
   readBank: () => requireV2(bankDir()),
   readSelectedBank: () => readVersionedBank(bankDir()),
-  gapBank: bank => evaluationBank(bank, "", ""),
+  gapBank: bank => evaluationBank(bank),
   renderer: pythonRenderer(),
 };
 
@@ -277,11 +277,7 @@ export async function handleCvApi(req: IncomingMessage, res: ServerResponse, pat
       const id = match[1]!;
       if (match[2]) {
         const body = await readJson(req);
-        if (body.review === true) {
-          send(res, 200, await reviewSavedJob(id, body.model, deps));
-          return true;
-        }
-        await checkSavedJob({ job: id, model: body.model, selection: body.selection as v3.Selection }, deps);
+        await checkSavedJob({ job: id, model: body.model }, deps);
       }
       const view = await loadJobView(id, deps);
       if (view) send(res, 200, view);

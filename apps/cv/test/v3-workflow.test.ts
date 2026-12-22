@@ -44,7 +44,7 @@ function rehearsal() {
   const d = {
     ...fixtures(), ...defaultJobDeps, today: () => date,
     cvsDir: () => join(root, "cvs"), readSelectedBank: () => readVersionedBank(bankDir),
-    gapBank: (snapshot: v3.Snapshot) => evaluationBank(snapshot, "", ""),
+    gapBank: (snapshot: v3.Snapshot) => evaluationBank(snapshot),
     loadBank: () => loadGapBank(bankDir),
     generate: async (b: ReturnType<typeof loadGapBank>) => {
       const evidence = b.facts!.find(f => f.citation.id === contribution.id && f.external.field === "body")!;

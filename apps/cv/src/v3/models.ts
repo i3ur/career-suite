@@ -5,7 +5,7 @@ import type { DraftDeps } from "../draft.ts";
 import { loadCvModelSettings, summarySettings, type ModelOverride, type ModelSettings } from "../model-settings.ts";
 import { judgeSchema } from "../judge.ts";
 import { allLines, assertRevision, check, exactWording, modelLines, plan, requireDraft, type Line } from "./draft.ts";
-import { identifies, modelEvidence, support } from "./evidence.ts";
+import { modelEvidence, support } from "./evidence.ts";
 import { bankV3, digest, locations, plainLine, write } from "./store.ts";
 
 type Bank = v3.Snapshot;
@@ -29,7 +29,7 @@ function factsFor(lines: Line[], p: ReturnType<typeof plan>) {
 function summaryFacts(bank: Bank, p: ReturnType<typeof plan>, draft: CvDraft) {
   const job = p.source.job;
   const query = [job?.title ?? "", ...(job?.requirements?.map(r => r.requirement) ?? []), job?.posting ?? ""].join(" ");
-  const local = v3.candidates(bank, { audience: "CV writer", purpose: "Find Summary evidence locally" }, query);
+  const related = v3.relatedTo(bank, query);
   const picked = new Set([...draft.skills, ...draft.roles.flatMap(r => r.bullets), ...(draft.projects ?? []).flatMap(p => p.bullets)]
     .flatMap(l => l.claims));
   const usedRoles = new Set([...picked].flatMap(key => p.facts.get(key)?.context.role.ids ?? []));
@@ -37,7 +37,7 @@ function summaryFacts(bank: Bank, p: ReturnType<typeof plan>, draft: CvDraft) {
     const fact = p.facts.get(key);
     if (!fact || fact.citation.id === "PERSON" && !picked.has(key) &&
       !query.toLowerCase().includes(String(fact.value).toLowerCase())) return [];
-    return picked.has(key) || usedRoles.has(fact.citation.id) || local.suggested.has(fact.citation.id) ? [fact] : [];
+    return picked.has(key) || usedRoles.has(fact.citation.id) || related.has(fact.citation.id) ? [fact] : [];
   });
 }
 
@@ -60,7 +60,7 @@ function callContext(target: string, type: CvCall, draft: CvDraft, body: CallBod
   const facts = type === "summary" ? summaryFacts(bank, p, draft) : factsFor(modelLines(draft, p), p);
   const scope = digest([bank.dir, locations(deps).root, type, target, inputs.digest, settings, support(bank, facts)]);
   const entries = modelEvidence(bank, facts, type === "summary").map((value, i) => ({ ...value, label: "E" + (i + 1) }));
-  return { ...inputs, settings, scope, entries, labels: new Map(entries.map(({ key, label }) => [key, label])), identity: identifies(bank) };
+  return { ...inputs, settings, scope, entries, labels: new Map(entries.map(({ key, label }) => [key, label])), identity: v3.identifies(bank) };
 }
 
 async function call<S extends z.ZodType>(

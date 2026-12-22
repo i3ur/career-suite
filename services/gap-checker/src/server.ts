@@ -3,8 +3,8 @@ import { resolveBankDir, v3 } from "@career/core";
 import { digest, loadGapBank, renderBank, type GapBank } from "./bank.ts";
 import { MODELS } from "./models.ts";
 import { mode } from "./report.ts";
-import { reviewSavedJob, checkSavedJob, defaultJobDeps, listGaps, listJobs, saveJobPosting, type JobDeps } from "./jobs.ts";
-import { reviewGap, checkGaps, defaultDeps, GapError, type GapDeps } from "./service.ts";
+import { checkSavedJob, defaultJobDeps, listGaps, listJobs, saveJobPosting, type JobDeps } from "./jobs.ts";
+import { checkGaps, defaultDeps, GapError, type GapDeps } from "./service.ts";
 
 /**
  * The service over HTTP, for Gap Checker's page and its eval. Local only: it
@@ -62,11 +62,8 @@ export function createGapServer(deps: GapDeps | JobDeps = defaultDeps): Server {
       }
       if (req.method === "POST" && path === "/report") {
         const body = (await readJson(req)) as Record<string, unknown> | null;
-        if (body?.review === true && typeof body.job === "string")
-          return send(res, 200, await reviewSavedJob(body.job, body.model, jobDeps));
-        if (body?.review === true) return send(res, 200, await reviewGap({ posting: body.posting, model: body.model }, deps));
-        if (body?.job !== undefined) return send(res, 200, await checkSavedJob({ job: body.job, model: body.model, selection: body.selection as v3.Selection }, jobDeps));
-        return send(res, 200, await checkGaps({ posting: body?.posting, model: body?.model, selection: body?.selection as v3.Selection }, deps));
+        if (body?.job !== undefined) return send(res, 200, await checkSavedJob({ job: body.job, model: body.model }, jobDeps));
+        return send(res, 200, await checkGaps({ posting: body?.posting, model: body?.model }, deps));
       }
       if (req.method === "POST" && path === "/jobs") {
         const body = (await readJson(req)) as Record<string, unknown> | null;

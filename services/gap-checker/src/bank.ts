@@ -61,7 +61,7 @@ export function toGapBank(bank: v2.BankV2): GapBank {
 
 export function loadGapBank(dir: string = bankDir()): GapBank {
   const selected = readVersionedBank(dir);
-  if (selected.format === v3.FORMAT) return evaluationBank(selected.bank, "", "");
+  if (selected.format === v3.FORMAT) return evaluationBank(selected.bank);
   return toGapBank(selected.bank);
 }
 
@@ -86,10 +86,8 @@ export function evidenceText(claim: GapClaim): string {
 }
 
 type Fact = {
-  policy: unknown;
   label: string;
   citation: v3.Citation;
-  restricted: boolean;
   sources: string[];
   external: { group: string; kind: string; field: string; value: string | string[]; routes: { name: string; status: string; paths: string[][] }[]; [key: string]: unknown };
 };
@@ -98,12 +96,10 @@ export function digest(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-export function reviewFor(bank: v3.Snapshot, posting: string, model: string) {
-  return v3.candidates(bank, { audience: "Anthropic · " + model, purpose: "Evaluate this job posting once" }, posting);
-}
-
-export function evaluationBank(bank: v3.Snapshot, posting: string, model: string, allowed: v3.PermissionRequest[] = []): GapBank {
-  const values = v3.permitted(bank, reviewFor(bank, posting, model), allowed);
+/** Every fact the model may read. The person's identity and Sources stay local. */
+export function evaluationBank(bank: v3.Snapshot): GapBank {
+  const identity = v3.identifies(bank);
+  const values = v3.usableFacts(bank).filter(f => !identity([f.value].flat().join(" ")));
   // Only opaque labels leave the process. Do not expose local IDs or collection keys.
   const groups = new Map<string, string>();
   function group(id: string) {
@@ -111,14 +107,17 @@ export function evaluationBank(bank: v3.Snapshot, posting: string, model: string
     return groups.get(id)!;
   }
   for (const f of values) group(f.citation.id);
-  const facts = values.map(({ citation, kind, path, value, context, sources, validity, restricted }, i) => {
+  const facts = values.map(({ citation, kind, path, value, context, sources, validity }, i) => {
     const { id } = citation;
     const field = path.replace(/^(usage|languages|education|credentials)\.([^.]+)/, (_, k, key) => k + "." + group(id + "." + key));
-    const links = bank.knowledge.linksFrom(id).filter(l => groups.has(l.to) && !l.field.startsWith("usage.") && !l.field.startsWith("field_sources.") &&
-      bank.knowledge.cite({ id, path: l.field }).disclosure === "public").map(l => [l.field, group(l.to)]);
-    const routes = v3.disclosedRoutes(bank, context, id => groups.get(id));
-    return { label: "E" + (i + 1), citation, sources, restricted, policy: bank.knowledge.cite({ id, path }).disclosure,
-      external: { group: group(id), kind, field, value, validity, restricted, links, routes } };
+    const links = bank.knowledge.linksFrom(id).filter(l => groups.has(l.to) && !l.field.startsWith("usage.") && !l.field.startsWith("field_sources."))
+      .map(l => [l.field, group(l.to)]);
+    const routes = Object.entries(context).flatMap(([name, { status, paths }]) => {
+      const known = paths.filter(route => route.every(l => groups.has(l.to))).map(route => route.map(l => group(l.to)));
+      return known.length ? [{ name, status, paths: known }] : [];
+    });
+    return { label: "E" + (i + 1), citation, sources,
+      external: { group: group(id), kind, field, value, validity, links, routes } };
   });
   return { claims: [], roles: [], facts, snapshot: () => bank };
 }

@@ -408,7 +408,7 @@ export type Fit = {
   model?: string;
   summary: string;
   /** In the job's requirement order. */
-  input?: { requirements: string; evidence: string; restricted: Citation[] };
+  input?: { requirements: string; evidence: string };
   staleEvidence?: boolean;
   lines: FitLine[];
 };

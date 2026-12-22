@@ -1,6 +1,5 @@
-import type { v3 } from "@career/core";
 import { useState } from "react";
-import { PermissionPanel, AppShell, Badge, Button, Message, Page, Section, Table, type NavItem, type Tone } from "@career/ui";
+import { AppShell, Badge, Button, Message, Page, Section, Table, type NavItem, type Tone } from "@career/ui";
 import type { FetchedPosting, GapResponse, Requirement } from "../gap-service.ts";
 import { DEFAULT_MODEL, MODELS, type ModelId } from "../models.ts";
 
@@ -27,15 +26,15 @@ const SOURCE: Record<FetchedPosting["source"], string> = {
 };
 
 /** Asks the home server, which passes the request on to the Gap Checker service. */
-async function requestReport<T>(posting: string, model: ModelId, options: object): Promise<T> {
+async function requestReport(posting: string, model: ModelId): Promise<GapResponse> {
   const res = await fetch("/api/gap/report", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ posting, model, ...options }),
+    body: JSON.stringify({ posting, model }),
   });
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(body.error ?? `the server answered ${res.status}`);
-  return body as T;
+  return body as GapResponse;
 }
 
 export function Fetched({ fetched }: { fetched: FetchedPosting }) {
@@ -129,20 +128,12 @@ export function GapApp() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const [review, setReview] = useState<v3.PermissionReview>();
-  const [indices, choose] = useState<number[]>([]);
   async function check() {
     setLoading(true);
     setError(null);
     setResult(null);
     try {
-      if (!review) {
-        const offered = await requestReport<v3.PermissionReview>(posting, model, { review: true });
-        if (offered.choices.length) { setReview(offered); choose([]); return; }
-      }
-      setReview(undefined);
-      const selection = review && indices.length ? { token: review.token, indices } : undefined;
-      setResult(await requestReport<GapResponse>(posting, model, { selection }));
+      setResult(await requestReport(posting, model));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -155,18 +146,18 @@ export function GapApp() {
       <Page title="Gap Checker" description="Paste a job posting, its URL or a local file path. Every match cites your Evidence Bank.">
         <div className="gc-form">
           <textarea
-            disabled={loading || !!review} value={posting}
+            disabled={loading}
+            value={posting}
             onChange={(e) => setPosting(e.target.value)}
             placeholder="Job posting text, URL or file path (.txt, .md, .html)"
             aria-label="Job posting"
             rows={12}
           />
-          {review && <PermissionPanel review={review} indices={indices} choose={choose} cancel={() => setReview(undefined)} />}
           <div className="ck-row">
             <Button variant="primary" onClick={() => void check()} disabled={loading || posting.trim().length === 0}>
-              {loading ? "Checking… (about a minute)" : review ? indices.length ? "Allow selected and check" : "Check public only" : "Check fit"}
+              {loading ? "Checking… (about a minute)" : "Check fit"}
             </Button>
-            <select className="gc-select" value={model} onChange={(e) => setModel(e.target.value as ModelId)} aria-label="Model" disabled={loading || !!review}>
+            <select className="gc-select" value={model} onChange={(e) => setModel(e.target.value as ModelId)} aria-label="Model" disabled={loading}>
               {MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}

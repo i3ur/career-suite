@@ -15,7 +15,7 @@ V2 had one `visibility` field for two questions: does this fact suit a CV, and w
 - **The bank stores facts and their proof.** It has no public, restricted or private value, and names no app or document.
 - **The CV app decides what suits a CV.** A fact is raw material and a Wording is the text that may print. Each Wording fits any CV, job CVs only, or none.
 - **Contact details** print on every CV, job or generic. The user can delete the line from a draft.
-- **Two fixed rules in code:** Sources (raw notes and documents) are never printed or sent to a model, and the CV app never sends the person's name or contact details to a model.
+- **Two fixed rules in code:** Sources (raw notes and documents) are never printed or sent to a model, and the CV app and the Gap Checker never send the person's name or contact details to a model.
 - **Access control is out of scope.** If it is needed later, it gets its own design. Real secrets stay out of the bank.
 
 ## Steps
@@ -25,7 +25,7 @@ One step at a time. The user checks each result before the next step starts.
 - [x] 1. Write down the goal, the decision and the steps.
 - [x] 2. Look at the 22 records that were fully private, apart from Sources. The user keeps all of them as ordinary facts.
 - [x] 3. CV app: prompts, grants and the restricted-fact rules are gone. The Wording choice stays. Contact details print on every CV. The Summary names a Project or Product only when a line of the CV comes from it.
-- [ ] 4. Other readers: remove the same from the Gap Checker, interview preparation and the Evidence Bank page.
+- [x] 4. Other readers: the Gap Checker, the fit check, interview preparation and the Evidence Bank page use every current fact and ask for no permission. A fit saved with permission choices opens as stale.
 - [ ] 5. Bank v3 format: remove `disclosure` from the schemas, migration, sample bank and docs, and “public” from the v3 Judge prompt.
 - [ ] 6. Convert a new private copy of the bank. Mark the Wordings that do not suit a CV.
 - [ ] 7. Make one generic CV and one job CV from that copy, and check them with the user.

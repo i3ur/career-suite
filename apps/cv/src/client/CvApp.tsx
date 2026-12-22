@@ -1,6 +1,5 @@
-import type { v3 } from "@career/core";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { PermissionPanel, AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
+import { AppShell, Badge, Button, Card, EmptyState, Message, Page, Section, Stat, Stats, Table, type NavItem, type Tone } from "@career/ui";
 import type { CitedClaim, FitCounts, FitRow, FitView, JobsResponse, JobSummary, JobView, SetupsResponse, SetupSummary, Verdict } from "../view.ts";
 import { api, CV_BASE } from "./api.ts";
 import { DraftPage } from "./DraftPage.tsx";
@@ -287,20 +286,11 @@ function JobPage({ id }: { id: string }) {
     }, () => {});
   }, [load]);
 
-  const [review, setReview] = useState<v3.PermissionReview>();
-  const [indices, choose] = useState<number[]>([]);
   async function check() {
     setChecking(true);
     setError(undefined);
-    const post = <T,>(input: object) => api<T>("/jobs/" + id + "/check", { method: "POST", body: JSON.stringify({ model, ...input }) });
     try {
-      if (view?.limited && !review) {
-        const offered = await post<v3.PermissionReview>({ review: true });
-        if (offered.choices.length) { setReview(offered); choose([]); return; }
-      }
-      setReview(undefined);
-      const selection = review && indices.length ? { token: review.token, indices } : undefined;
-      setView(await post<JobView>({ selection }));
+      setView(await api<JobView>("/jobs/" + id + "/check", { method: "POST", body: JSON.stringify({ model }) }));
     } catch (e) { setError(String(e)); }
     finally { setChecking(false); }
   }
@@ -331,7 +321,7 @@ function JobPage({ id }: { id: string }) {
       actions={
         <>
           {models.length > 0 && (
-            <select className="cv-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model" disabled={checking || !!review}>
+            <select className="cv-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model" disabled={checking}>
               {models.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
@@ -340,7 +330,7 @@ function JobPage({ id }: { id: string }) {
             </select>
           )}
           <Button variant="primary" onClick={check} disabled={checking}>
-            {checking ? "Checking… (a minute or two)" : review ? indices.length ? "Allow selected and check" : "Check public only" : fit ? "Check again" : "Check fit"}
+            {checking ? "Checking… (a minute or two)" : fit ? "Check again" : "Check fit"}
           </Button>
         </>
       }
@@ -349,7 +339,6 @@ function JobPage({ id }: { id: string }) {
         <a href={CV_BASE}>← All jobs</a>
       </p>
       {error && <Message tone="bad">{error}</Message>}
-      {review && <PermissionPanel review={review} indices={indices} choose={choose} cancel={() => setReview(undefined)} />}
       {!fit ? (
         <EmptyState title="Not checked yet">
           <p>Check fit rates each requirement against available evidence and saves the result in fits/ and gaps/.</p>

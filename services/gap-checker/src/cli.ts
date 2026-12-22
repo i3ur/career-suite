@@ -10,7 +10,7 @@ import { GapError } from "./service.ts";
 
 const USAGE = `Usage:
   npm run jobs -- save <posting URL | file | text> [--title T] [--company C] [--url U]
-  npm run jobs -- check <JOB-id> [--review] [--model claude-opus-5-5 | claude-sonnet-5-5]
+  npm run jobs -- check <JOB-id> [--model claude-opus-5-5 | claude-sonnet-5-5]
   npm run jobs -- show <JOB-id>                       requirements and the latest fit, no model call
   npm run jobs -- requirements <JOB-id> --set <FILE>  replace the requirement list (JSON array of {id?, requirement, need?})
   npm run jobs -- list            saved jobs
@@ -26,7 +26,6 @@ async function main(argv: string[]): Promise<void> {
       title: { type: "string" },
       company: { type: "string" },
       url: { type: "string" },
-      review: { type: "boolean" },
       model: { type: "string" },
       set: { type: "string" },
       json: { type: "boolean", default: false },
@@ -45,7 +44,7 @@ async function main(argv: string[]): Promise<void> {
   }
 
   if (command === "check" && rest.length === 1) {
-    const result = await checkSavedJob({ job: rest[0], model: values.model, review: values.review });
+    const result = await checkSavedJob({ job: rest[0], model: values.model });
     if (json) {
       const { gaps, report, model, retried } = result;
       return print({

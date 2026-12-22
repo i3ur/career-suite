@@ -15,9 +15,9 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 
 ## Bank v3
 
-Check `npm run --silent bank -- stats --json`. With `evidence-bank/3`, use `jobs show` and `jobs check`. Recheck stale results, including changes to evidence or disclosure. Use `fit.lines[].citations` with each record ID and optional field path. The file is `fits/v3/FIT-<job suffix>.json`. A Gap means insufficient evidence available for this check. It says nothing about ability.
+Check `npm run --silent bank -- stats --json`. With `evidence-bank/3`, use `jobs show` and `jobs check`. Recheck stale results, including changes to evidence. Use `fit.lines[].citations` with each record ID and optional field path. The file is `fits/v3/FIT-<job suffix>.json`. A Gap means insufficient evidence available for this check. It says nothing about ability.
 
-Use public evidence by default. For restricted evidence the person selects individual fields in the local UI or interactive `jobs check <id> --review`. Never reuse that decision. Keep private details local. Skip the v2 Wording, Claim count and file path instructions below. A fresh Fit can guide the v3 `cv-draft` skill.
+Skip the v2 Wording, Claim count and file path instructions below. A fresh Fit can guide the v3 `cv-draft` skill.
 
 ## Steps
 

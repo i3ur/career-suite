@@ -59,18 +59,5 @@ export function disclosure(get: (id: string) => Entity, isInternal: (id: string,
     return result;
   }
 
-  // Synchronous consumers have already collected one batch of explicit answers.
-  function releaseField(citation: Citation, use: IntendedUse, permission?: PermissionRequest) {
-    const review = checkDisclosure(citation, use);
-    if (review.status === "allowed") return review.value;
-    if (review.status === "requires-permission" && permission &&
-        permission.citation.id === citation.id && permission.citation.path === citation.path &&
-        permission.audience === use.audience && permission.purpose === use.purpose &&
-        permission.confirmationHash === review.request.confirmationHash &&
-        permission.instructions === review.request.instructions && JSON.stringify(permission.value) === JSON.stringify(review.request.value))
-      return review.request.value;
-    return undefined;
-  }
-
-  return { checkDisclosure, release, releaseField };
+  return { checkDisclosure, release };
 }

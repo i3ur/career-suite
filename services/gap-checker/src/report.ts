@@ -204,7 +204,7 @@ async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, m
   const system = `${instructions(bank)}\n\n${renderBank(bank)}`;
   // The CLI's validator does not know zod's draft 2020-12 $schema URI.
   const jsonSchema = { ...z.toJSONSchema(schema), $schema: undefined };
-  const result = await withModelLog({ kind: bank.facts?.some(f => f.restricted) ? "restricted-fit" : "fit", mode: "local", model, effort: EFFORT, system, prompt, schema: jsonSchema }, () =>
+  const result = await withModelLog({ kind: "fit", mode: "local", model, effort: EFFORT, system, prompt, schema: jsonSchema }, () =>
     runClaudeCli({ system, prompt, jsonSchema, model, effort: EFFORT }),
   );
   return { output: result.output, meta: { mode: "local", model: result.model, usage: result.usage } };
@@ -212,7 +212,7 @@ async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, m
 
 async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see .env.example)");
-  const request = { kind: bank.facts?.some(f => f.restricted) ? "restricted-fit" : "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions(bank)}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
+  const request = { kind: "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions(bank)}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
   const result = await withModelLog(request, async () => {
     const r = await generateText({
     model: anthropic(model),
@@ -224,7 +224,7 @@ async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, 
         // The bank changes rarely, so it is cached across requests.
         role: "system",
         content: renderBank(bank),
-        providerOptions: bank.facts?.some(f => f.restricted) ? undefined : { anthropic: { cacheControl: { type: "ephemeral" } } },
+        providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
       },
       { role: "user", content: prompt },
     ],

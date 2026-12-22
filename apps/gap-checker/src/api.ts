@@ -63,7 +63,7 @@ export async function handleGapApi(req: IncomingMessage, res: ServerResponse, pa
     if (deps === defaultGapDeps) {
       const dir = resolveBankDir();
       const generation = createHash("sha256").update(JSON.stringify([dir, v3.fingerprint(dir)])).digest("hex");
-      send(res, 200, await requestReport(body.posting, body.model, { generation, review: body.review === true, selection: body.selection }));
+      send(res, 200, await requestReport(body.posting, body.model, generation));
     } else send(res, 200, await deps.report(body.posting, body.model));
   } catch (error) {
     if (error instanceof ServiceError) {

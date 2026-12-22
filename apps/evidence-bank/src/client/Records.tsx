@@ -36,8 +36,8 @@ function locationId() {
 function Detail({ record: r, revision, open, refresh }: { record: Item; revision: string; open: (id: string) => void; refresh: () => void }) {
   const [editing, edit] = useState(false);
   const [body, setBody] = useState(r.draft.body);
-  const [fields, setFields] = useState(() => Object.entries(r.draft.frontmatter).filter(([k]) => !["id", "kind"].includes(k))
-    .map(([key, value]) => ({ key, plain: typeof value === "string" && key !== "disclosure", text: typeof value === "string" && key !== "disclosure" ? value : pretty(value) })));
+  const [fields, setFields] = useState(() => Object.entries(r.draft.frontmatter).filter(([k]) => !["id", "kind", "disclosure"].includes(k))
+    .map(([key, value]) => ({ key, plain: typeof value === "string", text: typeof value === "string" ? value : pretty(value) })));
   const [preview, review] = useState<{ token: string; removing: boolean; details: { review: unknown; affected: string[]; context: unknown; sources: unknown } }>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -45,7 +45,8 @@ function Detail({ record: r, revision, open, refresh }: { record: Item; revision
     wait(true);
     fail("");
     try {
-      const frontmatter: Record<string, unknown> = { id: r.id, kind: r.kind };
+      // The schema still needs disclosure until step 5 of ADR 0002. Keep it unchanged.
+      const frontmatter: Record<string, unknown> = { id: r.id, kind: r.kind, disclosure: r.draft.frontmatter.disclosure };
       if (!removing) for (const { key, text, plain } of fields) {
         if (!text.trim()) continue;
         if (!key || Object.hasOwn(frontmatter, key)) throw new Error("Provide a unique field name.");
@@ -71,7 +72,7 @@ function Detail({ record: r, revision, open, refresh }: { record: Item; revision
       <Button disabled={busy} onClick={() => submit(preview.removing, preview.token)}>Confirm {preview.removing ? "deletion" : "changes"}</Button>
       <Button disabled={busy} onClick={() => review(undefined)}>Back</Button>
     </Section> : editing ? <Section title="Edit record">
-      <p>Use JSON for lists, groups, disclosure and new fields. Leave a field blank to remove it. Enter plain Markdown for the body.</p>
+      <p>Use JSON for lists, groups and new fields. Leave a field blank to remove it. Enter plain Markdown for the body.</p>
       {fields.map(({ key, text, plain }, i) => <label key={i}>
         <input aria-label="Field name" value={key} onChange={e => setFields(fields.map((f,j) => i === j ? { ...f, key: e.target.value } : f))} />
         {!plain && <small>JSON</small>}
@@ -86,7 +87,7 @@ function Detail({ record: r, revision, open, refresh }: { record: Item; revision
       <Button onClick={() => { fail(""); edit(true); }}>Edit</Button>
       <Button disabled={busy} onClick={() => submit(true)}>Preview deletion</Button>
       {r.fields.map(f => <section key={f.path}><h4>{f.path}</h4>
-        <pre>{Array.isArray(f.value) ? f.value.join(", ") : String(f.value)}</pre><small>{typeof f.disclosure === "string" ? f.disclosure : "Restricted · " + f.disclosure.instructions}</small>
+        <pre>{Array.isArray(f.value) ? f.value.join(", ") : String(f.value)}</pre>
         <div>{f.sources.map(link)}</div></section>)}
       <Section title="Relationships">{r.outgoing.map(l => <div key={pretty(l)}>{l.field} → {link(l.to)}</div>)}
         {r.incoming.map(l => <div key={pretty(l)}>{link(l.from)} → {l.field}</div>)}</Section>

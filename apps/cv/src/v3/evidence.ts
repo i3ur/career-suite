@@ -7,8 +7,6 @@ import { citationKey, digest, keyCitation } from "./store.ts";
 
 type Value = string | string[];
 type Bank = v3.Snapshot;
-/** The person's identity prints in the header. It never goes to a model. */
-export const personal = (id: string, path: string) => id === "PERSON" && /^(name|contacts|profiles|body)(\.|$)/.test(path);
 
 function sourceProof(bank: Bank, id: string) {
   const { frontmatter, body } = v3.unstamped(bank.knowledge.get(id)) as { frontmatter: Record<string, unknown>; body: string };
@@ -91,24 +89,11 @@ function strings(value: unknown): string[] {
   return typeof value === "string" ? [value] : Array.isArray(value) ? value.filter(v => typeof v === "string") : [];
 }
 
-/** Finds the person's identity or a bank ID in text that goes to or comes from a model. */
-export function identifies(bank: Bank) {
-  const ids = bank.entities.map(e => e.frontmatter.id);
-  const words = bank.entities.filter(e => e.frontmatter.kind === "person").flatMap(entity => v3.factPaths(entity)
-    .filter(path => path === "name" || /^(contacts\.[^.]+\.value|profiles\.[^.]+\.url)$/.test(path))
-    .flatMap(path => strings(bank.knowledge.cite({ id: entity.frontmatter.id, path }).value)))
-    .map(value => value.toLowerCase().replace(/\s+/g, " ").trim()).filter(value => value.length >= 4);
-  return (value: string) => {
-    const plain = value.toLowerCase().replace(/\s+/g, " ");
-    return words.some(word => plain.includes(word)) || ids.some(id => value.includes(id));
-  };
-}
-
 /** Projections for providers carry temporary labels, never the person's identity. */
 export function modelEvidence(bank: Bank, facts: Fact[], summary = false) {
-  const identity = identifies(bank);
+  const identity = v3.identifies(bank);
   const release = ({ id, path }: v3.Citation): Value | undefined => {
-    if (personal(id, path ?? "body")) return undefined;
+    if (v3.personal(id, path ?? "body")) return undefined;
     const value = strings(bank.knowledge.cite({ id, path: path ?? "body" }).value);
     if (!value.length || identity(value.join(" "))) return undefined;
     return bank.knowledge.cite({ id, path: path ?? "body" }).value as Value;

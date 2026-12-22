@@ -24,19 +24,19 @@ The guard blocks commits for a missing, invalid or unreadable configured bank. W
 
 ## Browse and correct records
 
-The Evidence Bank groups records under Context, Claims and Sources. Follow links in either direction and inspect provenance, disclosure and ambiguous Roles. Edit a single record or preview deletion. Review changes, affected records, context and Sources before confirming. A changed bank requires a new preview. Use the CLI for creation, linked changes and interrupted write recovery.
+The Evidence Bank groups records under Context, Claims and Sources. Follow links in either direction and inspect provenance and ambiguous Roles. Edit a single record or preview deletion. Review changes, affected records, context and Sources before confirming. A changed bank requires a new preview. Use the CLI for creation, linked changes and interrupted write recovery.
 
 ## Check a job
 
-The Gap page and saved job view offer individual restricted fields for one evaluation. For a terminal review run `npm run jobs -- check JOB-EXAMPLE --review`. Without selection the model receives public evidence only. Local matching suggests choices. Private fields, Source text, record IDs and permission instructions stay local. A review expires after ten minutes or on use. A change to the posting, model, bank or requirements requires another review.
+The Gap page, the saved job view and `npm run jobs -- check JOB-EXAMPLE` read every current fact and ask for no permission ([ADR 0002](../adr/0002-bank-stores-facts-not-use.md)). Sources, record IDs and the person's name, contact details and profiles stay local. A fact whose text repeats one of them is left out.
 
-The provider receives temporary labels. The application stores citations such as `{"id":"ROLE-ACME-2024","path":"title"}` and `{"id":"CONTRIBUTION-RETRY-REVIEW"}`. Each saved job has one disposable result in `fits/v3/` and Gaps in `gaps/v3/`. Checks replace JSON there. V2 Markdown files remain separate. Changed requirements reset their Gap status. The Fit becomes stale on changes to requirements, supplied evidence or relevant disclosure. Opening it does not call a model.
+The provider receives temporary labels. The application stores citations such as `{"id":"ROLE-ACME-2024","path":"title"}` and `{"id":"CONTRIBUTION-RETRY-REVIEW"}`. Each saved job has one disposable result in `fits/v3/` and Gaps in `gaps/v3/`. Checks replace JSON there. V2 Markdown files remain separate. Changed requirements reset their Gap status. The Fit becomes stale on changes to requirements or the bank facts. Opening it does not call a model.
 
-For restricted checks, reusable requirements come from the public pass or the saved list. The service suppresses full model logs and replaces saved reasoning and summaries with a local review notice. The private UI resolves current citations locally. A Gap means insufficient evidence available for this check.
+A Fit saved before permissions were removed still opens. It shows as stale until the next check. A Gap means insufficient evidence available for this check.
 
 ## Prepare an interview
 
-Run `npm run applications:prep -- init --row-id ROW --new-version` for a fresh pack. Existing packs remain intact. Private preparation keeps evidence references and warnings. Answers use public statements with recorded attribution. Run `npm run applications:prep -- answers --row-id ROW` in an interactive terminal for a one-time answer. Select each required field, including restricted actor and involvement fields. The command prints the answer without saving it. Check combinations of details before speaking. Exact name filtering cannot detect every paraphrase.
+Run `npm run applications:prep -- init --row-id ROW --new-version` for a fresh pack. Existing packs remain intact. Private preparation keeps evidence references. Answers use every current statement with recorded attribution, so read them before you speak. The pack is private.
 
 Self Education has no direct bank reader. Historical CV and application files stay in place. In a synthetic v3 root, the CV app supports agent and Fit selection, generic Setups, Summary, Review, approval, export and learning. The evidence record belongs to the approved Revision. See the [CV rehearsal commands](../../apps/cv/README.md#isolated-migration-and-verification).
 

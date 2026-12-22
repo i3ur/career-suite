@@ -15,7 +15,7 @@ import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { clearCv, listCvs, missingCvs, setCv } from "./cv-link.ts";
-import { temporaryAnswers, PrepError, packForRowId } from "./prep.ts";
+import { PrepError, packForRowId } from "./prep.ts";
 import { renderMissingStages, renderReport } from "./report.ts";
 import { updateTracker } from "./scan.ts";
 import { DEFAULT_PORT, createTrackerServer } from "./server.ts";
@@ -30,7 +30,7 @@ const USAGE = `usage: applications <command>
   cv set <row-id> <N|path> [--applied] [--date YYYY-MM-DD]  store the CV that was sent; --applied also marks the row applied
   cv clear <row-id>                                         remove the row's CV
   cv missing                                                applied rows with no CV
-  prep answers|init|prompt|path --row-id <id> [--new-version]       interview prep pack
+  prep init|prompt|path --row-id <id> [--new-version]               interview prep pack
 Options: --applications <dir>, --bank <dir>, --json`;
 
 function openBrowser(url: string): void {
@@ -162,10 +162,6 @@ async function main(argv: string[]): Promise<number> {
 
     case "prep": {
       const [sub] = rest;
-      if (sub === "answers" && values["row-id"]) {
-        console.log(await temporaryAnswers(dir, bank(), values["row-id"]));
-        return 0;
-      }
       if ((sub !== "init" && sub !== "prompt" && sub !== "path") || !values["row-id"]) {
         console.error(USAGE);
         return 2;

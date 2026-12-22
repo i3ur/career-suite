@@ -524,7 +524,7 @@ export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersio
     const jdText = readableMarkdownJd(jobFile, row.role ?? "");
     const job = savedJobFor(paths.jobs ?? dataFolder(dataRootOf(dir)).jobs, row, [jdText, jobFile]);
     const text = selected.format === v3.FORMAT
-      ? interviewPack(selected.bank, row, job?.requirements?.map(r => r.requirement).join(" ") || (jdText ? readFileSync(jdText, "utf8") : row.role))
+      ? interviewPack(selected.bank, row)
       : renderPack({ row, version, jobFile, jdText, companyDir, records: loadRecords(paths.bank), job });
     mkdirSync(packDir, { recursive: true });
     writeFileSync(join(packDir, "v" + version + ".md"), text, { flag: "wx", mode: 0o600 });
@@ -587,14 +587,8 @@ export function prepareRow(paths: PrepPaths, row: TrackerRow): PackResult & { re
   };
 }
 
-function interview(bank: v3.Snapshot, row: TrackerRow, query: string) {
-  const use = { audience: "Interviewers at " + (row.company || row.company_slug),
-    purpose: [row.role, row.next_event?.at, "interview"].filter(Boolean).join(" ") };
-  return v3.candidates(bank, use, query);
-}
-
-function answers(bank: v3.Snapshot, input: ReturnType<typeof interview>, allowed: v3.PermissionRequest[]) {
-  const facts = v3.permitted(bank, input, allowed);
+function answers(bank: v3.Snapshot) {
+  const facts = v3.usableFacts(bank);
   const responses: string[] = [];
   const notes: string[] = [];
   for (const fact of facts) {
@@ -611,26 +605,9 @@ function answers(bank: v3.Snapshot, input: ReturnType<typeof interview>, allowed
   return { responses, notes };
 }
 
-export function interviewPack(bank: v3.Snapshot, row: TrackerRow, query: string) {
-  const input = interview(bank, row, query);
-  const { responses, notes } = answers(bank, input, []);
-  const restrictions = input.choices.filter(c => input.suggested.has(c.citation.id))
-    .map(c => [c.citation.id, c.citation.path, "Restricted", c.instructions].join(" · "));
+export function interviewPack(bank: v3.Snapshot, row: TrackerRow) {
+  const { responses, notes } = answers(bank);
   return ["# Interview preparation · " + row.role, "## Private preparation",
-    "Review attribution and combined details before speaking. Use prep answers for one-time permission.",
-    ...notes, ...restrictions, "## Interview-ready answers", ...responses].join("\n\n") + "\n";
-}
-
-export async function temporaryAnswers(dir: string, bankDir: string, rowId: string) {
-  const row = rowFor(dir, rowId);
-  const bank = v3.readBankV3(bankDir);
-  const file = readableMarkdownJd(jobFileForRow(dir, row), row.role ?? "");
-  const query = file ? readFileSync(file, "utf8") : row.role;
-  const input = interview(bank, row, query);
-  const scope = [row, bank.dir, bank.entities];
-  const selection = await v3.promptSelection(v3.permissionReview(input.choices, scope));
-  const current = v3.readBankV3(bankDir);
-  const fresh = interview(current, row, query);
-  const allowed = v3.consume(fresh.choices, [rowFor(dir, rowId), current.dir, current.entities], selection);
-  return answers(current, fresh, allowed).responses.join("\n\n");
+    "Check who did what before you speak.",
+    ...notes, "## Interview-ready answers", ...responses].join("\n\n") + "\n";
 }

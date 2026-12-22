@@ -16,8 +16,8 @@ export function browse(dir: string) {
     const { id, kind, confirmed_at } = entity.frontmatter;
     const group = kind === "source" ? "Sources" : v3.folders[kind].startsWith("claims/") ? "Claims" : "Context";
     const fields = v3.factPaths(entity).map(path => {
-      const { value, disclosure, sources } = knowledge.cite({ id, path });
-      return { path, value, disclosure, sources };
+      const { value, sources } = knowledge.cite({ id, path });
+      return { path, value, sources };
     });
     return { id, kind, group, confirmed_at, fields, draft: v3.unstamped(entity),
       incoming: knowledge.linksTo(id), outgoing: knowledge.linksFrom(id), context: knowledge.context(id),

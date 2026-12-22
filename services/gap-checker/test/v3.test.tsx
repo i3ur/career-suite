@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import { v2, dataStatus, initDataFolder, loadGuardTerms, readFit, readGaps, requireV2, saveJob, v3 } from "@career/core";
+import { v2, dataStatus, initDataFolder, loadGuardTerms, readFit, readGaps, requireV2, saveJob, v3, writeFit } from "@career/core";
 import { browse, maintainRecord } from "../../../apps/evidence-bank/src/records.ts";
 import { Records } from "../../../apps/evidence-bank/src/client/Records.tsx";
 import { defaultCvDeps, loadJobView } from "../../../apps/cv/src/api.ts";
 import { packForRowId } from "../../../apps/applications/src/prep.ts";
-import { checkCitations, checkGaps, checkSavedJob, defaultJobDeps, loadGapBank, renderBank, reviewGap, setRequirements, showJob, type JobDeps } from "../src/index.ts";
+import { checkCitations, checkGaps, checkSavedJob, defaultJobDeps, loadGapBank, renderBank, setRequirements, showJob, type JobDeps } from "../src/index.ts";
 
 const posting = "Software Consultant. Experience reviewing distributed systems and retry policies required.";
 const fixture = (n: number) => join(import.meta.dirname, "../../../packages/core/test/fixtures/sample-bank-v" + n);
@@ -57,7 +57,9 @@ test("browser follows provenance, prevents stale edits and protects incoming ref
   const { dir } = setup();
   const data = browse(dir);
   if (!data.records) throw Error();
-  expect(renderToStaticMarkup(<Records data={data} refresh={() => {}} />)).toContain("Sources");
+  const page = renderToStaticMarkup(<Records data={data} refresh={() => {}} />);
+  expect(page).toContain("Sources");
+  expect(page).not.toMatch(/<small>(public|private|Restricted)/);
   const role = data.records.find(r => r.kind === "role")!;
   expect(role.incoming.length).toBeGreaterThan(0);
   expect(role.fields.find(f => f.path === "title")?.sources).toContain("SOURCE-DISPATCH-INTERVIEW");
@@ -77,19 +79,11 @@ test("browser follows provenance, prevents stale edits and protects incoming ref
   expect(v3.readBankV3(dir).knowledge.cite({ id: role.id, path: "title" }).value).toBe("Consultant");
 });
 
-test("external labels preserve role dates, usage and limits, restricted permission is single use", async () => {
+test("the model reads every fact, without Sources, record IDs or the person's name", () => {
   setup();
   const text = renderBank(loadGapBank());
-  expect(text).toContain("2025-12");
-  expect(text).toContain("workshops");
-  expect(text).toContain("did not operate");
-  expect(text).not.toMatch(/Example Parcel Co|18 to 3|ROLE-|SOURCE-|Alex Example/);
-  const review = await reviewGap({ posting }, deps);
-  const selection = { token: review.token, indices: review.choices.map((_, i) => i) };
-  expect(review.choices.some(c => c.suggested)).toBe(true);
-  expect(JSON.stringify(await checkGaps({ posting, selection }, deps))).toContain("18 to 3");
-  await expect(checkGaps({ posting, selection }, deps)).rejects.toThrow(/expired/);
-  expect(renderBank(loadGapBank())).not.toContain("18 to 3");
+  for (const fact of ["2025-12", "workshops", "did not operate", "18 to 3", "Example Parcel Co", "Routing systems"]) expect(text).toContain(fact);
+  expect(text).not.toMatch(/ROLE-|SOURCE-|Alex Example|restricted|disclosure/);
 });
 
 test("a disposable v3 Fit cites fields and Claims, detects changes and leaves v2 intact", async () => {
@@ -108,7 +102,7 @@ test("a disposable v3 Fit cites fields and Claims, detects changes and leaves v2
   expect(showJob(job.id).fit?.stale).toBe(true);
   setRequirements(job.id, result.job.requirements);
   const role = v3.unstamped(v3.readBankV3(dir).knowledge.get("ROLE-ACME-2024"));
-  role.frontmatter.disclosure = "private";
+  role.frontmatter.title = "Consultant";
   const input = { update: [role] };
   v3.applyProposal(dir, input, v3.previewProposal(dir, input).token, true);
   expect(showJob(job.id).fit?.stale).toBe(true);
@@ -118,7 +112,7 @@ test("a disposable v3 Fit cites fields and Claims, detects changes and leaves v2
   expect(readFileSync(old, "utf8")).toBe("old");
 });
 
-test("public answers keep attribution and rationale in new packs without touching old files", () => {
+test("interview answers keep attribution and rationale in new packs without touching old files", () => {
   const { dir, root } = setup();
   const applications = join(root, "applications");
   const folder = join(applications, "acme/interview-packs/lead-example");
@@ -132,7 +126,8 @@ test("public answers keep attribution and rationale in new packs without touchin
   expect(pack).toContain("customer decided");
   expect(pack).toContain("delayed response");
   expect(pack).toContain("advised");
-  expect(pack).not.toMatch(/18 to 3|Example Parcel Co/);
+  expect(pack).toContain("18 to 3");
+  expect(pack).not.toMatch(/Restricted|permission/i);
   expect(pack.split("## Interview-ready answers")[1]).not.toMatch(/SOURCE-|DECISION-/);
   expect(readFileSync(join(folder, "v1.md"), "utf8")).toBe("old");
   expect(readFileSync(join(applications, "tracker.json"), "utf8")).toBe(tracker);
@@ -168,26 +163,27 @@ test("a named project in reasoning gets its own citation, and unsupported compar
   expect(result.report.requirements[1]?.reasoning).not.toContain("audit");
 });
 
-test("restricted checks never persist the figure or allow replay, disclosure drift invalidates the fit", async () => {
-  const { dir } = setup();
+test("a Fit saved with permission choices still opens and asks for a new check", async () => {
+  setup();
   const { job } = saveJob({ posting, title: "Test", saved: "2026-01-01" });
-  const review = await reviewGap({ posting }, deps);
-  const selection = { token: review.token, indices: review.choices.map((_, i) => i) };
-  const result = await checkSavedJob({ job: job.id, selection }, { ...deps, generate: async (...args) => {
-    const checked = await deps.generate(...args);
-    checked.report.summary = checked.report.requirements[0]!.reasoning = "18 to 3";
-    return checked;
-  } });
-  expect(result.fit.input?.restricted.length).toBeGreaterThan(0);
+  await checkSavedJob({ job: job.id }, deps);
+  const fit = readFit(job.id, deps.fitsDir())!;
+  const old = { ...fit.input!, evidence: "digest of the old format", restricted: [{ id: "OUTCOME-DUPLICATE-DISPATCHES" }] };
+  writeFit({ ...fit, input: old }, deps.fitsDir());
+  expect(showJob(job.id).fit).toMatchObject({ stale: true, summary: "Review" });
+  await checkSavedJob({ job: job.id }, deps);
   expect(showJob(job.id).fit?.stale).toBe(false);
-  expect(JSON.stringify([readFit(job.id, deps.fitsDir()), readGaps(deps.gapsDir())])).not.toContain("18 to 3");
-  const pending = await reviewGap({ posting }, deps);
+  expect(readFit(job.id, deps.fitsDir())!.input).not.toHaveProperty("restricted");
+});
+
+test("a change of disclosure does not change what a check reads", () => {
+  const { dir } = setup();
+  const before = renderBank(loadGapBank());
   const outcome = v3.unstamped(v3.readBankV3(dir).knowledge.get("OUTCOME-DUPLICATE-DISPATCHES"));
-  outcome.frontmatter.disclosure = { default: "restricted", instructions: "Ask for an anonymous interview." };
+  outcome.frontmatter.disclosure = "private";
   const input = { update: [outcome] };
   v3.applyProposal(dir, input, v3.previewProposal(dir, input).token, true);
-  expect(showJob(job.id).fit?.stale).toBe(true);
-  await expect(checkGaps({ posting, selection: { ...selection, token: pending.token } }, deps)).rejects.toThrow(/expired/);
+  expect(renderBank(loadGapBank())).toBe(before);
 });
 
 test("changing generation during a check publishes no results", async () => {
@@ -235,13 +231,17 @@ test("switching roots cannot apply a stale preview, even to an identical copy", 
   expect(loadGapBank().facts?.some(f => f.citation.id === perspective.id)).toBe(false);
 });
 
-test("protected names repeated in otherwise public prose stay local", () => {
+test("a fact that repeats the person's name or a record ID stays local", () => {
   const { dir } = setup();
   const item = v3.unstamped(v3.readBankV3(dir).knowledge.get("CONTRIBUTION-RETRY-REVIEW"));
-  item.body += " The customer was Example Parcel Co.";
-  const input = { update: [item] };
-  v3.applyProposal(dir, input, v3.previewProposal(dir, input).token, true);
-  expect(renderBank(loadGapBank())).not.toContain("Example Parcel Co");
+  const body = item.body;
+  for (const extra of ["Alex Example wrote it.", "See ROLE-ACME-2024."]) {
+    item.body = body + " " + extra;
+    const input = { update: [item] };
+    v3.applyProposal(dir, input, v3.previewProposal(dir, input).token, true);
+    expect(renderBank(loadGapBank())).not.toContain(extra);
+    expect(loadGapBank().facts!.some(f => f.citation.id === item.frontmatter.id && f.external.field === "body")).toBe(false);
+  }
 });
 
 test("wrong and broken manifests cannot fall back to another generation", () => {

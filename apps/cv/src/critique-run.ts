@@ -1,12 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cvDraftId, cvsDir, dataFolder, dataRootOf, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, readVersionedBank, renderInput } from "@career/core";
+import { cvDraftId, cvsDir, dataFolder, dataRootOf, isSetupId, jobsDir, readDraft, readJob, readSetup, readVersion, readVersionedBank, renderInput, v3 } from "@career/core";
 import { critiqueCv, critiqueMarkdown, type Critique } from "./critique.ts";
 import { loadCvModelSettings } from "./model-settings.ts";
 import type { DraftDeps } from "./draft.ts";
 import { allLines, loadSaved, plan } from "./v3/draft.ts";
 import { historicalV3 } from "./v3/history.ts";
-import { identifies } from "./v3/evidence.ts";
 import { locations } from "./v3/store.ts";
 
 /**
@@ -66,7 +65,7 @@ export async function runCritique(o: CritiqueOptions): Promise<CritiqueRun> {
       const draft = history?.version.draft ?? loadSaved(o.target, deps);
       if (!draft) throw new Error("No saved v3 Draft for " + o.target);
       const p = plan(o.target, draft, selected.bank, deps);
-      const identity = identifies(selected.bank);
+      const identity = v3.identifies(selected.bank);
       const visible = (text: string, claims: string[]) => !identity(text) &&
         claims.length > 0 && claims.every(key => p.facts.has(key));
       // The model never gets the Person name or contacts, so a fixed marker replaces the header.
