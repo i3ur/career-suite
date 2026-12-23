@@ -28,7 +28,7 @@ async function start(apps: string, bank: string, checkUrl?: (url: string) => Pro
     });
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
-  return { base, call };
+  return { base, call, stop: () => server.close() };
 }
 
 async function dashboard(base: string) {
@@ -313,6 +313,62 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     expect(get("stat-play").textContent).toBe("0");
     expect(get("interview-banner").innerHTML).toBe("");
   });
+
+  it("keeps a Friday snooze through restart and rescan without changing the report or interviews", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const onDay = (day: number) => vi.setSystemTime(new Date(2026, 2, day, 12));
+    onDay(16);
+    const { apps, bank, root } = setup();
+    for (const role of ["Lead", "Developer", "Designer"]) {
+      write(join(apps, "northwind/job/" + role + " at Northwind.md"), role + "\n");
+    }
+    scan(apps);
+    const first = await start(apps, bank);
+    const applied = { applied: true, applied_date: "2026-03-01" };
+    await first.call("PATCH", ROW, applied);
+    for (const [role, at] of [["lead", "2026-03-15"], ["developer", "2026-03-22"]] as const) {
+      await first.call("PATCH", "/api/rows/northwind::" + role, {
+        ...applied, stage: "recruiter_call", next_event: { at, kind: "interview" },
+      });
+    }
+    await first.call("PATCH", "/api/rows/northwind::designer", { ...applied, status: "rejected" });
+    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+    const report = () => execFileSync(process.execPath, ["--import", "tsx", cli, "report"], {
+      env: { ...process.env, CAREER_DATA: root }, encoding: "utf8",
+    });
+    const baseline = report();
+    expect(baseline).toContain("sent: 4 (not sent, excluded: 0); with a stage: 3; unknown: 1");
+    const page = await dashboard(first.base);
+    page.run("showView('today'); toast = () => {}");
+    const today = page.get("today-view");
+    expect(today.innerHTML.match(/data-id=/g)).toHaveLength(3);
+    expect(today.innerHTML).not.toContain("Designer");
+    await page.run("saveReminder('acme::staff-engineer', 'snooze', '2026-03-20')");
+    expect(today.innerHTML).not.toContain("Follow-ups due");
+    first.stop();
+
+    const second = await start(apps, bank);
+    const { get, run } = await dashboard(second.base);
+    run("showView('today'); toast = () => {}");
+    await run("rescan()");
+    const view = get("today-view");
+    expect(view.innerHTML).not.toContain("Staff Engineer");
+    expect(get("board").innerHTML).toContain("Follow-up · 2026-03-20");
+    onDay(20); // Friday
+    await run("load()");
+    expect(view.innerHTML.match(/Staff Engineer/g)).toHaveLength(1);
+    expect(view.innerHTML).toContain("Follow-ups due");
+    await run("saveReminder('acme::staff-engineer', 'done')");
+    onDay(21);
+    await run("rescan()");
+    expect(view.innerHTML).not.toContain("Follow-ups due");
+    expect(view.innerHTML).toContain("2026-03-15");
+    expect(view.innerHTML).toContain("2026-03-22");
+    run("showView('board'); toggleClosed()");
+    expect(get("board").innerHTML.match(/data-id=/g)).toHaveLength(4);
+    expect(get("board").innerHTML).toContain("Follow-up completed");
+    expect(report()).toBe(baseline);
+  }, 15_000);
 
   it("keeps the March 1 application consistent in the API and CLI across rescans", async () => {
     const { apps, bank, root } = setup();

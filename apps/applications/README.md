@@ -22,6 +22,16 @@ The dashboard opens on **Board**. Choose **Today** above the board to see interv
 
 Choose **Details** to edit the application or **Prepare** for an upcoming interview. Today refreshes after edits, rescans and local midnight. Up to three starred saved JDs appear separately. **View full backlog** clears the search and jumps to the backlog. **Board** returns to the full tracker.
 
+## Follow-up reminders
+
+Use **Set date** in Today or the detail panel to choose a follow-up after applying or interviewing. Your date replaces the automatic day 15 reminder. For a scheduled interview, pick a date after the interview. A due follow-up appears once, even if the interview still needs an outcome.
+
+- **Snooze** moves a reminder to a later date. A reminder snoozed to Friday returns on Friday.
+- **Done** dismisses it for the current stage. You can set another date at any time. The application stays active and its response category stays the same.
+- A new stage clears the old reminder. An upcoming interview takes priority. Closed applications and confirmed no responses have no reminders.
+
+The app saves dates and dismissals in `applications/reminders.json` in your data folder. Reminders survive restarts and rescans. They never send messages, change calendar events or edit interview dates.
+
 ## Tracker
 
 Each row records the furthest **stage** reached, with a date per stage: `no_response`, `screen_reject`, `assessment`, `recruiter_call`, `technical_interview`, `final_round`, `offer`. Set it from the dashboard dropdown when something happens. `tracker.json` is the source; `tracker.md` is an export.
@@ -61,6 +71,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/tracker.ts` | tracker.json: rows, CV rules, CV candidates |
 | `src/scan.ts` | The scan: rows from job folders, preserved user state, tracker.md |
 | `src/cv-link.ts` | List, set and clear a row's CV |
+| `src/reminders.ts` | Local follow-up dates and dismissals by tracker row ID |
 | `src/report.ts` | Outcome report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |
 | `src/prep-v3.ts` | The Bank v3 pack: facts per requirement, gaps and stories |

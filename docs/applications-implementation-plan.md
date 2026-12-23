@@ -1,6 +1,6 @@
 # Applications implementation plan
 
-**Status** — Proposal for review
+**Status** — First release implemented and tested locally. Later releases remain planned.
 
 **Goal** — Open Applications each morning and see what needs attention, when to act and which outcomes are still unknown.
 
@@ -34,30 +34,38 @@ Keep three questions separate. Status tells us whether an application is active.
 | User marks No response | No response | No | Known, no reply |
 | A late reply leads to a recruiter call | Interview | Yes | Known, responded |
 
-- [ ] Create a shared TypeScript function that takes a row and the local date. Return the board column, action label, active flag and response category. Use it in the server and report. Have the dashboard consume the server result for cards and counters.
-- [ ] Keep existing status and stage values. Reserve `no_response` for an explicit choice before any reply. Keep interviews and offers active. Exclude drafts, closed rows and confirmed no responses from **In play**.
-- [ ] Apply the same rules to drag-and-drop and detail edits. Preserve the furthest stage on rejection or withdrawal. If feedback stops after an interview, keep the interview stage. A late reply can replace `no_response` without changing the original application date or sent CV.
-- [ ] Flag conflicting records for review. Do not rewrite historical outcomes during a scan. Keep the report limited to sent applications and show unknowns separately.
+- [x] Create a shared TypeScript function that takes a row and the local date. Return the board column, action label, active flag and response category. Use it in the server and report. Have the dashboard consume the server result for cards and counters.
+- [x] Keep existing status and stage values. Reserve `no_response` for an explicit choice before any reply. Keep interviews and offers active. Exclude drafts, closed rows and confirmed no responses from **In play**.
+- [x] Apply the same rules to drag-and-drop and detail edits. Preserve the furthest stage on rejection or withdrawal. If feedback stops after an interview, keep the interview stage. A late reply can replace `no_response` without changing the original application date or sent CV.
+- [x] Flag conflicting records for review. Do not rewrite historical outcomes during a scan. Keep the report limited to sent applications and show unknowns separately.
 
 **Acceptance test** — Apply on March 1. On March 15 the card says Waiting. On March 16 it says Follow-up due. No stored field changes overnight. Marking No response removes it from In play and adds one known outcome. Recording a later recruiter call restores it to In play and counts one response. Repeat after a rescan.
 
 ### 2. Add Today alongside Board
 
-- [ ] Show interviews today and in the next seven days, earliest first. Put past scheduled dates under **Update interview outcome**. Show interviews without a next date under **Waiting for feedback**.
-- [ ] List due follow-ups, oldest due date first. Show the company, role, reason and relevant date. Open the existing detail panel or interview preparation directly from the item.
-- [ ] Show a small list of starred saved JDs with a link to the full backlog. Keep this separate from overdue work.
-- [ ] Refresh after edits, rescans and local date changes. Show a clear empty state when nothing needs attention.
+- [x] Show interviews today and in the next seven days, earliest first. Put past scheduled dates under **Update interview outcome**. Show interviews without a next date under **Waiting for feedback**.
+- [x] List due follow-ups, oldest due date first. Show the company, role, reason and relevant date. Open the existing detail panel or interview preparation directly from the item.
+- [x] Show a small list of starred saved JDs with a link to the full backlog. Keep this separate from overdue work.
+- [x] Refresh after edits, rescans and local date changes. Show a clear empty state when nothing needs attention.
 
 **Acceptance test** — Use one past interview, one future interview, one overdue application and one closed application. Each open item appears in the right section once. Closing an item removes it immediately. Switching to Board preserves access to every row.
 
 ### 3. Let users manage follow-ups
 
-- [ ] Add **Set date**, **Snooze** and **Done** to Today and the detail panel. Allow a reminder after applying or interviewing. Keep it separate from the scheduled interview date.
-- [ ] Let an explicit reminder override the 15-day default. Done dismisses that reminder until the user sets another or a new stage begins. It never records an employer response.
-- [ ] Suppress reminders when an application closes or the user confirms no response. A scheduled interview takes priority over an old application reminder.
-- [ ] Store reminders in a separate local file keyed by tracker row ID. Validate dates and handle a missing file as an empty list. Preserve the existing tracker format. Keep reminders in the app. No automatic messages or external calendar changes.
+- [x] Add **Set date**, **Snooze** and **Done** to Today and the detail panel. Allow a reminder after applying or interviewing. Keep it separate from the scheduled interview date.
+- [x] Let an explicit reminder override the 15-day default. Done dismisses that reminder until the user sets another or a new stage begins. It never records an employer response.
+- [x] Suppress reminders when an application closes or the user confirms no response. A scheduled interview takes priority over an old application reminder.
+- [x] Store reminders in a separate local file keyed by tracker row ID. Validate dates and handle a missing file as an empty list. Preserve the existing tracker format. Keep reminders in the app. No automatic messages or external calendar changes.
 
 **Acceptance test** — Snooze an overdue item until Friday. It disappears from the due list, survives a restart and rescan, and returns on Friday. Mark it Done. It stays off the list the next day. Its report category and interview date are unchanged.
+
+### First release verification
+
+- `npm run check` passed type checking, 730 tests across 73 Vitest files and 8 Python tests.
+- The March 1 scenario verified the day 15 change, explicit no response and late recruiter call against the CLI report.
+- The mixed tracker test verified interviews, closed rows and a follow-up snoozed to Friday. The reminder survived a server restart and rescan. After Done, it stayed dismissed on Saturday. Interview dates and the CLI report were unchanged.
+- Browser checks at 1280 and 375 pixels used temporary synthetic data. A reminder snoozed in Today appeared in Board details after reload. Done updated both views.
+- Board remains the default pending review.
 
 ## Later releases
 

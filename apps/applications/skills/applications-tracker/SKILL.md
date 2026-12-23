@@ -23,7 +23,7 @@ npm run applications:scan
 
 To serve the dashboard without opening a browser: `npm run applications:serve`.
 
-On open, upcoming interviews render as a sticky on-site reminder with **Prepare for the interview**. That button runs `npm run --silent applications:prep -- init --row-id <id>`, writes `applications/<slug>/interview-prep-request.md`, and copies the prompt. The pack is `applications/<slug>/interview-packs/<role-slug>/vN.md` (`latest` points at the current file). The click opens that pack. It does not pass `--new-version`.
+Board opens by default. Choose **Prepare for the interview** there or **Prepare** on Today. That button runs `npm run --silent applications:prep -- init --row-id <id>`, writes `applications/<slug>/interview-prep-request.md`, and shows the prompt. The pack is `applications/<slug>/interview-packs/<role-slug>/vN.md` (`latest` points at the current file). Choose **Open pack** to read it. It does not pass `--new-version`.
 
 Optional fixed tracker generation date (tests or replays):
 
@@ -56,6 +56,12 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
    - **Applied**, **Applied date**, **Status**, **stage** and **stage_dates**
    - **salary_range**, **comments**, **location**, **cancel_reason**, **compensation_notes**, **next_event**
 4. Preserve conflicting records for review. A missing Applied date stays blank. Never infer an outcome from elapsed time.
+
+## Follow-ups
+
+Use **Today** or the application details to **Set date**, **Snooze** or mark a follow-up **Done**. A follow-up becomes due on day 15 by default. Done dismisses it for the current stage. Only use **No response** when the user explicitly records that outcome before any reply.
+
+Keep follow-ups separate from `next_event`, which schedules interviews. The dashboard owns `applications/reminders.json`. Rescans preserve reminders for retained rows. Never use a reminder to infer a reply, send a message or change a calendar.
 
 ## Every application that went out has its CV
 
