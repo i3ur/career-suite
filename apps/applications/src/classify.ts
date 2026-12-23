@@ -40,7 +40,7 @@ export function classifyApplication(row: Row, today: string): ApplicationClassif
   const unsent = status === "draft" || status === "expired";
   const conflictingSilence = stage === "no_response" && (
     ["interview", "offer", "rejected"].includes(status) || !!row.next_event ||
-    STAGES.some((s) => s !== "no_response" && row.stage_dates[s])
+    STAGES.some((s) => s !== "no_response" && row.stage_dates?.[s])
   );
   const conflict = !STATUSES.some((s) => s === status) || (!!stage && !knownStage) ||
     applied === unsent || (!applied && !!stage) || conflictingSilence ||

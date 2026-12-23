@@ -151,29 +151,12 @@
 
     function nextAt(r) { return (r.next_event && r.next_event.at) || ""; }
 
-    function colOf(r) {
-      if (r.status === "draft") return "backlog";
-      if (r.status === "rejected" || r.status === "withdrawn" || r.status === "expired") return "closed";
-      if (r.status === "offer" || r.stage === "offer") return "offer";
-      if (r.status === "interview" || INTERVIEW_TYPES[r.stage]) {
-        const at = nextAt(r);
-        return at && at >= STATE.today ? "scheduled" : "waiting";
-      }
-      if (r.status === "submitted" && (!r.stage || r.stage === "no_response")) {
-        if (r.stage === "no_response") return "noresponse";
-        const days = daysSince(r.applied_date);
-        if (days !== null && days > NO_RESPONSE_DAYS) return "noresponse";
-      }
-      return "applied";
-    }
+    function colOf(r) { return r.classification.column; }
 
-    const NO_RESPONSE_DAYS = 14;
-    function daysSince(iso) {
-      if (!iso) return null;
-      const t = new Date();
-      const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
-      const d = Date.parse(iso + "T00:00:00Z");
-      return Number.isNaN(d) ? null : Math.round((today - d) / 86400000);
+    function statusHint(r) {
+      const { action, conflict } = r.classification;
+      return (action ? `<div class="text-xs font-medium mt-1">${esc(action)}</div>` : "") +
+        (conflict ? '<div class="text-xs text-warning">Review conflicting application details</div>' : "");
     }
 
     function sortKey(r, col) { return (col === "backlog" ? r.cv_date : r.applied_date) || r.cv_date || r.applied_date || ""; }
@@ -188,10 +171,6 @@
         const after = r.stage ? ` after ${STAGE_LABEL[r.stage] || r.stage}` : "";
         meta = `<span class="${r.status === "rejected" ? "text-error" : "opacity-70"} font-medium">${r.status}${esc(after)}</span>` + (r.applied_date ? " · " + esc(r.applied_date) : "");
       }
-      if (col === "noresponse") {
-        const n = daysSince(r.applied_date);
-        if (n !== null) meta += ` · ${n} day${n === 1 ? "" : "s"} ago`;
-      }
       const event = at ? `<div class="text-xs font-medium mt-1">📅 ${esc(at)}</div>` : "";
       const cls = (col === "closed" ? r.status : "") + (needsCv(r) ? " border-warning" : "");
       const noCv = needsCv(r) ? `<div class="text-xs font-medium text-warning mt-1">⚠ No CV assigned</div>` : "";
@@ -199,7 +178,7 @@
           ondragstart="dragStart(event)" ondragend="dragEnd(event)" onclick="openDetail('${esc(r.id)}')">
         <div class="flex items-start justify-between gap-1"><div class="font-semibold">${star}${esc(r.company)}</div>${badge}</div>
         <div class="text-xs opacity-80">${esc(r.role)}</div>
-        <div class="text-xs opacity-60 mt-1">${meta}</div>${event}${noCv}
+        <div class="text-xs opacity-60 mt-1">${meta}</div>${statusHint(r)}${event}${noCv}
       </div>`;
     }
 
@@ -251,7 +230,7 @@
           || sortKey(b, col).localeCompare(sortKey(a, col)) || a.company.localeCompare(b.company));
       }
       buckets.scheduled.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || nextAt(a).localeCompare(nextAt(b)));
-      const rejected = buckets.closed.filter((r) => r.status === "rejected").length;
+      const rejected = buckets.closed.filter((r) => r.status === "rejected" || r.status === "submitted").length;
       const expired = buckets.closed.filter((r) => r.status === "expired").length;
       const withdrawn = buckets.closed.length - rejected - expired;
       const interviewCount = buckets.scheduled.length + buckets.waiting.length;
@@ -272,7 +251,7 @@
       const c = (st) => STATE.rows.filter((r) => r.status === st).length;
       document.getElementById("stat-total").textContent = String(STATE.rows.length);
       document.getElementById("stat-draft").textContent = String(c("draft"));
-      document.getElementById("stat-play").textContent = String(c("submitted") + c("interview") + c("offer"));
+      document.getElementById("stat-play").textContent = String(STATE.rows.filter((r) => r.classification.active).length);
       document.getElementById("stat-rejected").textContent = String(c("rejected"));
       document.getElementById("stat-nocv").textContent = String(STATE.rows.filter(needsCv).length);
       renderDetail();
@@ -404,6 +383,7 @@
           <button type="button" class="btn btn-ghost btn-sm text-lg ${r.favorite ? "text-warning" : "opacity-40"}" onclick="patch('${id}', {favorite: ${!r.favorite}})">${r.favorite ? "★" : "☆"}</button>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" ${r.applied ? "checked" : ""} onchange="patch('${id}', {applied: this.checked})"> Applied</label>
         </div>
+        ${statusHint(r)}
         ${cvSection(r)}
         ${lab("Applied date", `<input type="date" class="input input-bordered input-sm w-full" value="${esc(r.applied_date)}" onchange="patch('${id}', {applied_date: this.value})">`)}
         ${lab("Status", `<select class="select select-bordered select-sm w-full" onchange="patch('${id}', {status: this.value})">${statusOpts}</select>`)}

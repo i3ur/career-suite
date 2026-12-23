@@ -2,7 +2,7 @@
  * The Applications dashboard: web/index.html and a JSON API over
  * tracker.json, on 127.0.0.1 only.
  *
- *   GET   /api/tracker                    tracker.json plus `upcoming` and `today`
+ *   GET   /api/tracker                    classified rows plus `upcoming` and `today`
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
  *   DELETE /api/rows/<id>                delete a draft: its job file moves to .deleted/
@@ -16,6 +16,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
+import { classifyApplication } from "./classify.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
 import {
@@ -116,9 +117,10 @@ export function createTrackerServer(options: ServerOptions): Server {
     if (!existsSync(trackerPath(dir))) updateTracker(dir, { log });
     return readTracker(dir);
   };
-  const withUpcoming = (tracker: Tracker) => {
+  const dashboard = (tracker: Tracker) => {
     const day = today();
-    return { ...tracker, upcoming: upcomingEvents(tracker.rows, day), today: day };
+    const rows = tracker.rows.map((row) => ({ ...row, classification: classifyApplication(row, day) }));
+    return { ...tracker, rows, upcoming: upcomingEvents(rows, day), today: day };
   };
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -133,7 +135,7 @@ export function createTrackerServer(options: ServerOptions): Server {
 
     if (method === "GET") {
       if (path === "/" || path === "/index.html") return send(res, 200, readFileSync(PAGE), "text/html; charset=utf-8");
-      if (path === "/api/tracker") return sendJson(res, 200, withUpcoming(load()));
+      if (path === "/api/tracker") return sendJson(res, 200, dashboard(load()));
       const cvsOf = rowIdOf(path, "/cvs");
       if (cvsOf !== undefined) {
         const row = findRow(load(), cvsOf);
@@ -201,7 +203,7 @@ export function createTrackerServer(options: ServerOptions): Server {
     if (method === "POST") {
       if (path === "/api/rescan") {
         updateTracker(dir, { log });
-        return sendJson(res, 200, withUpcoming(readTracker(dir)));
+        return sendJson(res, 200, dashboard(readTracker(dir)));
       }
       const checkId = rowIdOf(path, "/check-availability");
       if (checkId !== undefined) {

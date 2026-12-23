@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,6 +42,36 @@ describe("dashboard API: stages and board moves", () => {
     return data;
   }
   const PATH = "/api/rows/acme::lead";
+
+  it("renders API classifications and counts without storing them", async () => {
+    const { apps, bank } = setup();
+    const rows = [
+      { status: "submitted", applied_date: "2000-01-01" },
+      { status: "submitted", stage: "no_response" },
+      { status: "submitted" },
+      { status: "interview", stage: "recruiter_call" },
+      { status: "offer", stage: "offer" },
+      { status: "rejected", stage: "screen_reject" },
+      { status: "draft", applied: false },
+      { status: "draft" },
+    ].map((fields, i) => ({ id: String(i), applied: true, company: "Acme", ...fields }));
+    write(join(apps, "tracker.json"), JSON.stringify({ version: 2, rows }));
+    const { base } = await start(apps, bank);
+    const page = await (await fetch(base)).text();
+    const script = page.split("<script>").at(-1)!.split("</script>")[0]!;
+    for (let reload = 0; reload < 2; reload++) {
+      const elements: Record<string, { value: string; innerHTML?: string; textContent?: string }> = {};
+      const document = { getElementById: (id: string) => elements[id] ??= { value: "" } };
+      await runInNewContext(script, { document, fetch: (path: string) => fetch(base + path) });
+      expect(elements["stat-play"]?.textContent).toBe("4");
+      const board = elements.board?.innerHTML;
+      expect(board).toContain("Follow-up due");
+      expect(board).toContain("Check date");
+      expect(board).toContain("Review conflicting");
+      expect(board).toMatch(/data-col="noresponse"[^>]*>\s*<div [^>]*data-id="1"/);
+    }
+    expect(savedRow(apps)).not.toHaveProperty("classification");
+  });
 
   it("saves a stage and its date, and clearing the date removes it", async () => {
     const { apps, bank } = setup();
