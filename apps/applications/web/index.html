@@ -20,6 +20,8 @@
     [hidden] { display: none !important; }
     nav button[aria-pressed="true"] { background: var(--color-neutral); color: var(--color-neutral-content); }
     #today-view { max-width: 56rem; margin-inline: auto; overflow-wrap: anywhere; }
+    #report-view { max-width: 56rem; margin-inline: auto; overflow-wrap: anywhere; }
+    #report-view h2 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
     #today-view h2 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
     .agenda { padding: 0 1rem; background: var(--color-base-100); border-radius: var(--radius-box); }
     .agenda li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem 0; }
@@ -49,8 +51,20 @@
     <nav class="join" aria-label="Applications views">
       <button id="board-button" class="btn join-item btn-sm" aria-controls="board-view" aria-pressed="true" onclick="showView('board')">Board</button>
       <button id="today-button" class="btn join-item btn-sm" aria-controls="today-view" aria-pressed="false" onclick="showView('today')">Today</button>
+      <button id="report-button" class="btn join-item btn-sm" aria-controls="report-view" aria-pressed="false" onclick="showView('report')">Report</button>
     </nav>
     <section id="today-view" hidden></section>
+    <section id="report-view" class="space-y-4" hidden>
+      <h1 class="text-2xl font-bold">Outcome report</h1>
+      <form class="flex flex-wrap items-end gap-3" onsubmit="event.preventDefault()" onchange="refreshReport()">
+        <label class="text-sm">Applied from<input id="report-from" type="date" class="input input-bordered input-sm w-full"></label>
+        <label class="text-sm">Applied to<input id="report-to" type="date" class="input input-bordered input-sm w-full"></label>
+        <label class="text-sm">Positioning<select id="report-positioning" class="select select-bordered select-sm w-full"></select></label>
+        <label class="text-sm">Role family<select id="report-family" class="select select-bordered select-sm w-full"></select></label>
+        <button type="button" class="btn btn-sm" onclick="clearReport()">Clear filters</button>
+      </form>
+      <div id="report-body" aria-live="polite"></div>
+    </section>
     <section id="board-view" class="space-y-4">
     <div id="interview-banner" class="hidden"></div>
     <div class="stats stats-vertical sm:stats-horizontal bg-base-100 border border-base-content/10 w-full min-w-0">
@@ -207,10 +221,91 @@
 
     function showView(name) {
       closeDetail();
-      for (const view of ["board", "today"]) {
+      for (const view of ["board", "today", "report"]) {
         document.getElementById(view + "-view").hidden = view !== name;
         document.getElementById(view + "-button").setAttribute("aria-pressed", String(view === name));
       }
+      reportOpen = name === "report";
+      if (reportOpen) return refreshReport();
+    }
+
+    const REPORT_FILTERS = ["from", "to", "positioning", "family"];
+    const OUTCOME_LABEL = { sent: "Sent", unknown: "Unknown", known: "Known outcomes", no_response: "Confirmed no response",
+      responded: "Responded", progressed: "Progressed", offer: "Offers" };
+    let reportOpen = false, report = null, reportList = null, reportRequest = 0;
+
+    async function refreshReport() {
+      const request = ++reportRequest;
+      const query = new URLSearchParams();
+      for (const name of REPORT_FILTERS) {
+        const value = document.getElementById("report-" + name).value;
+        if (value) query.set(name, value);
+      }
+      let data;
+      try {
+        const res = await fetch("/api/report?" + query);
+        data = await res.json();
+        if (!res.ok) data = { error: data.error || "Could not load the report." };
+      } catch {
+        data = { error: "Could not load the report." };
+      }
+      if (request !== reportRequest) return;
+      report = data;
+      if (!data.error) {
+        for (const name of ["positioning", "family"]) {
+          const select = document.getElementById("report-" + name);
+          const value = select.value;
+          // Keep the chosen filter visible even if an edit removed its last row.
+          const choices = value && !data.choices[name].includes(value) ? [value, ...data.choices[name]] : data.choices[name];
+          select.innerHTML = '<option value="">All</option>' +
+            choices.map(choice => `<option value="${esc(choice)}">${esc(choice)}</option>`).join("");
+          select.value = value;
+        }
+      }
+      renderReport();
+    }
+
+    function clearReport() {
+      for (const name of REPORT_FILTERS) document.getElementById("report-" + name).value = "";
+      reportList = null;
+      return refreshReport();
+    }
+
+    function openCount(key) { reportList = key; renderReport(); }
+
+    function renderReport() {
+      const host = document.getElementById("report-body");
+      if (report.error) {
+        host.innerHTML = `<p class="text-error" role="alert">${esc(report.error)}</p>`;
+        return;
+      }
+      const { counts, ids, rate, hint } = report;
+      const link = (key, text = counts[key]) => counts[key]
+        ? `<button type="button" class="link" aria-label="${OUTCOME_LABEL[key]}: ${counts[key]}, show applications" onclick="openCount('${key}')">${text}</button>` : text;
+      if (!counts.sent) {
+        host.innerHTML = '<p class="bg-base-100 rounded-box p-5">No sent applications match these filters.</p>';
+        return;
+      }
+      const stat = key => `<div class="stat min-w-0"><div class="stat-title">${OUTCOME_LABEL[key]}</div><div class="stat-value">${link(key)}</div></div>`;
+      const byId = new Map(STATE.rows.map(row => [row.id, row]));
+      const rows = reportList ? ids[reportList].map(id => byId.get(id)).filter(Boolean) : [];
+      const list = reportList ? `<section id="report-list"><h2>${OUTCOME_LABEL[reportList]} <span class="badge badge-sm">${rows.length}</span></h2>
+        ${rows.length ? `<ul class="agenda">${rows.map(row => `<li data-id="${esc(row.id)}">
+          <div class="summary"><strong>${esc(row.company)}</strong><p class="text-sm">${esc(row.role)}</p>
+            <p class="text-sm opacity-75 mt-1">${esc(STAGE_LABEL[row.stage] || "outcome unknown")} · ${esc(row.applied_date ? "applied " + row.applied_date : "application date unknown")}</p></div>
+          <div class="actions"><button class="btn btn-sm" onclick="openDetail(this.closest('li').dataset.id)">Details</button></div>
+        </li>`).join("")}</ul>` : '<p class="text-sm">No applications in this group now.</p>'}</section>` : "";
+      host.innerHTML = `
+        <div class="stats stats-vertical sm:stats-horizontal bg-base-100 border border-base-content/10 w-full min-w-0">
+          ${["sent", "unknown", "responded", "progressed", "offer"].map(stat).join("")}
+        </div>
+        <div class="bg-base-100 rounded-box p-4 mt-4">
+          <h2 style="margin-top: 0">Response rate</h2>
+          ${rate === null ? "<p>No rate yet: all outcomes are unknown.</p>"
+            : `<p><strong class="text-2xl">${rate}%</strong> (${link("responded")} of ${link("known")} known) · ${link("unknown")} unknown</p>`}
+          <p class="text-sm opacity-75 mt-1">Replies divided by known outcomes: replies, including screening rejections, plus ${link("no_response")} confirmed no response. Unknown outcomes are left out.</p>
+          ${hint ? `<p class="text-sm text-warning mt-2">${esc(hint)}</p>` : ""}
+        </div>${list}`;
     }
 
     function showBacklog() {
@@ -652,6 +747,7 @@
       renderBanner();
       renderToday();
       render();
+      if (reportOpen) await refreshReport();
       if (selectedId && STATE.rows.some(r => r.id === selectedId)) await refreshTimeline(selectedId);
     }
 

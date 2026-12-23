@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMissingStages, renderReport, roleFamily, rowStage } from "../src/report.ts";
+import { filterSent, outcomeReport, outcomeSummary, renderMissingStages, renderReport, roleFamily, rowStage } from "../src/report.ts";
 import type { TrackerRow } from "../src/tracker.ts";
 
 const rows = (items: Record<string, unknown>[]) => items as unknown as TrackerRow[];
@@ -83,5 +83,51 @@ describe("report", () => {
     expect(listing).toContain("d::sr");
     expect(listing).not.toContain("e::draft");
     expect(listing).not.toContain("a::staff");
+  });
+});
+
+describe("outcome summary", () => {
+  const MIXED = rows([
+    { id: "draft", applied: false, stage: "" },
+    { id: "screened", applied: true, stage: "screen_reject", applied_date: "2026-03-01", positioning: "POS-A", role: "Staff Engineer" },
+    { id: "call", applied: true, stage: "recruiter_call", applied_date: "2026-03-02", positioning: "POS-A", role: "Engineering Manager" },
+    { id: "offer", applied: true, stage: "offer", applied_date: "2026-03-03", positioning: "POS-B", role: "Staff Engineer" },
+    { id: "silent", applied: true, stage: "no_response", applied_date: "2026-03-04", role: "Staff Engineer" },
+    { id: "open", applied: true, stage: "", applied_date: "", role: "Gardener" },
+  ]);
+
+  it("returns counts, the ids behind them and one rate", () => {
+    expect(outcomeSummary(MIXED)).toEqual({
+      ids: {
+        sent: ["screened", "call", "offer", "silent", "open"], unknown: ["open"], known: ["screened", "call", "offer", "silent"],
+        no_response: ["silent"], responded: ["screened", "call", "offer"], progressed: ["call", "offer"], offer: ["offer"],
+      },
+      counts: { sent: 5, unknown: 1, known: 4, no_response: 1, responded: 3, progressed: 2, offer: 1 },
+      rate: 75,
+    });
+    expect(outcomeSummary(rows([{ id: "x", applied: true, stage: "" }])).rate).toBeNull();
+  });
+
+  it("prints the shared summary, and n/a when nothing is known", () => {
+    const report = renderReport(MIXED);
+    expect(report).toContain("responded: 3; progressed: 2; offers: 1; no response: 1");
+    expect(report).toContain("response rate: 3/4 (75%); unknown: 1");
+    expect(report).toContain("POS-A | 2 | 2/2 (100%) | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0");
+    expect(renderReport(rows([{ id: "x", applied: true, stage: "" }]))).toContain("response rate: n/a; unknown: 1");
+  });
+
+  it("combines filters, with inclusive dates and undated rows only without a bound", () => {
+    const ids = (filters: Parameters<typeof filterSent>[1]) => filterSent(MIXED, filters).map((row) => row.id);
+    expect(ids({})).toEqual(["screened", "call", "offer", "silent", "open"]);
+    expect(ids({ from: "2026-03-02", to: "2026-03-03" })).toEqual(["call", "offer"]);
+    expect(ids({ from: "2026-03-03" })).toEqual(["offer", "silent"]);
+    expect(ids({ to: "2026-03-01" })).toEqual(["screened"]);
+    expect(ids({ positioning: "(none recorded)" })).toEqual(["silent", "open"]);
+    expect(ids({ from: "2026-03-01", positioning: "POS-A", family: "staff+" })).toEqual(["screened"]);
+    expect(() => ids({ from: "2026-02-30" })).toThrow("valid calendar date");
+    expect(() => ids({ from: "2026-03-02", to: "2026-03-01" })).toThrow("on or before");
+    const none = outcomeReport(MIXED, { positioning: "POS-B", family: "management" });
+    expect(none).toMatchObject({ counts: { sent: 0, known: 0 }, rate: null, hint: null });
+    expect(none.choices.positioning).toEqual(["(none recorded)", "POS-A", "POS-B"]);
   });
 });

@@ -3,6 +3,7 @@
  * tracker.json, on 127.0.0.1 only.
  *
  *   GET   /api/tracker                    classified rows plus `upcoming` and `today`
+ *   GET   /api/report                     outcome counts, row ids and rate; ?from=&to=&positioning=&family=
  *   GET   /api/rows/<id>/timeline         dated tracker facts and recorded edits
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
  *   PATCH /api/rows/<id>/reminder       set, snooze or dismiss a local reminder
@@ -24,6 +25,7 @@ import { timeline } from "./timeline.ts";
 import { appendEvent, newEvent, recordChanges, type Change } from "./history.ts";
 import { readReminders, removeReminder, setReminder, validReminderDate } from "./reminders.ts";
 import { PrepError, prepareRow } from "./prep.ts";
+import { outcomeReport } from "./report.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
 import {
   ISO_DATE,
@@ -192,6 +194,16 @@ export function createTrackerServer(options: ServerOptions): Server {
     if (method === "GET") {
       if (path === "/" || path === "/index.html") return send(res, 200, readFileSync(PAGE), "text/html; charset=utf-8");
       if (path === "/api/tracker") return sendJson(res, 200, dashboard(load()));
+      if (path === "/api/report") {
+        const filter = (name: string) => url.searchParams.get(name) || undefined;
+        try {
+          const filters = { from: filter("from"), to: filter("to"), positioning: filter("positioning"), family: filter("family") };
+          return sendJson(res, 200, outcomeReport(load().rows, filters));
+        } catch (error) {
+          if (error instanceof TrackerError) return sendJson(res, 400, { error: error.message });
+          throw error;
+        }
+      }
       const timelineId = rowIdOf(path, "/timeline");
       if (timelineId !== undefined) {
         const row = findRow(load(), timelineId);

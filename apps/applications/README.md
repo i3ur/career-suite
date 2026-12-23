@@ -22,6 +22,20 @@ The dashboard opens on **Board**. Choose **Today** above the board to see interv
 
 Choose **Details** to edit the application or **Prepare** for an upcoming interview. Today refreshes after edits, rescans and local midnight. Up to three starred saved JDs appear separately. **View full backlog** clears the search and jumps to the backlog. **Board** returns to the full tracker.
 
+## Outcome report
+
+Choose **Report** above the board, or run `npm run applications:report`. Both use the same counts:
+
+- **Sent**: applications marked applied. Drafts never count.
+- **Unknown**: sent, with no reliable outcome recorded yet.
+- **Responded**: any reply, including a screening rejection.
+- **Progressed**: a reply beyond screening.
+- **Offers**: the furthest stage is an offer.
+
+The response rate is responded divided by known outcomes (responded plus confirmed no response), rounded down. With no known outcomes there is no rate. Below 100 known outcomes the page warns that the sample is small.
+
+Filter by applied date (both ends included), positioning and role family. A date filter leaves out applications with no applied date. `(none recorded)` finds applications without a positioning. Select a count to list its applications, then **Details** to edit one. Your filters stay, and the counts update. Viewing the report changes no files.
+
 ## Follow-up reminders
 
 Use **Set date** in Today or the detail panel to choose a follow-up after applying or interviewing. Your date replaces the automatic day 15 reminder. For a scheduled interview, pick a date after the interview. A due follow-up appears once, even if the interview still needs an outcome.
@@ -81,7 +95,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/cv-link.ts` | List, set and clear a row's CV |
 | `src/history.ts`, `src/timeline.ts` | Local event storage and timeline display order |
 | `src/reminders.ts` | Local follow-up dates and dismissals by tracker row ID |
-| `src/report.ts` | Outcome report |
+| `src/report.ts` | Outcome counts, filters and the CLI report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |
 | `src/prep-v3.ts` | The Bank v3 pack: facts per requirement, gaps and stories |
 | `src/server.ts`, `web/index.html` | Dashboard server and page |

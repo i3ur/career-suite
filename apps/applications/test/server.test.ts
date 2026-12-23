@@ -43,7 +43,7 @@ async function dashboard(base: string) {
   const get = (id: string) => elements[id] ??= element();
   const schedule = vi.fn((_callback: () => Promise<void>, _delay: number) => 1);
   const context = createContext({
-    document: { getElementById: get }, Date, setTimeout: schedule, clearTimeout: vi.fn(),
+    document: { getElementById: get }, Date, setTimeout: schedule, clearTimeout: vi.fn(), URLSearchParams,
     fetch: (path: string, init?: RequestInit) => fetch(base + path, init),
   });
   const run = (code: string) => runInContext(code, context);
@@ -191,6 +191,90 @@ describe("dashboard API: stages and board moves", () => {
     const { status } = await call("PATCH", PATH, { status: "offer" }, { origin: "https://evil.example" });
     expect(status).toBe(403);
     expect(savedRow(apps).status).toBe("submitted");
+  });
+});
+
+describe("outcome report", () => {
+  const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  const stages = ["screen_reject", "recruiter_call", "offer", "no_response", "no_response", "", "", "", "", ""];
+  function setup() {
+    const data = tempData();
+    const status: Record<string, string> = { screen_reject: "rejected", recruiter_call: "interview", offer: "offer" };
+    const rows = stages.map((stage, i) => ({
+      id: "r" + i, company: "Acme " + i, role: i % 2 ? "Staff Engineer" : "Engineering Manager", applied: true,
+      applied_date: `2026-03-${String(i + 1).padStart(2, "0")}`, positioning: i < 5 ? "POS-A" : "", status: status[stage] ?? "submitted", stage,
+    }));
+    write(join(data.apps, "tracker.json"), JSON.stringify({ version: 2, rows: [...rows, { id: "draft", company: "Northwind", status: "draft", applied: false }] }));
+    return data;
+  }
+
+  it("agrees between the CLI, the API and the dashboard, and changes no files", async () => {
+    const { apps, bank } = setup();
+    const before = readFileSync(join(apps, "tracker.json"), "utf8");
+    const cli = execFileSync(process.execPath, ["--import", "tsx", CLI, "report", "--applications", apps], { encoding: "utf8" });
+    expect(cli).toContain("sent: 10 (not sent, excluded: 1); with a stage: 5; unknown: 5");
+    expect(cli).toContain("responded: 3; progressed: 2; offers: 1; no response: 2");
+    expect(cli).toContain("response rate: 3/5 (60%); unknown: 5");
+
+    const { base, call } = await start(apps, bank);
+    const { body } = await call("GET", "/api/report");
+    expect(body).toMatchObject({ counts: { sent: 10, unknown: 5, known: 5, no_response: 2, responded: 3, progressed: 2, offer: 1 }, rate: 60 });
+
+    const { get, run } = await dashboard(base);
+    await run("showView('report')");
+    const html = () => get("report-body").innerHTML;
+    expect(html()).toContain("60%");
+    expect(html()).toContain("Hints only");
+    for (const [key, n] of Object.entries(body.counts as Record<string, number>)) {
+      run(`openCount('${key}')`);
+      expect(html().match(/<li data-id=/g)).toHaveLength(n);
+      expect(html()).not.toContain('data-id="draft"');
+    }
+    run("openCount('progressed')");
+    expect(html()).not.toContain('data-id="r0"');
+    expect(readFileSync(join(apps, "tracker.json"), "utf8")).toBe(before);
+    expect(existsSync(join(apps, ".timeline"))).toBe(false);
+    expect(existsSync(join(apps, "reminders.json"))).toBe(false);
+  });
+
+  it("filters, refuses bad dates and keeps the choices for an empty selection", async () => {
+    const { apps, bank } = setup();
+    const { base, call } = await start(apps, bank);
+    const some = await call("GET", "/api/report?from=2026-03-02&to=2026-03-04&family=staff%2B");
+    expect(some.body).toMatchObject({ ids: { sent: ["r1", "r3"] }, rate: 50 });
+    expect((await call("GET", "/api/report?from=2026-02-30")).status).toBe(400);
+    expect((await call("GET", "/api/report?from=2026-03-02&to=2026-03-01")).body.error).toContain("on or before");
+
+    const { get, run } = await dashboard(base);
+    get("report-from").value = "2026-04-01";
+    await run("showView('report')");
+    expect(get("report-body").innerHTML).toContain("No sent applications match");
+    expect(get("report-positioning").innerHTML).toContain("POS-A");
+    await run("clearReport()");
+    get("report-from").value = "2026-03-06";
+    await run("refreshReport()");
+    expect(get("report-body").innerHTML).toContain("all outcomes are unknown");
+    expect(get("report-body").innerHTML).not.toMatch(/\d%/);
+  });
+
+  it("shows only the latest filter result and refreshes after an outcome edit", async () => {
+    const { apps, bank } = setup();
+    const { base } = await start(apps, bank);
+    const { get, run } = await dashboard(base);
+    await run("showView('report')");
+    get("report-to").value = "2026-03-01";
+    const slow = run("refreshReport()");
+    get("report-to").value = "2026-03-06";
+    await Promise.all([slow, run("refreshReport()")]);
+    expect(get("report-body").innerHTML).toContain("60%");
+    run("openCount('unknown')");
+    expect(get("report-body").innerHTML).toContain('data-id="r5"');
+    await run("openDetail('r5')");
+    await run("patch('r5', { stage: 'recruiter_call' })");
+    run("closeDetail()");
+    expect(get("report-to").value).toBe("2026-03-06");
+    expect(get("report-body").innerHTML).toContain("66%");
+    expect(get("report-body").innerHTML).toContain("No applications in this group now");
   });
 });
 
