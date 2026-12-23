@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readHistory } from "../src/history.ts";
 import { createTrackerServer } from "../src/server.ts";
 import type { TrackerRow } from "../src/tracker.ts";
 import { scan, tempData, write } from "./helpers.ts";
@@ -202,6 +203,37 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     scan(data.apps);
     return data;
   }
+
+  it("records only saved dashboard changes, including reschedules and reminder actions", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const history = () => readHistory(apps, "acme::staff-engineer");
+    const cv_file = "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf";
+    await call("PATCH", ROW, { applied: true, cv_file, applied_date: "2026-03-01" });
+    await call("PATCH", ROW, { cv_file });
+    await call("PATCH", ROW, { stage: "invalid" });
+    await call("GET", "/api/tracker");
+    expect(history()).toHaveLength(1);
+    await call("PATCH", ROW, { cv_file: "" });
+    await call("PATCH", ROW + "/reminder", { action: "set", date: "2099-01-01" });
+    await call("PATCH", ROW + "/reminder", { action: "snooze", date: "2099-01-02" });
+    await call("PATCH", ROW + "/reminder", { action: "done" });
+    await call("PATCH", ROW + "/reminder", { action: "done" });
+    await call("PATCH", ROW, { stage: "recruiter_call", next_event: { at: "2026-03-18" } });
+    await call("PATCH", ROW, { next_event: { at: "2026-03-20" } });
+    await call("PATCH", ROW, { next_event: null });
+    await call("PATCH", ROW, { status: "rejected" });
+    const events = history();
+    expect(events).toHaveLength(9);
+    expect(events.every(e => e.source === "dashboard")).toBe(true);
+    const changes = events.flatMap(e => "changes" in e ? e.changes : []);
+    expect(changes.filter(c => c.field === "cv_file").map(c => c.to)).toEqual([cv_file, ""]);
+    expect(changes.filter(c => c.field === "reminder").map(c => c.action)).toEqual(["set", "snooze", "done", "clear"]);
+    expect(changes.filter(c => c.field === "interview").map(c => [c.from, c.to])).toEqual([
+      ["", "2026-03-18"], ["2026-03-18", "2026-03-20"], ["2026-03-20", ""],
+    ]);
+    expect(savedRow(apps).stage).toBe("recruiter_call");
+  });
 
   it("overrides day 15, dismisses until reset and keeps interview dates independent", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

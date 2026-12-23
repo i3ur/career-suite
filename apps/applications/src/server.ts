@@ -18,6 +18,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
 import { dashboardRow, hasReply, reminderStage, todaySections } from "./classify.ts";
+import { recordChanges, type Change } from "./history.ts";
 import { readReminders, removeReminder, setReminder, validReminderDate } from "./reminders.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
@@ -197,7 +198,7 @@ export function createTrackerServer(options: ServerOptions): Server {
       if (path.startsWith("/files/")) {
         const target = resolve(dir, decodeURIComponent(path.slice("/files/".length)));
         const rel = relative(dir, target);
-        if (rel.startsWith("..") || isAbsolute(rel) || !existsSync(target) || !statSync(target).isFile()) {
+        if (rel.split(sep)[0] === ".timeline" || rel.startsWith("..") || isAbsolute(rel) || !existsSync(target) || !statSync(target).isFile()) {
           return sendJson(res, 404, { error: "not found" });
         }
         const realRel = relative(realpathSync(dir), realpathSync(target));
@@ -232,6 +233,10 @@ export function createTrackerServer(options: ServerOptions): Server {
         } else {
           return sendJson(res, 400, { error: "Unknown reminder action." });
         }
+        recordChanges(dir, "dashboard", row, row, {
+          field: "reminder", action, from: reminder.done ? "dismissed" : reminder.date ?? "",
+          to: action === "done" ? "dismissed" : String(date),
+        });
         return sendJson(res, 200, { ok: true });
       }
 
@@ -260,7 +265,10 @@ export function createTrackerServer(options: ServerOptions): Server {
           throw error;
         }
       }
+      let cleared: Change | undefined;
       if (reminderStage(before) !== reminderStage(row) || !row.applied || ["withdrawn", "rejected"].includes(row.status)) {
+        const previous = readReminders(dir).get(row.id);
+        if (previous) cleared = { field: "reminder", action: "clear", from: previous.date ?? "dismissed", to: "" };
         removeReminder(dir, row.id);
       }
       writeTracker(dir, tracker);
@@ -269,6 +277,7 @@ export function createTrackerServer(options: ServerOptions): Server {
         updateTracker(dir, { log });
         row = findRow(readTracker(dir), id) ?? row;
       }
+      recordChanges(dir, "dashboard", before, row, cleared);
       return sendJson(res, 200, row);
     }
 
@@ -291,15 +300,21 @@ export function createTrackerServer(options: ServerOptions): Server {
       }
       const checkId = rowIdOf(path, "/check-availability");
       if (checkId !== undefined) {
-        const tracker = load();
-        const row = findRow(tracker, checkId);
+        let tracker = load();
+        let row = findRow(tracker, checkId);
         if (!row) return sendJson(res, 404, { error: "unknown row" });
         if (!row.link?.url) return sendJson(res, 400, { error: "row has no posting link" });
         const result = await check(row.link.url);
+        // The dashboard may have changed the row while the posting was being checked.
+        tracker = load();
+        row = findRow(tracker, checkId);
+        if (!row) return sendJson(res, 404, { error: "unknown row" });
         if (result === "closed" && ["draft", "submitted"].includes(row.status) && !row.applied) {
+          const before = { ...row };
           row.status = "expired";
           row.cancel_reason = `Posting no longer available (checked ${today()})`;
           writeTracker(dir, tracker);
+          recordChanges(dir, "dashboard", before, row);
         }
         return sendJson(res, 200, { result, row });
       }
