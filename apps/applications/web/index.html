@@ -78,6 +78,17 @@
     <div class="flex flex-col sm:flex-row gap-3 min-w-0">
       <input id="search" type="search" class="input input-bordered min-w-0 flex-1" placeholder="Search…" oninput="render()">
     </div>
+    <form id="backlog-controls" class="flex flex-wrap items-end gap-3 text-sm" aria-label="Backlog filters" onsubmit="event.preventDefault()">
+      <label class="flex items-center gap-2 h-8"><input id="backlog-starred" type="checkbox" class="checkbox checkbox-sm" onchange="refreshBacklog()"> Starred</label>
+      <label>Backlog location<input id="backlog-location" type="search" class="input input-bordered input-sm w-full" placeholder="Any" oninput="refreshBacklog()"></label>
+      <label>Availability<select id="backlog-availability" class="select select-bordered select-sm w-full" onchange="refreshBacklog()">
+        <option value="">Any</option><option value="open">Open</option><option value="unknown">Could not tell</option>
+        <option value="closed">Closed</option><option value="unchecked">Not checked</option><option value="no_link">No link</option></select></label>
+      <label>Sort backlog by<select id="backlog-sort" class="select select-bordered select-sm w-full" onchange="refreshBacklog()">
+        <option value="">Starred, then CV date</option><option value="fit">Current Fit first</option><option value="posted">Newest posting first</option></select></label>
+      <button type="button" class="btn btn-sm" onclick="clearBacklog()">Show all JDs</button>
+      <span id="backlog-count" class="h-8 flex items-center" aria-live="polite"></span>
+    </form>
     <div id="board" class="flex gap-3 overflow-x-auto pb-2 items-start"></div>
     </section>
   </main>
@@ -304,14 +315,65 @@
           ${rate === null ? "<p>No rate yet: all outcomes are unknown.</p>"
             : `<p><strong class="text-2xl">${rate}%</strong> (${link("responded")} of ${link("known")} known) · ${link("unknown")} unknown</p>`}
           <p class="text-sm opacity-75 mt-1">Replies divided by known outcomes: replies, including screening rejections, plus ${link("no_response")} confirmed no response. Unknown outcomes are left out.</p>
-          ${hint ? `<p class="text-sm text-warning mt-2">${esc(hint)}</p>` : ""}
+          ${hint ? `<p class="text-sm font-medium mt-2">${esc(hint)}</p>` : ""}
         </div>${list}`;
     }
 
-    function showBacklog() {
-      document.getElementById("search").value = "";
-      showView("board");
+    let backlog = { items: [] }, backlogRequest = 0;
+
+    async function refreshBacklog() {
+      const request = ++backlogRequest;
+      const query = new URLSearchParams();
+      if (document.getElementById("backlog-starred").checked) query.set("starred", "1");
+      for (const name of ["location", "availability", "sort"]) {
+        const value = document.getElementById("backlog-" + name).value;
+        if (value) query.set(name, value);
+      }
+      let data;
+      try {
+        const res = await fetch("/api/backlog?" + query);
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+      } catch {
+        if (request !== backlogRequest) return;
+        // Show every saved JD rather than hide some.
+        backlog = { failed: true, items: [] };
+        render();
+        return toast("Could not load backlog details. Rescan to retry.");
+      }
+      if (request !== backlogRequest) return;
+      backlog = data;
       render();
+    }
+
+    /** Clears every filter that can hide a saved JD, the search too. The sort stays. */
+    function clearBacklog() {
+      document.getElementById("search").value = "";
+      document.getElementById("backlog-starred").checked = false;
+      document.getElementById("backlog-location").value = "";
+      document.getElementById("backlog-availability").value = "";
+      return refreshBacklog();
+    }
+
+    function backlogFacts(r) {
+      const item = backlog.items.find(item => item.id === r.id);
+      if (!item) return "";
+      const { fit, availability } = item;
+      const fitText = fit.status === "current" ? `Fit: ${fit.text} (checked ${fit.checked})`
+        : fit.status === "stale" ? `⚠ Stale Fit (checked ${fit.checked})` : "No Fit" + (fit.why ? ": " + fit.why : "");
+      const state = { open: "Open", closed: "Closed", unknown: "Could not tell if open", unchecked: "Availability not checked", no_link: "No posting link" }[availability.status];
+      return `<div class="text-xs font-medium mt-1">${esc(item.reason)}</div>
+        <ul class="text-xs opacity-75 mt-1">
+          ${item.location ? `<li>${esc(item.location)}</li>` : ""}
+          <li>${esc(fitText)}</li>
+          <li>${item.posted ? "Posted " + esc(item.posted) : "Posting date unknown"}</li>
+          <li>${state}${availability.checked ? " (checked " + esc(availability.checked) + ")" : ""}</li>
+        </ul>`;
+    }
+
+    async function showBacklog() {
+      showView("board");
+      await clearBacklog();
       document.getElementById("column-backlog").scrollIntoView({ block: "nearest", inline: "start" });
     }
 
@@ -424,7 +486,9 @@
 
     function card(r, col) {
       const at = nextAt(r);
-      const star = r.favorite ? `<span class="text-warning">★</span> ` : "";
+      const star = col === "backlog"
+        ? `<button type="button" class="${r.favorite ? "text-warning" : "opacity-40"}" aria-label="${r.favorite ? "Remove star" : "Add star"}" onclick="event.stopPropagation(); patch('${esc(r.id)}', {favorite: ${!r.favorite}})">${r.favorite ? "★" : "☆"}</button> `
+        : r.favorite ? `<span class="text-warning">★</span> ` : "";
       const badge = (col === "scheduled" || col === "waiting")
         ? `<span class="badge badge-info badge-sm">${esc(INTERVIEW_TYPES[r.stage] || "Interview")}</span>` : "";
       let meta = col === "backlog" ? (r.cv_date ? "CV " + r.cv_date : "") : (r.applied_date ? "Applied " + r.applied_date : "");
@@ -439,7 +503,7 @@
           ondragstart="dragStart(event)" ondragend="dragEnd(event)" onclick="openDetail('${esc(r.id)}')">
         <div class="flex items-start justify-between gap-1"><div class="font-semibold">${star}${esc(r.company)}</div>${badge}</div>
         <div class="text-xs opacity-80">${esc(r.role)}</div>
-        <div class="text-xs opacity-60 mt-1">${meta}</div>${statusHint(r)}${event}${noCv}
+        <div class="text-xs opacity-60 mt-1">${meta}</div>${statusHint(r)}${event}${noCv}${col === "backlog" ? backlogFacts(r) : ""}
       </div>`;
     }
 
@@ -491,6 +555,16 @@
           || sortKey(b, col).localeCompare(sortKey(a, col)) || a.company.localeCompare(b.company));
       }
       buckets.scheduled.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || nextAt(a).localeCompare(nextAt(b)));
+      // The server filters and orders the backlog; this only follows its order.
+      const total = STATE.rows.filter((r) => colOf(r) === "backlog").length;
+      if (!backlog.failed) {
+        const order = new Map(backlog.items.map((item, i) => [item.id, i]));
+        buckets.backlog = buckets.backlog.filter((r) => order.has(r.id)).sort((a, b) => order.get(a.id) - order.get(b.id));
+      }
+      const backlogCount = buckets.backlog.length === total ? total : `${buckets.backlog.length} of ${total}`;
+      document.getElementById("backlog-count").textContent = `${backlogCount} saved JD${total === 1 ? "" : "s"}`;
+      const noBacklog = !buckets.backlog.length && total
+        ? '<p class="text-sm p-2">No saved JDs match. <button type="button" class="link" onclick="clearBacklog()">Show all JDs</button></p>' : "";
       const rejected = buckets.closed.filter((r) => r.status === "rejected" || r.status === "submitted").length;
       const expired = buckets.closed.filter((r) => r.status === "expired").length;
       const withdrawn = buckets.closed.length - rejected - expired;
@@ -500,7 +574,7 @@
         ? `<div class="flex justify-between px-1 pb-1 text-xs"><span class="text-error">${rejected} rejected</span><span class="opacity-70">${withdrawn} withdrawn · ${expired} expired</span></div>` + zone("closed", buckets.closed)
         : `<div class="dropzone p-1" data-col="closed" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)"><div class="text-sm"><span class="text-error">${rejected} rejected</span><br><span class="opacity-70">${withdrawn} withdrawn · ${expired} expired</span></div><div class="text-xs opacity-50 mt-1">click to open</div></div>`;
       const parts = {
-        backlog: colBox("Backlog", buckets.backlog.length, zone("backlog", buckets.backlog), "backlog"),
+        backlog: colBox("Backlog", backlogCount, noBacklog + zone("backlog", buckets.backlog), "backlog"),
         applied: colBox("Applied", buckets.applied.length, zone("applied", buckets.applied), "applied"),
         interview: colBox("Interview", interviewCount, sub("Scheduled", "scheduled") + sub("Waiting for feedback", "waiting"), "interview"),
         offer: colBox("Offer", buckets.offer.length, zone("offer", buckets.offer), "offer"),
@@ -746,6 +820,7 @@
       midnightTimer = setTimeout(refreshDay, Math.max(0, midnight.getTime() - Date.now()));
       renderBanner();
       renderToday();
+      await refreshBacklog();
       render();
       if (reportOpen) await refreshReport();
       if (selectedId && STATE.rows.some(r => r.id === selectedId)) await refreshTimeline(selectedId);

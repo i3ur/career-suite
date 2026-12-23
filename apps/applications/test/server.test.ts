@@ -138,7 +138,7 @@ describe("dashboard API: stages and board moves", () => {
     expect(view.innerHTML).toContain("Engineer 3");
     expect(view.innerHTML).not.toContain("Engineer 4");
     get("search").value = "no matches";
-    run("showBacklog()");
+    await run("showBacklog()");
     expect(get("board-view").hidden).toBe(false);
     expect(get("board").innerHTML.match(/data-id=/g)).toHaveLength(5);
   });
@@ -191,6 +191,102 @@ describe("dashboard API: stages and board moves", () => {
     const { status } = await call("PATCH", PATH, { status: "offer" }, { origin: "https://evil.example" });
     expect(status).toBe(403);
     expect(savedRow(apps).status).toBe("submitted");
+  });
+});
+
+describe("backlog priorities", () => {
+  const row = (id: string, fields: Record<string, unknown> = {}) => ({
+    id, company_slug: id, company: id, role: "Engineer", status: "draft", applied: false, link: { label: "x", url: `https://jobs.example/${id}` }, ...fields,
+  });
+  function setup(rows: Record<string, unknown>[]) {
+    const data = tempData({ withBank: true });
+    write(join(data.apps, "tracker.json"), JSON.stringify({ version: 2, rows }));
+    return data;
+  }
+  const order = (html: string) => {
+    const column = html.split('id="column-backlog"')[1]!.split('id="column-applied"')[0]!;
+    return [...column.matchAll(/data-id="([^"]*)"/g)].map((match) => match[1]);
+  };
+
+  it("filters and sorts only the backlog, and Today opens every saved JD again", async () => {
+    const { apps, bank } = setup([
+      row("acme", { favorite: true, location: "Berlin" }), row("beta", { location: "Berlin", cv_date: "2026-01-02" }), row("gamma", { link: null }),
+      row("sent", { applied: true, status: "submitted", applied_date: "2026-01-01" }),
+    ]);
+    const before = readFileSync(join(apps, "tracker.json"), "utf8");
+    const { base, call } = await start(apps, bank);
+    const { get, run } = await dashboard(base);
+    const board = () => get("board").innerHTML;
+    expect(order(board())).toEqual(["acme", "beta", "gamma"]);
+    get("backlog-location").value = "berlin";
+    get("backlog-sort").value = "posted";
+    await run("refreshBacklog()");
+    expect(order(board())).toEqual(["acme", "beta"]);
+    expect(get("backlog-count").textContent).toBe("2 of 3 saved JDs");
+    expect(board()).toContain("Below dated JDs: posting date unknown");
+    expect(board()).toContain('data-id="sent"');
+    Object.assign(get("backlog-starred"), { checked: true });
+    get("backlog-availability").value = "no_link";
+    await run("refreshBacklog()");
+    expect(order(board())).toEqual([]);
+    expect(board()).toContain("No saved JDs match");
+    run("showView('today')");
+    await run("showBacklog()");
+    expect(order(board())).toHaveLength(3);
+    expect(readFileSync(join(apps, "tracker.json"), "utf8")).toBe(before);
+    expect(existsSync(join(apps, ".timeline"))).toBe(false);
+    expect((await call("GET", "/api/backlog?sort=salary")).status).toBe(400);
+
+    // Unstar from the starred list: the JD leaves it, stays saved, and the change survives a reload.
+    Object.assign(get("backlog-starred"), { checked: true });
+    await run("refreshBacklog()");
+    await run("patch('acme', { favorite: false })");
+    expect(order(board())).toEqual([]);
+    expect(get("today-view").innerHTML).not.toContain("Starred saved JDs");
+    await run("clearBacklog()");
+    expect(order(board())).toContain("acme");
+    expect(order((await dashboard(base)).get("board").innerHTML)).toEqual(["beta", "acme", "gamma"]);
+  });
+
+  it("shows every saved JD when the backlog details cannot load", async () => {
+    const { apps, bank } = setup([row("acme"), row("beta")]);
+    const { base } = await start(apps, bank);
+    const { get, run } = await dashboard(base);
+    run("toast = () => {}");
+    get("backlog-sort").value = "broken";
+    await run("refreshBacklog()");
+    expect(order(get("board").innerHTML)).toEqual(["acme", "beta"]);
+  });
+
+  it("keeps check results apart from unchecked links, expires once and filters without a request", async () => {
+    const { apps, bank } = setup([row("open"), row("closed"), row("failed"), row("unchecked"), row("nolink", { link: null })]);
+    const checkUrl = vi.fn(async (url: string) => url.endsWith("/open") ? "open" as const : url.endsWith("/closed") ? "closed" as const : "unknown" as const);
+    const { call } = await start(apps, bank, checkUrl);
+    const check = (id: string) => call("POST", `/api/rows/${id}/check-availability`);
+    for (const id of ["open", "closed", "closed", "failed"]) expect((await check(id)).status).toBe(200);
+    expect((await check("nolink")).status).toBe(400);
+    expect(checkUrl).toHaveBeenCalledTimes(4);
+    expect(readHistory(apps, "closed")).toHaveLength(1);
+    const state = async (status: string) => ((await call("GET", `/api/backlog?availability=${status}`)).body.items as { id: string }[]).map(({ id }) => id);
+    expect(await state("open")).toEqual(["open"]);
+    expect(await state("unknown")).toEqual(["failed"]);
+    expect(await state("unchecked")).toEqual(["unchecked"]);
+    expect(await state("no_link")).toEqual(["nolink"]);
+    expect(await state("closed")).toEqual([]);
+    expect(checkUrl).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not expire an application sent while its check runs", async () => {
+    const { apps, bank } = setup([row("acme")]);
+    let finish!: (result: "closed") => void;
+    const started = vi.fn();
+    const { call } = await start(apps, bank, () => new Promise((done) => { finish = done; started(); }));
+    const checking = call("POST", "/api/rows/acme/check-availability");
+    await vi.waitFor(() => expect(started).toHaveBeenCalled());
+    await call("PATCH", "/api/rows/acme", { applied: true });
+    finish("closed");
+    expect((await checking).body.result).toBe("closed");
+    expect(savedRow(apps)).toMatchObject({ applied: true, status: "submitted" });
   });
 });
 

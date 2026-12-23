@@ -3,6 +3,8 @@
  * tracker.json, on 127.0.0.1 only.
  *
  *   GET   /api/tracker                    classified rows plus `upcoming` and `today`
+ *   GET   /api/backlog                    backlog rows in order, with fit, posting date and reasons;
+ *                                         ?starred=1&location=&availability=&sort=default|fit|posted
  *   GET   /api/report                     outcome counts, row ids and rate; ?from=&to=&positioning=&family=
  *   GET   /api/rows/<id>/timeline         dated tracker facts and recorded edits
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
@@ -19,6 +21,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { backlogItems, selectBacklog, type AvailabilityChecks } from "./backlog.ts";
 import { checkUrl, type Availability } from "./availability.ts";
 import { dashboardRow, hasReply, reminderStage, todaySections } from "./classify.ts";
 import { timeline } from "./timeline.ts";
@@ -170,6 +173,9 @@ export function createTrackerServer(options: ServerOptions): Server {
   const log = options.log ?? ((line: string) => console.error(line));
   const check = options.checkUrl ?? checkUrl;
 
+  // Only for this session: an old "open" says little, so it is not saved.
+  const checks: AvailabilityChecks = new Map();
+
   const load = (): Tracker => {
     if (!existsSync(trackerPath(dir))) updateTracker(dir, { log });
     return readTracker(dir);
@@ -194,8 +200,18 @@ export function createTrackerServer(options: ServerOptions): Server {
     if (method === "GET") {
       if (path === "/" || path === "/index.html") return send(res, 200, readFileSync(PAGE), "text/html; charset=utf-8");
       if (path === "/api/tracker") return sendJson(res, 200, dashboard(load()));
+      const filter = (name: string) => url.searchParams.get(name) || undefined;
+      if (path === "/api/backlog") {
+        const items = backlogItems({ applications: dir, bank: options.bank }, load().rows, checks, today());
+        try {
+          const filters = { starred: filter("starred") === "1", location: filter("location"), availability: filter("availability"), sort: filter("sort") };
+          return sendJson(res, 200, { total: items.length, items: selectBacklog(items, filters) });
+        } catch (error) {
+          if (error instanceof TrackerError) return sendJson(res, 400, { error: error.message });
+          throw error;
+        }
+      }
       if (path === "/api/report") {
-        const filter = (name: string) => url.searchParams.get(name) || undefined;
         try {
           const filters = { from: filter("from"), to: filter("to"), positioning: filter("positioning"), family: filter("family") };
           return sendJson(res, 200, outcomeReport(load().rows, filters));
@@ -336,11 +352,15 @@ export function createTrackerServer(options: ServerOptions): Server {
         let row = findRow(tracker, checkId);
         if (!row) return sendJson(res, 404, { error: "unknown row" });
         if (!row.link?.url) return sendJson(res, 400, { error: "row has no posting link" });
-        const result = await check(row.link.url);
+        const checkedUrl = row.link.url;
+        const result = await check(checkedUrl);
         // The dashboard may have changed the row while the posting was being checked.
         tracker = load();
         row = findRow(tracker, checkId);
         if (!row) return sendJson(res, 404, { error: "unknown row" });
+        // The result says nothing about a link that replaced the checked one.
+        if (row.link?.url !== checkedUrl) return sendJson(res, 409, { error: "The posting link changed during the check. Check again." });
+        checks.set(row.id, { url: checkedUrl, result, checked: today() });
         if (result === "closed" && ["draft", "submitted"].includes(row.status) && !row.applied) {
           const before = { ...row };
           row.status = "expired";

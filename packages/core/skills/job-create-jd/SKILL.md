@@ -53,6 +53,7 @@ You get the posting text yourself. You need the employer's exact words, so never
    Job ID: …
    Location: …
    Department: …
+   Posted: <YYYY-MM-DD>
 
    <intro paragraphs from the posting>
 
@@ -61,7 +62,7 @@ You get the posting text yourself. You need the employer's exact words, so never
    ```
 
    - Line 1 is the title. Line 2 is the clean URL; `Source: user-provided text` only when the user said there is no link.
-   - The fact lines (Job ID, Location, …) only when the posting has them. If the employer's page says the job is filled, add `Status: Filled (careers page as of <today>)`.
+   - The fact lines (Job ID, Location, …) only when the posting has them. `Posted` is the posting's own date (`datePosted`) as `YYYY-MM-DD`; leave the line out when the page gives only a relative age ("2 weeks ago") or no date. If the employer's page says the job is filled, add `Status: Filled (careers page as of <today>)`.
    - Use `##` for each section of the posting, with the employer's heading. Give every block of requirements its own heading; make a label line ("What you bring:") a `###` heading. A block of requirements with no heading in the posting ("We're looking for someone with …") gets `## About you`; say so in the result.
    - Write every list item as `- ` (also `•` and numbered lists).
    - Keep salary, legal, equal-opportunity and privacy text.

@@ -22,6 +22,18 @@ The dashboard opens on **Board**. Choose **Today** above the board to see interv
 
 Choose **Details** to edit the application or **Prepare** for an upcoming interview. Today refreshes after edits, rescans and local midnight. Up to three starred saved JDs appear separately. **View full backlog** clears the search and jumps to the backlog. **Board** returns to the full tracker.
 
+## Choose the next saved JD
+
+The controls above the board filter and sort the **Backlog** column only:
+
+- **Starred**, **Backlog location** (any part of the place) and **Availability** combine. **Show all JDs** clears them and the search. **View full backlog** on Today does the same.
+- **Current Fit first** orders JDs by the share of must-haves rated strong. A stale Fit comes after every current one, whatever it scored. JDs with no Fit come last.
+- **Newest posting first** uses the date in the JD's own `Posted:` or `Published:` line, as `YYYY-MM-DD`. JDs with no such date come last as **Posting date unknown**. A CV, scan or file date is never used.
+
+Each card says why it stands where it does, and shows its Fit, posting date and availability. Select the star on a card to add or remove it. Filtering and sorting change no files and open no links.
+
+**Is it still available?** in the details checks one posting. The result shows on the card until the dashboard restarts. A closed posting marks an unsent JD as expired. **Could not tell** changes nothing.
+
 ## Outcome report
 
 Choose **Report** above the board, or run `npm run applications:report`. Both use the same counts:
@@ -95,6 +107,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/cv-link.ts` | List, set and clear a row's CV |
 | `src/history.ts`, `src/timeline.ts` | Local event storage and timeline display order |
 | `src/reminders.ts` | Local follow-up dates and dismissals by tracker row ID |
+| `src/backlog.ts` | Fit, posting date and availability of saved JDs; backlog filters and order |
 | `src/report.ts` | Outcome counts, filters and the CLI report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |
 | `src/prep-v3.ts` | The Bank v3 pack: facts per requirement, gaps and stories |

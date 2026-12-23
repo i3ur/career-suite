@@ -138,12 +138,12 @@ function currentVersion(packDir: string): number | undefined {
   return versions.at(-1);
 }
 
-function jobFileForRow(dir: string, row: TrackerRow): string | undefined {
+export function jobFileForRow(dir: string, row: TrackerRow): string | undefined {
   return listJobFiles(join(dir, row.company_slug ?? "", "job")).find((path) => roleFromJobFile(path) === row.role);
 }
 
 /** The job file itself when it is Markdown, else the Markdown file beside it whose title starts with the role. */
-function readableMarkdownJd(jobFile: string | undefined, role: string): string | undefined {
+export function readableMarkdownJd(jobFile: string | undefined, role: string): string | undefined {
   if (!jobFile) return undefined;
   if (extname(jobFile).toLowerCase() === ".md") return jobFile;
   const folder = dirname(jobFile);
@@ -182,10 +182,20 @@ function quoteSections(mdPath: string | undefined): Bullet[] {
   return bullets;
 }
 
-/**
- * The saved job (`jobs save`, `job-reqs`) for this row, when it has a
- * requirement list: the same posting link, or the same text as the JD file.
- */
+/** The saved jobs with a requirement list for this row: the same posting link, or the same text as the JD file. */
+export function matchingJobs(jobs: Job[], row: TrackerRow, jdFiles: (string | undefined)[]): Job[] {
+  const url = row.link?.url;
+  const texts = jdFiles
+    .filter((path): path is string => !!path && extname(path).toLowerCase() === ".md" && existsSync(path))
+    .map((path) => readFileSync(path, "utf8").trim());
+  return jobs.filter(
+    (job) =>
+      job.requirements?.length &&
+      ((url && job.url && (job.url === url || cleanUrl(job.url) === url)) || texts.includes(job.posting.trim())),
+  );
+}
+
+/** The one saved job (`jobs save`, `job-reqs`) for this row. */
 export function savedJobFor(jobsDir: string, row: TrackerRow, jdFiles: (string | undefined)[]): Job | undefined {
   let jobs: Job[];
   try {
@@ -193,15 +203,7 @@ export function savedJobFor(jobsDir: string, row: TrackerRow, jdFiles: (string |
   } catch {
     return undefined;
   }
-  const url = row.link?.url;
-  const texts = jdFiles
-    .filter((path): path is string => !!path && extname(path).toLowerCase() === ".md" && existsSync(path))
-    .map((path) => readFileSync(path, "utf8").trim());
-  const matches = jobs.filter(
-    (job) =>
-      job.requirements?.length &&
-      ((url && job.url && (job.url === url || cleanUrl(job.url) === url)) || texts.includes(job.posting.trim())),
-  );
+  const matches = matchingJobs(jobs, row, jdFiles);
   if (matches.length > 1) throw new PrepError("Several saved jobs match this interview. Select a unique posting first.", 1);
   return matches[0];
 }

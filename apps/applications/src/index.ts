@@ -5,5 +5,6 @@ export * from "./scan.ts";
 export * from "./cv-link.ts";
 export * from "./report.ts";
 export * from "./availability.ts";
+export * from "./backlog.ts";
 export * from "./prep.ts";
 export * from "./server.ts";
