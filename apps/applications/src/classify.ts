@@ -1,0 +1,67 @@
+import { ISO_DATE, STAGES, STATUSES, type TrackerRow } from "./tracker.ts";
+
+type Row = Pick<TrackerRow, "applied" | "applied_date" | "status" | "stage" | "stage_dates" | "next_event">;
+
+export interface ApplicationClassification {
+  column: "backlog" | "applied" | "scheduled" | "waiting" | "offer" | "noresponse" | "closed";
+  action: "Waiting" | "Follow-up due" | "Check date" | "Update interview outcome" | "Waiting for feedback" | null;
+  active: boolean;
+  response: "unknown" | "no_response" | "responded";
+  conflict: boolean;
+}
+
+// Interpret local date labels as UTC midnights so daylight saving cannot shift the day count.
+function dayNumber(date: string): number {
+  if (!ISO_DATE.test(date)) return NaN;
+  const time = Date.parse(date);
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(date) ? time / 86_400_000 : NaN;
+}
+
+const interviewStages = new Set(["assessment", "recruiter_call", "technical_interview", "final_round"]);
+
+function boardColumn(row: Row, today: string): ApplicationClassification["column"] {
+  const { status, stage } = row;
+  if (status === "draft") return "backlog";
+  if (["expired", "withdrawn", "rejected"].includes(status)) return "closed";
+  if (status === "offer" || stage === "offer") return "offer";
+  if (status === "interview" || interviewStages.has(stage)) {
+    return row.next_event && dayNumber(row.next_event.at) >= dayNumber(today) ? "scheduled" : "waiting";
+  }
+  if (stage === "no_response") return "noresponse";
+  if (stage === "screen_reject") return "closed";
+  return "applied";
+}
+
+/** Derive display state without inferring an employer response from elapsed time. */
+export function classifyApplication(row: Row, today: string): ApplicationClassification {
+  const { applied, status, stage } = row;
+  const column = boardColumn(row, today);
+  const knownStage = STAGES.some((s) => s === stage);
+  const unsent = status === "draft" || status === "expired";
+  const conflictingSilence = stage === "no_response" && (
+    ["interview", "offer", "rejected"].includes(status) || !!row.next_event ||
+    STAGES.some((s) => s !== "no_response" && row.stage_dates[s])
+  );
+  const conflict = !STATUSES.some((s) => s === status) || (!!stage && !knownStage) ||
+    applied === unsent || (!applied && !!stage) || conflictingSilence ||
+    (stage === "screen_reject" && status !== "rejected") ||
+    (status === "offer" && !!stage && stage !== "offer") ||
+    (status === "interview" && stage === "offer");
+
+  let action: ApplicationClassification["action"] = null;
+  if (column === "applied" && !stage) {
+    const age = dayNumber(today) - dayNumber(row.applied_date);
+    if (!Number.isFinite(age) || age < 0) action = "Check date";
+    else action = age >= 15 ? "Follow-up due" : "Waiting";
+  } else if (column === "waiting") {
+    action = row.next_event ? "Update interview outcome" : "Waiting for feedback";
+  }
+
+  return {
+    column,
+    action,
+    active: column === "applied" || column === "scheduled" || column === "waiting" || column === "offer",
+    response: !applied || !knownStage || conflictingSilence ? "unknown" : stage === "no_response" ? "no_response" : "responded",
+    conflict,
+  };
+}
