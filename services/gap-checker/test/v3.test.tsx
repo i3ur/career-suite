@@ -164,6 +164,19 @@ test("a named project in reasoning gets its own citation, and unsupported compar
   expect(result.report.requirements[1]?.reasoning).not.toContain("audit");
 });
 
+test("evidence labels are removed from the reasoning and the summary", () => {
+  setup();
+  const bank = loadGapBank();
+  const label = bank.facts!.find(f => f.external.kind === "contribution" && f.external.field === "body")!.label;
+  const { report } = checkCitations({ postingFound: true, summary: "You advised on retries [E2].", fewRequirements: true, context: [], requirements: [{
+    requirement: "Review", kind: "must", verdict: "partial", claimIds: [label],
+    reasoning: "You reviewed duplicates (E1), advised (E2, E3; E4) and owned the review (E5–E7). Missing: on-call work (E8 and E9). You used EC2 (AWS).",
+  }] }, bank);
+  expect(report.summary).toBe("You advised on retries.");
+  expect(report.requirements[0]).toMatchObject({ claimIds: [label],
+    reasoning: "You reviewed duplicates, advised and owned the review. Missing: on-call work. You used EC2 (AWS)." });
+});
+
 test("a gap quotes the facts it cites, never the model's own text", () => {
   setup();
   const bank = loadGapBank();

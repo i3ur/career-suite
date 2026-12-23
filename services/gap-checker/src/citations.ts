@@ -41,6 +41,11 @@ function gapReason(facts: NonNullable<GapBank["facts"]>, claimIds: string[]): st
   return quotes.length ? `${reason} The bank says: ${quotes.join(" ")}` : reason;
 }
 
+/** Drops bracketed evidence labels, "(E12)" or "(E1–E3, E7)": they mean nothing outside the model call. */
+function withoutLabels(text: string): string {
+  return text.replace(/\s*[([]E\d+(?:(?:\s*[,;–-]\s*|\s+and\s+)E\d+)*[)\]]/g, "");
+}
+
 export function checkCitations(report: Report, bank: GapBank): CheckedReport {
   const known = new Set(bank.facts?.map(f => f.label) ?? bank.claims.map((c) => c.id));
   const issues: CitationIssue[] = [];
@@ -79,11 +84,11 @@ export function checkCitations(report: Report, bank: GapBank): CheckedReport {
     // A lack of evidence cannot establish a personal limitation, so the model's
     // own prose for a gap is dropped. The cited facts are quoted instead.
     if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds, reasoning: gapReason(bank.facts, claimIds) };
-    return { ...r, verdict, claimIds };
+    return { ...r, verdict, claimIds, ...(bank.facts && { reasoning: withoutLabels(r.reasoning) }) };
   });
 
   return {
-    report: { ...report, requirements },
+    report: { ...report, ...(bank.facts && { summary: withoutLabels(report.summary) }), requirements },
     issues,
     stats: { requirements: requirements.length, citations, inventedCitations: invented },
   };
