@@ -198,6 +198,17 @@ test("a gap quotes the facts it cites, never the model's own text", () => {
   ]);
 });
 
+test("a gap quotes only the sentences of a perspective that touch the requirement", () => {
+  setup();
+  const bank = loadGapBank();
+  const fact = bank.facts!.find(f => f.external.kind === "perspective" && f.external.field === "body")!;
+  fact.external.value = "I like design reviews. I want time with customers. I have not decided about Lisbon or a start date. I read a lot.";
+  const reason = (requirement: string) => checkCitations({ postingFound: true, summary: "", fewRequirements: true, context: [],
+    requirements: [{ requirement, kind: "must", verdict: "gap", reasoning: "", claimIds: [fact.label] }] }, bank).report.requirements[0]?.reasoning;
+  expect(reason("Based in Lisbon")).toContain('The bank says: "… I have not decided about Lisbon or a start date. …"');
+  expect(reason("Works with Kubernetes")).toContain(`"${fact.external.value}"`);
+});
+
 test("a Fit saved with permission choices still opens and asks for a new check", async () => {
   setup();
   const { job } = saveJob({ posting, title: "Test", saved: "2026-01-01" });

@@ -30,11 +30,25 @@ export type CheckedReport = {
 
 const PROSE = ["body", "knowledge", "limitations", "description"];
 
+const COMMON = ["with", "have", "from", "this", "that", "your", "will", "would", "about"];
+const keywords = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []).filter((w) => !COMMON.includes(w));
+
+/** The sentences that share a word with the requirement, "…" for the rest; the whole text when none does. */
+function relevantPart(text: string, requirement: string): string {
+  const wanted = new Set(keywords(requirement));
+  const sentences = text.split(/(?<=[.!?])\s+(?=\p{Lu})/u);
+  const kept = sentences.map((s) => (keywords(s).some((w) => wanted.has(w)) ? s : "…"));
+  if (kept.every((s) => s === "…")) return text;
+  return kept.filter((s, i) => s !== "…" || kept[i - 1] !== "…").join(" ");
+}
+
 /** Why a v3 line is a gap, in code's words and the bank's: never the model's. */
-function gapReason(facts: NonNullable<GapBank["facts"]>, claimIds: string[]): string {
-  const quotes = facts.filter((f) => claimIds.includes(f.label)).map(({ external: { field, value } }) => {
+function gapReason(facts: NonNullable<GapBank["facts"]>, claimIds: string[], requirement: string): string {
+  const quotes = facts.filter((f) => claimIds.includes(f.label)).map(({ external: { kind, field, value } }) => {
     const name = field.split(".").at(-1)!;
     const text = [value].flat().join(", ").replace(/^#+\s+(.+)$/gm, "$1:").replace(/\s+/g, " ").trim();
+    // A perspective can mix unrelated topics. Other facts stay whole, so no limit on them is lost.
+    if (kind === "perspective" && name === "body") return `"${relevantPart(text, requirement)}"`;
     return `"${PROSE.includes(name) ? text : `${name}: ${text}`}"`;
   });
   const reason = "The available evidence does not establish this requirement.";
@@ -83,7 +97,7 @@ export function checkCitations(report: Report, bank: GapBank): CheckedReport {
     }
     // A lack of evidence cannot establish a personal limitation, so the model's
     // own prose for a gap is dropped. The cited facts are quoted instead.
-    if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds, reasoning: gapReason(bank.facts, claimIds) };
+    if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds, reasoning: gapReason(bank.facts, claimIds, r.requirement) };
     return { ...r, verdict, claimIds, ...(bank.facts && { reasoning: withoutLabels(r.reasoning) }) };
   });
 
