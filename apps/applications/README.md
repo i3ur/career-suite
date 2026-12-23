@@ -27,7 +27,7 @@ Choose **Details** to edit the application or **Prepare** for an upcoming interv
 Use **Set date** in Today or the detail panel to choose a follow-up after applying or interviewing. Your date replaces the automatic day 15 reminder. For a scheduled interview, pick a date after the interview. A due follow-up appears once, even if the interview still needs an outcome.
 
 - **Snooze** moves a reminder to a later date. A reminder snoozed to Friday returns on Friday.
-- **Done** dismisses it for the current stage. You can set another date at any time. The application stays active and its response category stays the same.
+- **Dismiss** hides the reminder for the current stage. You can set another date at any time. The application stays active and its response category stays the same.
 - A new stage clears the old reminder. An upcoming interview takes priority. Closed applications and confirmed no responses have no reminders.
 
 The app saves dates and dismissals in `applications/reminders.json` in your data folder. Reminders survive restarts and rescans. They never send messages, change calendar events or edit interview dates.

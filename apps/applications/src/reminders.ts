@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ISO_DATE, TrackerError } from "./tracker.ts";
 
-/** null means Done for this stage. No entry means use the default. */
+/** null means dismissed for this stage. No entry means use the default. */
 export interface Reminder {
   stage: string;
   date: string | null;

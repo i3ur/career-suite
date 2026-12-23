@@ -10,7 +10,7 @@ Ship the first three steps as the first release. Keep the existing Board availab
 | --- | --- | --- |
 | 1. Status consistency | Trust the board, counters and report | Existing tracker |
 | 2. Today | Find upcoming interviews and follow-ups in one view | 1 |
-| 3. Reminders | Set, snooze or complete a follow-up | 2 |
+| 3. Reminders | Set, snooze or dismiss a reminder | 2 |
 | 4. Timeline | See what happened and when | 3 |
 | 5. Analytics | Compare outcomes across groups | 1 |
 | 6. Backlog | Choose which saved JD to work on next | 2 |
@@ -52,19 +52,19 @@ Keep three questions separate. Status tells us whether an application is active.
 
 ### 3. Let users manage follow-ups
 
-- [x] Add **Set date**, **Snooze** and **Done** to Today and the detail panel. Allow a reminder after applying or interviewing. Keep it separate from the scheduled interview date.
-- [x] Let an explicit reminder override the 15-day default. Done dismisses that reminder until the user sets another or a new stage begins. It never records an employer response.
+- [x] Add **Set date**, **Snooze** and **Dismiss** to Today and the detail panel. Allow a reminder after applying or interviewing. Keep it separate from the scheduled interview date.
+- [x] Let an explicit reminder override the 15-day default. Dismiss hides that reminder until the user sets another or a new stage begins. It never records an employer response.
 - [x] Suppress reminders when an application closes or the user confirms no response. A scheduled interview takes priority over an old application reminder.
 - [x] Store reminders in a separate local file keyed by tracker row ID. Validate dates and handle a missing file as an empty list. Preserve the existing tracker format. Keep reminders in the app. No automatic messages or external calendar changes.
 
-**Acceptance test** — Snooze an overdue item until Friday. It disappears from the due list, survives a restart and rescan, and returns on Friday. Mark it Done. It stays off the list the next day. Its report category and interview date are unchanged.
+**Acceptance test** — Snooze an overdue item until Friday. It disappears from the due list, survives a restart and rescan, and returns on Friday. Choose **Dismiss**. It stays off the list the next day. Its report category and interview date are unchanged.
 
 ### First release verification
 
 - `npm run check` passed type checking, 730 tests across 73 Vitest files and 8 Python tests.
 - The March 1 scenario verified the day 15 change, explicit no response and late recruiter call against the CLI report.
-- The mixed tracker test verified interviews, closed rows and a follow-up snoozed to Friday. The reminder survived a server restart and rescan. After Done, it stayed dismissed on Saturday. Interview dates and the CLI report were unchanged.
-- Browser checks at 1280 and 375 pixels used temporary synthetic data. A reminder snoozed in Today appeared in Board details after reload. Done updated both views.
+- The mixed tracker test verified interviews, closed rows and a follow-up snoozed to Friday. The reminder survived a server restart and rescan. After dismissal on Friday, it stayed hidden on Saturday. Interview dates and the CLI report were unchanged.
+- Browser checks at 1280 and 375 pixels used temporary synthetic data. A reminder snoozed in Today appeared in Board details after reload. Choosing **Dismiss** updated both views.
 - Board remains the default pending review.
 
 ## Later releases

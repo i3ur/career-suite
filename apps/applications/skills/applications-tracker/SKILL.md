@@ -59,7 +59,7 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
 
 ## Follow-ups
 
-Use **Today** or the application details to **Set date**, **Snooze** or mark a follow-up **Done**. A follow-up becomes due on day 15 by default. Done dismisses it for the current stage. Only use **No response** when the user explicitly records that outcome before any reply.
+Use **Today** or the application details to **Set date**, **Snooze** or **Dismiss** a follow-up. A follow-up becomes due on day 15 by default. Dismiss hides it for the current stage. Only use **No response** when the user explicitly records that outcome before any reply.
 
 Keep follow-ups separate from `next_event`, which schedules interviews. The dashboard owns `applications/reminders.json`. Rescans preserve reminders for retained rows. Never use a reminder to infer a reply, send a message or change a calendar.
 

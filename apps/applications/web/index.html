@@ -201,13 +201,13 @@
     function reminderControls(row) {
       if (!row.reminder) return "";
       const { date, done } = row.reminder;
-      const label = done ? "Follow-up completed" : date ? "Follow-up · " + date : "Follow-up";
+      const label = done ? "Reminder dismissed" : date ? "Follow-up · " + date : "Follow-up";
       return `<div class="w-full flex flex-wrap items-center gap-2 text-sm" data-reminder="${esc(row.id)}">
         <span class="mr-auto font-medium">${esc(label)}</span>
         <div class="flex flex-wrap gap-1">
           <button class="btn btn-sm" onclick="editReminder(this, 'set')">Set date</button>
           ${date ? `<button class="btn btn-sm" onclick="editReminder(this, 'snooze')">Snooze</button>
-            <button class="btn btn-sm btn-neutral" onclick="editReminder(this, 'done')">Done</button>` : ""}
+            <button class="btn btn-sm btn-neutral" onclick="editReminder(this, 'done')">Dismiss</button>` : ""}
         </div>
       </div>`;
     }
@@ -242,7 +242,7 @@
         if (!res.ok) throw new Error((await res.json()).error || "Could not save reminder");
         if (dialog.open) dialog.close();
         await load();
-        toast(action === "done" ? "Follow-up completed" : "Follow-up set for " + date);
+        toast(action === "done" ? "Reminder dismissed" : "Follow-up set for " + date);
       } catch (error) {
         if (dialog.open) document.getElementById("reminder-error").textContent = error.message;
         else toast(error.message);
@@ -296,7 +296,7 @@
 
     function statusHint(r, detail = false) {
       const { action, conflict } = r.classification;
-      const label = r.reminder?.done ? "Follow-up completed" :
+      const label = r.reminder?.done ? "Reminder dismissed" :
         r.reminder?.date && action !== "Follow-up due" ? "Follow-up · " + r.reminder.date : "";
       return (action ? `<div class="text-xs font-medium mt-1">${esc(action)}</div>` : "") +
         (label && !detail ? `<div class="text-xs mt-1">${esc(label)}</div>` : "") +

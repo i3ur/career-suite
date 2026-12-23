@@ -4,7 +4,7 @@
  *
  *   GET   /api/tracker                    classified rows plus `upcoming` and `today`
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
- *   PATCH /api/rows/<id>/reminder       set, snooze or complete a local reminder
+ *   PATCH /api/rows/<id>/reminder       set, snooze or dismiss a local reminder
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
  *   DELETE /api/rows/<id>                delete a draft: its job file moves to .deleted/
  *   POST  /api/rescan                     scan, then the same answer as GET /api/tracker

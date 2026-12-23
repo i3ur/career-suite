@@ -284,8 +284,9 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     expect(get("today-view").innerHTML).not.toContain("Follow-ups due");
     await run("openDetail('acme::staff-engineer')");
     for (const id of ["today-view", "detail", "board"]) expect(get(id).innerHTML).toContain("Follow-up · 2026-03-20");
+    for (const id of ["today-view", "detail"]) expect(get(id).innerHTML).toContain(">Dismiss</button>");
     await click("done");
-    for (const id of ["today-view", "detail", "board"]) expect(get(id).innerHTML).toContain("Follow-up completed");
+    for (const id of ["today-view", "detail", "board"]) expect(get(id).innerHTML).toContain("Reminder dismissed");
   });
 
   it("refreshes the open Today view at midnight, on rescan and after closing an item", async () => {
@@ -366,7 +367,7 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     expect(view.innerHTML).toContain("2026-03-22");
     run("showView('board'); toggleClosed()");
     expect(get("board").innerHTML.match(/data-id=/g)).toHaveLength(4);
-    expect(get("board").innerHTML).toContain("Follow-up completed");
+    expect(get("board").innerHTML).toContain("Reminder dismissed");
     expect(report()).toBe(baseline);
   }, 15_000);
 
