@@ -164,6 +164,27 @@ test("a named project in reasoning gets its own citation, and unsupported compar
   expect(result.report.requirements[1]?.reasoning).not.toContain("audit");
 });
 
+test("a gap quotes the facts it cites, never the model's own text", () => {
+  setup();
+  const bank = loadGapBank();
+  const label = (id: string, field: string) => bank.facts!.find(f => f.citation.id === id && f.external.field === field)!.label;
+  const reasons = (...lines: { verdict: "gap" | "strong"; claimIds: string[] }[]) => checkCitations({ postingFound: true, summary: "", fewRequirements: true, context: [],
+    requirements: lines.map(line => ({ ...line, requirement: "Operations", kind: "must" as const, reasoning: "You cannot run services." })) }, bank)
+    .report.requirements.map(r => r.reasoning);
+  const plain = "The available evidence does not establish this requirement.";
+  expect(reasons(
+    { verdict: "gap", claimIds: [label("SKILL-DISTRIBUTED-SYSTEMS", "limitations"), label("ROLE-ACME-2024", "title")] },
+    { verdict: "gap", claimIds: [label("DECISION-REQUEST-KEY", "body")] },
+    { verdict: "gap", claimIds: [] },
+    { verdict: "strong", claimIds: ["E999"] },
+  )).toEqual([
+    plain + ' The bank says: "title: Software Consultant" "I did not operate the customer\'s production service."',
+    plain + ' The bank says: "The customer decided to reuse the same request key on every retry. Rationale: A delayed response could hide a successful dispatch. The key let the service recognise a repeated request."',
+    plain,
+    plain,
+  ]);
+});
+
 test("a Fit saved with permission choices still opens and asks for a new check", async () => {
   setup();
   const { job } = saveJob({ posting, title: "Test", saved: "2026-01-01" });

@@ -27,3 +27,8 @@ test("a strong line with no valid claim drops to gap", () => {
   const checked = checkCitations(report([{ ...line, claimIds: ["CLM-MADE-UP-01"] }]), bank);
   expect(checked.report.requirements[0]!.verdict).toBe("gap");
 });
+
+test("a v2 gap keeps the model's reasoning", () => {
+  const checked = checkCitations(report([{ ...line, verdict: "gap", reasoning: "No claim shows it.", claimIds: [] }]), bank);
+  expect(checked.report.requirements[0]!.reasoning).toBe("No claim shows it.");
+});

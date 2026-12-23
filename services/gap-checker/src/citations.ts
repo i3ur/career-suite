@@ -28,6 +28,19 @@ export type CheckedReport = {
   };
 };
 
+const PROSE = ["body", "knowledge", "limitations", "description"];
+
+/** Why a v3 line is a gap, in code's words and the bank's: never the model's. */
+function gapReason(facts: NonNullable<GapBank["facts"]>, claimIds: string[]): string {
+  const quotes = facts.filter((f) => claimIds.includes(f.label)).map(({ external: { field, value } }) => {
+    const name = field.split(".").at(-1)!;
+    const text = [value].flat().join(", ").replace(/^#+\s+(.+)$/gm, "$1:").replace(/\s+/g, " ").trim();
+    return `"${PROSE.includes(name) ? text : `${name}: ${text}`}"`;
+  });
+  const reason = "The available evidence does not establish this requirement.";
+  return quotes.length ? `${reason} The bank says: ${quotes.join(" ")}` : reason;
+}
+
 export function checkCitations(report: Report, bank: GapBank): CheckedReport {
   const known = new Set(bank.facts?.map(f => f.label) ?? bank.claims.map((c) => c.id));
   const issues: CitationIssue[] = [];
@@ -63,10 +76,9 @@ export function checkCitations(report: Report, bank: GapBank): CheckedReport {
       issues.push({ requirement: r.requirement, problem: `verdict "${verdict}" had no valid claim; set to gap` });
       verdict = "gap";
     }
-    // A lack of evidence cannot establish a personal limitation. Show any
-    // cited counterevidence separately and avoid uncited comparisons in prose.
-    if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds,
-      reasoning: "The available evidence does not establish this requirement." };
+    // A lack of evidence cannot establish a personal limitation, so the model's
+    // own prose for a gap is dropped. The cited facts are quoted instead.
+    if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds, reasoning: gapReason(bank.facts, claimIds) };
     return { ...r, verdict, claimIds };
   });
 
