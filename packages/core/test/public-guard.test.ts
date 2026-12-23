@@ -12,7 +12,7 @@ import {
   scanStaged,
   termPattern,
 } from "../src/public-guard.ts";
-import { v3 } from "../src/index.ts";
+import { initDataFolder, v3 } from "../src/index.ts";
 import { confirmationHash } from "../src/bank-v3/confirmation.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "sample-bank");
@@ -59,6 +59,15 @@ describe("public guard", () => {
 
   it("blocks a configured but missing data folder", () => {
     expect(() => loadGuardTerms({ dataRoot: join(tmpdir(), "no-such-guard-folder") })).toThrow(/blocked/);
+  });
+
+  it("runs with the guard file alone before first intake, and blocks when a used folder has no bank", () => {
+    const root = initDataFolder(join(mkdtempSync(join(tmpdir(), "guard-fresh-")), "data")).dir;
+    expect(loadGuardTerms({ dataRoot: root }).terms).toEqual([]);
+    writeFileSync(join(root, "public-guard.txt"), "Globex Corp\n");
+    expect(loadGuardTerms({ dataRoot: root }).terms).toEqual(["Globex Corp"]);
+    writeFileSync(join(root, "jobs", "JOB-ACME-LEAD.md"), "A saved job.");
+    expect(() => loadGuardTerms({ dataRoot: root })).toThrow(/blocked/);
   });
 
   it("matches a term as a word, across spaces, underscores and dots, any case", () => {

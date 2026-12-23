@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { readBankV3 } from "./bank-v3/bank.ts";
 import { DataRootError, resolveDataRoot } from "./data-root.ts";
 import { dataFolder } from "./data-folder.ts";
+import { isFreshDataFolder } from "./data-init.ts";
 
 /**
  * Public guard: this repo is public, so commits must not carry personal data.
@@ -15,7 +16,8 @@ import { dataFolder } from "./data-folder.ts";
  *    to, nicknames, places). A line `!term` allows a term again, for a word
  *    that is also an ordinary word here (an engine, a library). `#` starts a
  *    comment.
- * Without a data folder only the generic checks run: secrets, private paths,
+ * Without a data folder, or with a new one before first intake, only the guard
+ * file and the generic checks run: secrets, private paths,
  * real-looking emails, binary documents and the commit identity.
  */
 
@@ -113,29 +115,32 @@ export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms 
   const allow = new Set<string>();
   const sources: string[] = [];
   const bankDir = dataFolder(root).bank;
-  try {
-    for (const { frontmatter: f } of readBankV3(bankDir).entities) {
-      if (f.kind === "person") {
-        deny.add(f.name);
-        f.name.split(/\s+/).filter(word => word.length >= 4).forEach(word => deny.add(word));
-        for (const { value } of Object.values(f.contacts ?? {})) {
-          deny.add(value);
-          contactPieces(value).forEach(piece => deny.add(piece));
+  // A folder that holds work but no bank still blocks: its bank is missing, not new.
+  if (!isFreshDataFolder(root)) {
+    try {
+      for (const { frontmatter: f } of readBankV3(bankDir).entities) {
+        if (f.kind === "person") {
+          deny.add(f.name);
+          f.name.split(/\s+/).filter(word => word.length >= 4).forEach(word => deny.add(word));
+          for (const { value } of Object.values(f.contacts ?? {})) {
+            deny.add(value);
+            contactPieces(value).forEach(piece => deny.add(piece));
+          }
+          for (const { url } of Object.values(f.profiles ?? {})) {
+            deny.add(url);
+            contactPieces(url).forEach(piece => deny.add(piece));
+          }
+          for (const entry of [...Object.values(f.education ?? {}), ...Object.values(f.credentials ?? {})])
+            if (entry.issuer) deny.add(entry.issuer);
         }
-        for (const { url } of Object.values(f.profiles ?? {})) {
-          deny.add(url);
-          contactPieces(url).forEach(piece => deny.add(piece));
-        }
-        for (const entry of [...Object.values(f.education ?? {}), ...Object.values(f.credentials ?? {})])
-          if (entry.issuer) deny.add(entry.issuer);
+        if (f.kind === "role") deny.add(f.employer);
+        if (f.kind === "engagement" && f.customer) deny.add(f.customer);
+        if (f.kind === "product" && f.organisation) deny.add(f.organisation);
       }
-      if (f.kind === "role") deny.add(f.employer);
-      if (f.kind === "engagement" && f.customer) deny.add(f.customer);
-      if (f.kind === "product" && f.organisation) deny.add(f.organisation);
+      sources.push("bank");
+    } catch {
+      throw new Error("Public guard blocked. The configured bank is missing, invalid or unreadable. Run bank check.");
     }
-    sources.push("bank");
-  } catch {
-    throw new Error("Public guard blocked. The configured bank is missing, invalid or unreadable. Run bank check.");
   }
   const file = join(root, GUARD_FILE);
   if (lstatSync(file, { throwIfNoEntry: false })) {

@@ -34,6 +34,8 @@ test("first intake and selection are explicit, protection fails closed", () => {
   const fresh = mkdtempSync(join(tmpdir(), "empty-v3-"));
   initDataFolder(fresh);
   expect(dataStatus({ env: { CAREER_DATA: fresh } }).state).toBe("no-bank");
+  expect(loadGuardTerms({ dataRoot: fresh }).terms).toEqual([]);
+  writeFileSync(join(fresh, "jobs", "JOB-ACME-LEAD.md"), "A saved job.");
   expect(() => loadGuardTerms({ dataRoot: fresh })).toThrow(/blocked/);
   expect(loadGuardTerms().terms).toEqual(expect.arrayContaining(["Alex Example", "Acme", "Example Parcel Co"]));
   expect(dataStatus().state).toBe("ok");

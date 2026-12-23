@@ -79,3 +79,14 @@ export function initDataFolder(target: string): InitResult {
   if (gitInit) execFileSync("git", ["init", "--quiet", dir], { stdio: "ignore" });
   return { dir, created, gitInit };
 }
+
+/**
+ * True while `dir` is still as `initDataFolder` left it, before first intake:
+ * no bank and no saved work. Private settings files don't count as work.
+ */
+export function isFreshDataFolder(dir: string): boolean {
+  const known = new Set<string>([...IGNORED, ...DATA_FOLDERS, "README.md", ".gitignore", "public-guard.txt", "models.toml"]);
+  return existsSync(dir) && readdirSync(dir).every((name) => known.has(name)) &&
+    DATA_FOLDERS.every((folder) => existsSync(join(dir, folder)) &&
+      readdirSync(join(dir, folder)).every((name) => name === ".gitkeep" || name === ".DS_Store"));
+}
