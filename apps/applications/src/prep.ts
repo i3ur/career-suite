@@ -6,9 +6,9 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { readVersionedBank, requireV2, v3, cvFolder, dataFolder, dataRootOf, jobFit, readJobs, resultFolder, v2, type Job } from "@career/core";
+import { readVersionedBank, requireV2, v3, cvFolder, dataFolder, dataRootOf, jobFit, readFit, readGaps, readJobs, resultFolder, v2, type Job } from "@career/core";
 import { currentFit, evaluationBank } from "@career/gap-checker";
-import { renderPackV3, type Topic } from "./prep-v3.ts";
+import { renderPackV3, selectV3, storyCards, type StoryCard, type Topic } from "./prep-v3.ts";
 import { cleanUrl, listJobFiles, roleFromJobFile } from "./scan.ts";
 import { findRow, readTracker, TrackerError, type TrackerRow } from "./tracker.ts";
 
@@ -254,7 +254,10 @@ function isCompanyClaim(record: BankRecord, slug: string): boolean {
 
 /** Every Claim in claims/ is confirmed; visibility decides. A company's application_only Claims count for it alone. */
 function interviewEligible(record: BankRecord, slug: string, prioritized: boolean): boolean {
-  if (record.kind !== "claim") return false;
+  return record.kind === "claim" && visibleTo(record, slug, prioritized);
+}
+
+function visibleTo(record: BankRecord, slug: string, prioritized: boolean): boolean {
   const visibility = first(record, "visibility");
   if (["public_cv", "interview_only", "private"].includes(visibility)) return true;
   if (visibility === "application_only") {
@@ -341,7 +344,8 @@ function packHead({ row, version, jobFile, jdText, companyDir }: HeadInput, extr
   ];
 }
 
-export function renderPack({ row, version, jobFile, jdText, companyDir, records, job }: PackInput): string {
+/** The Claims and Stories of a Bank v2 pack for this row. */
+function selectV2({ row, jdText, records, job }: Pick<PackInput, "row" | "jdText" | "records" | "job">) {
   const slug = row.company_slug ?? "";
   const bullets = job ? requirementBullets(job) : quoteSections(jdText);
   const jdWords = jdTokens(bullets);
@@ -404,6 +408,12 @@ export function renderPack({ row, version, jobFile, jdText, companyDir, records,
   for (const id of [...leadIds, ...compressIds]) addStory(id);
   for (const record of BUCKETS.flatMap((bucket) => buckets[bucket])) for (const id of tokens(record, "links")) addStory(id);
 
+  return { bullets, profileIds, buckets, blocked, storyIds, prioritized: new Set([...leadIds, ...compressIds]) };
+}
+
+export function renderPack({ row, version, jobFile, jdText, companyDir, records, job }: PackInput): string {
+  const { bullets, profileIds, buckets, blocked, storyIds } = selectV2({ row, jdText, records, job });
+  const slug = row.company_slug ?? "";
   const company = row.company ?? "";
   const role = row.role ?? "";
   const questionLines = [...records.values()]
@@ -525,6 +535,17 @@ function rowFor(dir: string, rowId: string): TrackerRow {
   return row;
 }
 
+/** What a pack is made from: the bank, the JD and the saved job. */
+function packSources(paths: PrepPaths, row: TrackerRow) {
+  let selected;
+  try { selected = readVersionedBank(paths.bank); }
+  catch (error) { throw new PrepError(String(error), 2); }
+  const jobFile = jobFileForRow(paths.applications, row);
+  const jdText = readableMarkdownJd(jobFile, row.role ?? "");
+  const job = savedJobFor(paths.jobs ?? dataFolder(dataRootOf(paths.applications)).jobs, row, [jdText, jobFile]);
+  return { selected, jobFile, jdText, job };
+}
+
 /** Writes the pack for a row (or finds the current one); `newVersion` writes the next vN. */
 export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersion?: boolean } = {}): PackResult {
   const dir = paths.applications;
@@ -538,12 +559,7 @@ export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersio
     if (pointerVersion(packDir) === undefined) writePointer(packDir, version, row.id ?? "");
   } else {
     version = current !== undefined ? current + 1 : 1;
-    let selected;
-    try { selected = readVersionedBank(paths.bank); }
-    catch (error) { throw new PrepError(String(error), 2); }
-    const jobFile = jobFileForRow(dir, row);
-    const jdText = readableMarkdownJd(jobFile, row.role ?? "");
-    const job = savedJobFor(paths.jobs ?? dataFolder(dataRootOf(dir)).jobs, row, [jdText, jobFile]);
+    const { selected, jobFile, jdText, job } = packSources(paths, row);
     const text = selected.format === v3.FORMAT
       ? interviewPack(selected.bank, { row, version, jobFile, jdText, companyDir }, dataRootOf(dir), job)
       : renderPack({ row, version, jobFile, jdText, companyDir, records: loadRecords(paths.bank), job });
@@ -565,6 +581,13 @@ export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersio
     command: prepCommand(row),
   };
 }
+
+/** The current pack's version, or undefined when none was made. Its file may still be missing. */
+export const packVersion = (paths: PrepPaths, row: TrackerRow) => currentVersion(packDirFor(paths.applications, row));
+
+/** The dashboard's address of a pack. */
+export const packUrl = (paths: PrepPaths, pack: PackResult) =>
+  `/files/${posix(relative(resolve(paths.applications), join(dirname(resolve(paths.applications)), pack.pack_path)))}`;
 
 /** Where the current pack is, without writing anything. */
 export function packPath(paths: PrepPaths, row: TrackerRow): PackResult {
@@ -588,7 +611,7 @@ export function packForRowId(paths: PrepPaths, rowId: string, command: "init" | 
   return command === "init" ? initPack(paths, row, options) : packPath(paths, row);
 }
 
-/** The dashboard's Prepare button: the pack, and applications/<slug>/interview-prep-request.md with the prompt. */
+/** The dashboard's Generate pack button: the pack, and applications/<slug>/interview-prep-request.md with the prompt. */
 export function prepareRow(paths: PrepPaths, row: TrackerRow): PackResult & { request_path: string; pack_url: string } {
   const result = initPack(paths, row);
   const request = join(paths.applications, row.company_slug || "unknown", "interview-prep-request.md");
@@ -600,27 +623,87 @@ export function prepareRow(paths: PrepPaths, row: TrackerRow): PackResult & { re
       "Leave `interview-prep.md` and `interview-prep-*.md` outside `interview-packs/` in place.\n" +
       "Leave `accepted` and CV files in place.\n",
   );
-  const packAbs = join(dirname(resolve(paths.applications)), result.pack_path);
   return {
     ...result,
     request_path: dataRel(paths.applications, request),
-    pack_url: `/files/${posix(relative(resolve(paths.applications), packAbs))}`,
+    pack_url: packUrl(paths, result),
   };
 }
 
-/** A v3 pack: the job's requirements with the facts for each one. A current fit check chooses them, else shared words. */
-function interviewPack(bank: v3.Snapshot, input: HeadInput, dataRoot: string, job?: Job): string {
+/** The requirements of a v3 pack, and the saved job's fit when there is one. */
+function v3Selection(bank: v3.Snapshot, jdText: string | undefined, dataRoot: string, job?: Job) {
   const topics: Topic[] = job
     ? (job.requirements ?? [])
         .map((r) => ({ section: r.need === "must" ? "Must-have" : "Nice-to-have", ref: r.id, text: r.requirement }))
         .sort((a, b) => Number(a.section !== "Must-have") - Number(b.section !== "Must-have"))
-    : quoteSections(input.jdText).map(([section, text]) => ({ section, text }));
-  const source = job
-    ? `Requirements from the saved job \`jobs/${job.id}.md\`.`
-    : topics.length
-      ? "Requirements quoted from the job description. There is no saved job with a requirement list."
-      : "There is no saved job with a requirement list, and no requirements to quote from the job description.";
+    : quoteSections(jdText).map(([section, text]) => ({ section, text }));
   const fits = resultFolder(dataFolder(dataRoot).fits, 3);
   const fit = job && currentFit(job.id, { fitsDir: () => fits }, evaluationBank(bank));
-  return renderPackV3({ head: packHead(input), bank, topics, source, duties: job?.duties, fit: job && fit && jobFit(job, fit, []) });
+  return { bank, topics, fit: job && fit && jobFit(job, fit, []) };
+}
+
+/** A v3 pack: the job's requirements with the facts for each one. A current fit check chooses them, else shared words. */
+function interviewPack(bank: v3.Snapshot, input: HeadInput, dataRoot: string, job?: Job): string {
+  const selection = v3Selection(bank, input.jdText, dataRoot, job);
+  const source = job
+    ? `Requirements from the saved job \`jobs/${job.id}.md\`.`
+    : selection.topics.length
+      ? "Requirements quoted from the job description. There is no saved job with a requirement list."
+      : "There is no saved job with a requirement list, and no requirements to quote from the job description.";
+  return renderPackV3({ head: packHead(input), source, duties: job?.duties, ...selection });
+}
+
+export type PrepGap = { requirement: string; need: "must" | "nice"; status: "gap" | "partial" | "no match"; reasoning?: string };
+export type PrepMaterial = {
+  stories: StoryCard[];
+  gaps: PrepGap[];
+  /** Why there are no gaps to show, when that is not good news. */
+  gapsUnavailable?: string;
+  /** How sure the choice is. */
+  note?: string;
+};
+
+const NO_REQUIREMENTS = "This interview has no requirement list. Save the job and make its list (job-reqs).";
+
+/** The Stories and Gaps a new pack would choose for this row. Writes nothing. */
+export function prepMaterial(paths: PrepPaths, row: TrackerRow): PrepMaterial {
+  const { selected, jdText, job } = packSources(paths, row);
+  const root = dataRootOf(paths.applications);
+  if (selected.format === v3.FORMAT) {
+    const selection = v3Selection(selected.bank, jdText, root, job);
+    const { current, matches, must, nice, partial } = selectV3(selection);
+    const gaps = [...must, ...partial, ...nice].map(({ topic, match }): PrepGap => ({
+      requirement: topic.text,
+      need: nice.some((other) => other.topic === topic) ? "nice" : "must",
+      status: match.status === "none" ? "no match" : match.status === "partial" ? "partial" : "gap",
+      ...(match.reasoning && { reasoning: match.reasoning }),
+    }));
+    return {
+      stories: storyCards(selected.bank, matches),
+      gaps,
+      ...(!selection.topics.length && { gapsUnavailable: NO_REQUIREMENTS }),
+      ...(selection.topics.length && !current && {
+        note: `${selection.fit ? "The fit check is out of date" : "This job has no fit check"}, so these were found by shared words. Check each one.`,
+      }),
+    };
+  }
+  const records = loadRecords(paths.bank);
+  const { storyIds, prioritized } = selectV2({ row, jdText, records, job });
+  const stories = storyIds.map((id) => records.get(id)!)
+    .filter((record) => visibleTo(record, row.company_slug ?? "", prioritized.has(record.id)))
+    .map((record): StoryCard => ({
+      requirements: [], places: [], lines: [{ label: "Story", text: first(record, "summary") || record.id, notes: "" }], seeAlso: [], more: 0,
+    }));
+  if (!job) return { stories, gaps: [], gapsUnavailable: NO_REQUIREMENTS };
+  // A Bank v2 pack rates nothing itself: its gaps are the fit check's.
+  const folder = dataFolder(root);
+  const fit = readFit(job.id, resultFolder(folder.fits, 2));
+  const view = fit && jobFit(job, fit, readGaps(resultFolder(folder.gaps, 2)));
+  if (!view || view.stale) {
+    return { stories, gaps: [], gapsUnavailable: view ? "The fit check is out of date. Run job-fit again." : "This job has no fit check yet. Run job-fit." };
+  }
+  const gaps = view.rows
+    .filter((line) => (line.verdict === "gap" || (line.verdict === "partial" && line.need === "must")) && line.gap?.status !== "closed")
+    .map((line): PrepGap => ({ requirement: line.requirement, need: line.need, status: line.verdict as "gap" | "partial", reasoning: line.reasoning }));
+  return { stories, gaps };
 }

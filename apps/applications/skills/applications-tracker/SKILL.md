@@ -23,7 +23,7 @@ npm run applications:scan
 
 To serve the dashboard without opening a browser: `npm run applications:serve`.
 
-Board opens by default. Choose **Prepare for the interview** there or **Prepare** on Today. That button runs `npm run --silent applications:prep -- init --row-id <id>`, writes `applications/<slug>/interview-prep-request.md`, and shows the prompt. The pack is `applications/<slug>/interview-packs/<role-slug>/vN.md` (`latest` points at the current file). Choose **Open pack** to read it. It does not pass `--new-version`.
+Board opens by default. **Prepare for the interview** there, or **Prepare** on Today, opens the interview preparation page and writes nothing. **Generate pack** on that page does what `npm run --silent applications:prep -- init --row-id <id>` does, writes `applications/<slug>/interview-prep-request.md`, and shows the prompt. The pack is `applications/<slug>/interview-packs/<role-slug>/vN.md` (`latest` points at the current file). It does not pass `--new-version`.
 
 Optional fixed tracker generation date (tests or replays):
 

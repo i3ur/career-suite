@@ -17,6 +17,8 @@ type Entity = v3.Snapshot["entities"][number];
 type Unit = { id: string; path?: string; text: string; search: string };
 type Match = { status: FitVerdict | "possible" | "none"; units: Unit[]; more: number; missing?: string[]; reasoning?: string };
 
+export type TopicMatch = { topic: Topic; match: Match };
+
 const MAX_MATCHES = 5;
 /** Stories each requirement may start: the other facts stay under the requirement. */
 const STORIES_PER_REQUIREMENT = 2;
@@ -191,7 +193,16 @@ function storyOf(bank: v3.Snapshot, lead: string, told: Story[]): Story {
   return { members, more, seeAlso };
 }
 
-function stories(bank: v3.Snapshot, matches: { topic: Topic; match: Match }[]): string[] {
+export type StoryCard = {
+  requirements: string[];
+  places: string[];
+  lines: { label: string; text: string; notes: string }[];
+  seeAlso: number[];
+  more: number;
+};
+
+/** The stories a pack tells, before they are written as Markdown. */
+export function storyCards(bank: v3.Snapshot, matches: TopicMatch[]): StoryCard[] {
   const told: Story[] = [];
   const cited = matches.map(({ topic, match }) => ({
     topic,
@@ -206,21 +217,27 @@ function stories(bank: v3.Snapshot, matches: { topic: Topic; match: Match }[]): 
       if (!told.some(({ members }) => members.includes(id))) told.push(storyOf(bank, id, told));
     }
   }
+  return told.map(({ members, more, seeAlso }) => ({
+    requirements: [...new Set(cited.filter(({ ids }) => ids.some((id) => members.includes(id))).map(({ topic }) => flat(topic.text)))],
+    places: [...new Set(members.map((id) => where(bank, id)).filter(Boolean))],
+    lines: STORY_KINDS.flatMap((kind) => members
+      .map((id) => ({ id, entity: bank.knowledge.get(id) }))
+      .filter(({ entity }) => entity.frontmatter.kind === kind)
+      .map(({ id, entity }) => ({
+        label: STORY_LABELS[kind], text: flat(entity.body), notes: [whoDid(entity), doubt(bank, id)].filter(Boolean).join("; "),
+      }))),
+    seeAlso: [...seeAlso].sort((x, y) => x - y),
+    more,
+  }));
+}
+
+function renderStories(cards: StoryCard[]): string[] {
   const out: string[] = [];
-  for (const [index, { members, more, seeAlso }] of told.entries()) {
-    const requirements = new Set(cited.filter(({ ids }) => ids.some((id) => members.includes(id))).map(({ topic }) => flat(topic.text)));
-    out.push(`### Story ${index + 1}`, "", `For: ${[...requirements].join(" / ")}`, "");
-    const places = [...new Set(members.map((id) => where(bank, id)).filter(Boolean))];
+  for (const [index, { requirements, places, lines, seeAlso, more }] of cards.entries()) {
+    out.push(`### Story ${index + 1}`, "", `For: ${requirements.join(" / ")}`, "");
     if (places.length) out.push(places.join(" / "), "");
-    for (const kind of STORY_KINDS) {
-      for (const id of members) {
-        const entity = bank.knowledge.get(id);
-        if (entity.frontmatter.kind !== kind) continue;
-        const notes = [whoDid(entity), doubt(bank, id)].filter(Boolean).join("; ");
-        out.push(`- **${STORY_LABELS[kind]}:** ${flat(entity.body)}${notes ? ` (${notes})` : ""}`);
-      }
-    }
-    if (seeAlso.size) out.push(`- See also: ${[...seeAlso].sort((a, b) => a - b).map((n) => `Story ${n}`).join(", ")}.`);
+    for (const { label, text, notes } of lines) out.push(`- **${label}:** ${text}${notes ? ` (${notes})` : ""}`);
+    if (seeAlso.length) out.push(`- See also: ${seeAlso.map((n) => `Story ${n}`).join(", ")}.`);
     if (more) out.push(`- ${more} more linked fact${more === 1 ? "" : "s"} in the bank not shown.`);
     out.push("");
   }
@@ -249,7 +266,8 @@ export interface PackV3Input {
   fit?: JobFit;
 }
 
-export function renderPackV3({ head, bank, topics, source, duties = [], fit }: PackV3Input): string {
+/** Chooses the facts for each requirement, and sorts out which ones are open or partly covered. */
+export function selectV3({ bank, topics, fit }: Pick<PackV3Input, "bank" | "topics" | "fit">) {
   const current = fit && !fit.stale ? fit : undefined;
   const rows = new Map(current?.rows.map((row) => [row.ref, row]));
   const all = units(bank);
@@ -261,15 +279,27 @@ export function renderPackV3({ head, bank, topics, source, duties = [], fit }: P
     const { value } = bank.knowledge.cite({ id, path: path ?? "body" });
     return { id, ...(path && { path }), text: factText(path ?? "body", value as string | string[]), search: "" };
   };
-  const matches = topics.map((topic) => {
+  const matches = topics.map((topic): TopicMatch => {
     const row = topic.ref ? rows.get(topic.ref) : undefined;
     return {
       topic,
       match: row?.verdict
         ? { status: row.verdict, units: (row.citations ?? []).map(cited), more: 0, reasoning: row.reasoning }
         : match(topic.text),
-    } satisfies { topic: Topic; match: Match };
+    };
   });
+  const open = matches.filter(({ match: m }) => m.status === "gap" || m.status === "none");
+  return {
+    current,
+    matches,
+    must: open.filter(({ topic }) => !isNice(topic)),
+    nice: open.filter(({ topic }) => isNice(topic)),
+    partial: matches.filter(({ topic, match: m }) => m.status === "partial" && !isNice(topic)),
+  };
+}
+
+export function renderPackV3({ head, bank, topics, source, duties = [], fit }: PackV3Input): string {
+  const { current, matches, must, nice, partial } = selectV3({ bank, topics, fit });
 
   const basis = current
     ? `Facts come from the fit check of ${current.checked}.`
@@ -293,13 +323,9 @@ export function renderPackV3({ head, bank, topics, source, duties = [], fit }: P
       ...duties.map((duty) => `- ${flat(duty)}`), "");
   }
 
-  const open = matches.filter(({ match: m }) => m.status === "gap" || m.status === "none");
-  const partial = matches.filter(({ topic, match: m }) => m.status === "partial" && !isNice(topic));
   const label = (topic: Topic) => `- ${topic.ref ? `${topic.ref} · ` : ""}${flat(topic.text)}`;
-  const openLine = ({ topic, match: m }: (typeof matches)[number]) =>
+  const openLine = ({ topic, match: m }: TopicMatch) =>
     `${label(topic)} — ${m.status === "gap" ? "gap" : "no match found, please check"}`;
-  const must = open.filter(({ topic }) => !isNice(topic));
-  const nice = open.filter(({ topic }) => isNice(topic));
   lines.push("## Gaps", "", ...(must.length ? must.map(openLine) : ["- none"]), "");
   if (partial.length) {
     lines.push("Partly covered, prepare an honest answer:", "",
@@ -307,7 +333,7 @@ export function renderPackV3({ head, bank, topics, source, duties = [], fit }: P
   }
   if (nice.length) lines.push("Nice-to-have, only talking points:", "", ...nice.map(openLine), "");
 
-  const told = stories(bank, matches);
+  const told = renderStories(storyCards(bank, matches));
   lines.push("## Interview-ready answers", "", ...(told.length ? told : ["- none", ""]));
   return lines.join("\n");
 }

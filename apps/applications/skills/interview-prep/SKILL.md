@@ -72,6 +72,6 @@ Done when the pack has no `- [ ]` line, "Gaps" lists each Must-have marked Gap o
 
 ## Dashboard
 
-**Prepare for the interview** calls the same `init`. The first click creates v1 when `latest` is missing and opens the pack. The copied prompt is the command above. The click does not pass `--new-version`.
+**Prepare for the interview** opens the preparation page and writes nothing. **Generate pack** there calls the same `init`: it creates v1 when there is no pack, and never passes `--new-version`. **Copy prompt** gives the prompt with the command above.
 
 This skill does not build the interview page.

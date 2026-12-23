@@ -7,6 +7,7 @@
  *                                         ?starred=1&location=&availability=&sort=default|fit|posted
  *   GET   /api/report                     outcome counts, row ids and rate; ?from=&to=&positioning=&family=
  *   GET   /api/rows/<id>/timeline         dated tracker facts and recorded edits
+ *   GET   /api/rows/<id>/interview        JD, assigned CV, schedule, pack, Stories and Gaps; writes nothing
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
  *   PATCH /api/rows/<id>/reminder       set, snooze or dismiss a local reminder
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
@@ -27,6 +28,7 @@ import { dashboardRow, hasReply, reminderStage, todaySections } from "./classify
 import { timeline } from "./timeline.ts";
 import { appendEvent, newEvent, recordChanges, type Change } from "./history.ts";
 import { readReminders, removeReminder, setReminder, validReminderDate } from "./reminders.ts";
+import { interviewMaterials } from "./interview.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { outcomeReport } from "./report.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
@@ -225,6 +227,12 @@ export function createTrackerServer(options: ServerOptions): Server {
         const row = findRow(load(), timelineId);
         if (!row) return sendJson(res, 404, { error: "Unknown application" });
         return sendJson(res, 200, { entries: timeline(dir, row) });
+      }
+      const interviewId = rowIdOf(path, "/interview");
+      if (interviewId !== undefined) {
+        const row = findRow(load(), interviewId);
+        if (!row) return sendJson(res, 404, { error: "Unknown application" });
+        return sendJson(res, 200, interviewMaterials({ applications: dir, bank: options.bank }, row));
       }
       const cvsOf = rowIdOf(path, "/cvs");
       if (cvsOf !== undefined) {

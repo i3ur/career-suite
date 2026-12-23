@@ -20,6 +20,10 @@
     [hidden] { display: none !important; }
     nav button[aria-pressed="true"] { background: var(--color-neutral); color: var(--color-neutral-content); }
     #today-view { max-width: 56rem; margin-inline: auto; overflow-wrap: anywhere; }
+    #interview-view { max-width: 56rem; margin-inline: auto; overflow-wrap: anywhere; }
+    #interview-view .panel { background: var(--color-base-100); border-radius: var(--radius-box); padding: 1rem; margin-top: 1rem; }
+    #interview-view h2 { font-size: 1rem; font-weight: 600; margin-bottom: .5rem; }
+    #interview-view pre { white-space: pre-wrap; font: inherit; }
     #report-view { max-width: 56rem; margin-inline: auto; overflow-wrap: anywhere; }
     #report-view h2 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
     #today-view h2 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
@@ -54,6 +58,7 @@
       <button id="report-button" class="btn join-item btn-sm" aria-controls="report-view" aria-pressed="false" onclick="showView('report')">Report</button>
     </nav>
     <section id="today-view" hidden></section>
+    <section id="interview-view" hidden></section>
     <section id="report-view" class="space-y-4" hidden>
       <h1 class="text-2xl font-bold">Outcome report</h1>
       <form class="flex flex-wrap items-end gap-3" onsubmit="event.preventDefault()" onchange="refreshReport()">
@@ -139,20 +144,6 @@
 
   <aside id="detail" class="hidden fixed top-0 right-0 bottom-0 z-40 w-full sm:w-96 bg-base-100 border-l border-base-content/10 shadow-xl overflow-y-auto p-4 space-y-3"></aside>
 
-  <dialog id="prep-modal" class="modal">
-    <div class="modal-box min-w-0 max-w-lg">
-      <h3 class="text-lg font-bold">Prepare for the interview</h3>
-      <p class="py-2 text-sm">The versioned pack is generated when it is missing. Paste this into your agent so the interview-prep skill fills Mapping from the bank.</p>
-      <textarea id="prep-prompt" class="textarea textarea-bordered w-full min-h-28 font-mono text-sm" readonly></textarea>
-      <p class="text-xs opacity-70 mt-2" id="prep-path"></p>
-      <div class="modal-action">
-        <button type="button" class="btn btn-primary" onclick="copyPrompt()">Copy prompt</button>
-        <form method="dialog"><button class="btn">Close</button></form>
-      </div>
-    </div>
-    <form method="dialog" class="modal-backdrop"><button>close</button></form>
-  </dialog>
-
   <div id="toast-host" class="toast toast-end z-40"></div>
 
   <script>
@@ -216,7 +207,7 @@
               <h1 class="text-2xl sm:text-4xl font-bold leading-tight">${esc(row.company)} — ${when}</h1>
               <p class="mt-1 text-base sm:text-lg opacity-90">${esc(row.role)}${at ? " · " + at : ""}</p>
             </div>
-            <button type="button" class="btn btn-neutral btn-lg shrink-0" onclick="prepare('${row.id}')">Prepare for the interview</button>
+            <button type="button" class="btn btn-neutral btn-lg shrink-0" onclick="openInterview('${esc(row.id)}')">Prepare for the interview</button>
           </div>
         </div>`;
       }).join("");
@@ -232,13 +223,120 @@
 
     function showView(name) {
       closeDetail();
+      if (name !== "interview") interviewId = null;
+      document.getElementById("interview-view").hidden = name !== "interview";
       for (const view of ["board", "today", "report"]) {
+        if (view === name) currentView = name;
         document.getElementById(view + "-view").hidden = view !== name;
         document.getElementById(view + "-button").setAttribute("aria-pressed", String(view === name));
       }
       reportOpen = name === "report";
       if (reportOpen) return refreshReport();
     }
+
+    // currentView is the last main view: Back from an interview returns there.
+    let currentView = "board", interviewId = null, interview = null, interviewRequest = 0;
+
+    function openInterview(id) {
+      interview = null;
+      showView("interview");
+      interviewId = id;
+      renderInterview();
+      globalThis.scrollTo?.(0, 0);
+      return refreshInterview();
+    }
+
+    async function refreshInterview() {
+      const id = interviewId;
+      const request = ++interviewRequest;
+      let data;
+      try {
+        const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/interview");
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+      } catch (error) {
+        data = { error: "Could not load the interview materials. " + (error.message || "") };
+      }
+      if (interviewId !== id || request !== interviewRequest) return;
+      interview = data;
+      renderInterview();
+    }
+
+    function storyHtml(story) {
+      return `<li class="mt-3">
+        ${story.requirements.length ? `<p class="text-xs opacity-75">For: ${esc(story.requirements.join(" / "))}</p>` : ""}
+        ${story.places.length ? `<p class="text-xs opacity-75">${esc(story.places.join(" / "))}</p>` : ""}
+        ${story.lines.map(line => `<p><strong>${esc(line.label)}:</strong> ${esc(line.text)}${line.notes ? ` <span class="opacity-75">(${esc(line.notes)})</span>` : ""}</p>`).join("")}
+        ${story.more ? `<p class="text-xs opacity-75">${story.more} more linked facts in the bank.</p>` : ""}</li>`;
+    }
+
+    function renderInterview() {
+      const host = document.getElementById("interview-view");
+      const r = STATE.rows.find(row => row.id === interviewId);
+      const back = `<button type="button" class="btn btn-sm" onclick="showView(currentView)">← Back to ${{ board: "Board", today: "Today", report: "Report" }[currentView]}</button>`;
+      if (!r) { host.innerHTML = back + '<p class="panel">This application is no longer in the tracker.</p>'; return; }
+      const id = esc(r.id);
+      const at = nextAt(r);
+      const closed = colOf(r) === "closed";
+      const head = `${back}
+        <div class="flex flex-wrap items-start justify-between gap-3 mt-4">
+          <div class="min-w-0"><h1 class="text-2xl font-bold">${esc(r.company)}</h1><p>${esc(r.role)}</p>
+            <p class="text-sm mt-1">${esc(INTERVIEW_TYPES[r.stage] || "Interview")} · ${at ? esc(at) + " · " + countdown(at) : "not scheduled"}</p>${statusHint(r, true)}</div>
+          <button type="button" class="btn btn-sm" onclick="openDetail('${id}')">Details and timeline</button>
+        </div>`;
+      if (!interview || interview.error) {
+        host.innerHTML = head + `<p class="panel" role="status">${esc(interview ? interview.error : "Loading materials…")}</p>`;
+        return;
+      }
+      const { jd, cv, pack, material } = interview;
+      const problem = p => `<p class="text-sm text-error">Unavailable: ${esc(p.message)}</p>`;
+      const rescanButton = '<button type="button" class="btn btn-sm mt-2" onclick="rescan()">Rescan disk</button>';
+      const jdHtml = jd.status === "unavailable" ? problem(jd)
+        : jd.status === "missing" ? `<p class="text-sm">⚠ The saved JD is missing. Put its file back in <code>${esc(jd.folder)}</code>, then rescan.</p>${rescanButton}`
+        : `<a class="link" href="${esc(jd.url)}" target="_blank">${esc(jd.name)}</a>${jd.text === null ? "" : `<details class="mt-2"><summary class="cursor-pointer text-sm">Read here</summary><pre class="text-sm mt-2">${esc(jd.text)}</pre></details>`}`;
+      const cvHtml = cv.status === "unavailable" ? problem(cv)
+        : (cv.status === "missing" ? `<p class="text-sm text-warning font-medium">⚠ The assigned CV file is missing: ${esc(cv.path)}. Put it back, or pick another.</p>` : "") +
+          cvSection(r, cv.candidates);
+      const packHtml = pack.status === "unavailable" ? problem(pack)
+        : pack.status === "none" ? `<p class="text-sm">No pack yet. It is made from the JD and your bank.</p>
+            <button type="button" class="btn btn-primary btn-sm mt-2" onclick="generatePack('${id}')">Generate pack</button>`
+        : pack.status === "missing" ? `<p class="text-sm">⚠ ${esc(pack.path)} is missing. Put it back, or make the next version with:</p><code class="text-xs">${esc(pack.command)}</code>`
+        : `<a class="link" href="${esc(pack.url)}" target="_blank">Open pack v${pack.version}</a> <span class="text-xs opacity-75">${esc(pack.path)}</span>
+            <label class="block text-sm mt-3">Prompt for your agent, to fill the pack with the interview-prep skill
+              <textarea id="prep-prompt" class="textarea textarea-bordered w-full min-h-28 font-mono text-sm" readonly>${esc(pack.prompt)}</textarea></label>
+            <button type="button" class="btn btn-sm mt-2" onclick="copyPrompt()">Copy prompt</button>`;
+      const ready = material.status === "ready";
+      const note = ready && material.note ? `<p class="text-sm opacity-75">${esc(material.note)}</p>` : "";
+      const storiesHtml = !ready ? problem(material)
+        : material.stories.length ? `${note}<ol class="text-sm list-decimal pl-5">${material.stories.map(storyHtml).join("")}</ol>` : '<p class="text-sm">No Stories in the bank match this JD.</p>';
+      const gapLabel = { gap: "Gap", partial: "Partly covered", "no match": "No match found, please check" };
+      const gapsHtml = !ready ? problem(material)
+        : material.gapsUnavailable ? `<p class="text-sm">${esc(material.gapsUnavailable)}</p>`
+        : material.gaps.length ? `${note}<ul class="text-sm list-disc pl-5">${material.gaps.map(gap => `<li class="mt-2"><strong>${gapLabel[gap.status]}</strong>${gap.need === "nice" ? " (nice to have)" : ""}: ${esc(gap.requirement)}${gap.reasoning ? `<p class="opacity-75">${esc(gap.reasoning)}</p>` : ""}</li>`).join("")}</ul>` : '<p class="text-sm">No Gaps found for this JD.</p>';
+      const panel = (title, inner) => `<section class="panel"><h2>${title}</h2>${inner}</section>`;
+      host.innerHTML = head +
+        panel("Schedule", `<label class="text-sm">Interview date
+          <input type="date" class="input input-bordered input-sm" value="${esc(at)}" ${closed ? "disabled" : ""} onchange="patch('${id}', {next_event: this.value ? {at: this.value, kind: 'interview'} : null})"></label>`) +
+        panel("Job description", jdHtml) + panel("CV", cvHtml) + panel("Preparation pack", packHtml) +
+        panel("Stories", storiesHtml) + panel("Gaps", gapsHtml) +
+        panel("After the interview", `<p class="text-sm">A note keeps the status as it is. Record an outcome only when you know it.</p>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button type="button" class="btn btn-sm" onclick="openNote('${id}')">Add feedback note</button>
+            ${closed ? "" : `<button type="button" class="btn btn-sm" onclick="askRound('${id}')">Schedule next round</button>
+            <button type="button" class="btn btn-sm" onclick="moveTo('${id}', 'offer')">Record offer</button>
+            <button type="button" class="btn btn-sm" onclick="moveTo('${id}', 'closed')">Close application</button>`}
+          </div>`) +
+        panel("Follow-up", reminderControls(r) || '<p class="text-sm">This application has no active follow-up.</p>');
+    }
+
+    async function generatePack(id) {
+      const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/prepare", { method: "POST" });
+      const data = await res.json();
+      toast(res.ok ? (data.created ? "Pack generated" : "Opened the existing pack") : data.error || "Could not generate the pack");
+      if (interviewId === id) await refreshInterview();
+    }
+
+    function askRound(id) { askMove(STATE.rows.find(row => row.id === id), "round"); }
 
     const REPORT_FILTERS = ["from", "to", "positioning", "family"];
     const OUTCOME_LABEL = { sent: "Sent", unknown: "Unknown", known: "Known outcomes", no_response: "Confirmed no response",
@@ -447,7 +545,7 @@
             </div>
             <div class="actions">
               <button class="btn btn-sm" onclick="openDetail(this.closest('li').dataset.id)">Details</button>
-              ${canPrepare ? `<button class="btn btn-sm btn-primary" onclick="prepare(this.closest('li').dataset.id)">Prepare</button>` : ""}
+              ${canPrepare ? `<button class="btn btn-sm btn-primary" onclick="openInterview(this.closest('li').dataset.id)">Prepare</button>` : ""}
             </div>
             ${reminderControls(row)}
           </li>`;
@@ -633,7 +731,7 @@
       pendingMove = { id: r.id, kind };
       const title = document.getElementById("move-title");
       const body = document.getElementById("move-body");
-      if (kind === "interview") {
+      if (kind === "interview" || kind === "round") {
         title.textContent = r.company + ": interview round";
         const cur = INTERVIEW_TYPES[r.stage] ? r.stage : "recruiter_call";
         const opts = Object.entries(INTERVIEW_TYPES).map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("");
@@ -653,8 +751,10 @@
       const r = m && STATE.rows.find((x) => x.id === m.id);
       if (!r) return;
       let body;
-      if (m.kind === "interview") {
-        const stage = document.getElementById("mv-type").value;
+      if (m.kind === "interview" || m.kind === "round") {
+        let stage = document.getElementById("mv-type").value;
+        // A next round never lowers the furthest stage already reached.
+        if (m.kind === "round" && STAGES.indexOf(r.stage) > STAGES.indexOf(stage)) stage = r.stage;
         const date = document.getElementById("mv-date").value;
         const dates = {};
         if (date && !r.stage_dates?.[stage]) dates[stage] = date;
@@ -668,9 +768,9 @@
       await patch(m.id, body);
     }
 
-    function openNote() {
+    function openNote(id = selectedId) {
       const modal = document.getElementById("note-modal");
-      modal.dataset.row = selectedId;
+      modal.dataset.row = id;
       document.getElementById("note-date").value = STATE.today;
       document.getElementById("note-body").value = "";
       document.getElementById("note-error").textContent = "";
@@ -696,6 +796,7 @@
         }
         modal.close();
         if (selectedId === id) await refreshTimeline(id);
+        else toast("Note added to the timeline");
       } catch {
         document.getElementById("note-error").textContent = "Could not save the note.";
       } finally {
@@ -744,12 +845,11 @@
       await history;
     }
 
-    function cvSection(r) {
+    function cvSection(r, list) {
       const id = esc(r.id);
       const current = r.file && r.file.kind === "cv"
         ? `<a class="link link-hover text-sm break-all" href="/files/${esc(r.file.path)}" target="_blank">${esc(r.cv_file || r.file.path)}</a>`
         : `<span class="text-sm ${needsCv(r) ? "text-warning font-medium" : "opacity-60"}">${needsCv(r) ? "⚠ No CV assigned" : "No CV yet"}</span>`;
-      const list = cvChoices.id === r.id ? cvChoices.candidates : [];
       const opts = [`<option value="">${list.length ? "Pick the CV you sent…" : "No PDF or DOCX in this company folder"}</option>`]
         .concat(list.map((p) => `<option value="${esc(p)}" ${p === r.cv_file ? "selected" : ""}>${esc(p)}</option>`)).join("");
       return `<div class="rounded-box border ${needsCv(r) ? "border-warning" : "border-base-content/10"} p-2 space-y-1">
@@ -785,7 +885,7 @@
         </div>
         ${statusHint(r, true)}
         ${reminderControls(r)}
-        ${cvSection(r)}
+        ${cvSection(r, cvChoices.id === r.id ? cvChoices.candidates : [])}
         ${lab("Applied date", `<input type="date" class="input input-bordered input-sm w-full" value="${esc(r.applied_date)}" onchange="patch('${id}', {applied_date: this.value})">`)}
         ${lab("Status", `<select class="select select-bordered select-sm w-full" onchange="patch('${id}', {status: this.value})">${statusOpts}</select>`)}
         ${lab("Furthest stage", `<select class="select select-bordered select-sm w-full" onchange="patch('${id}', {stage: this.value})">${stageOpts}</select>`)}
@@ -793,12 +893,12 @@
         ${lab("Next event", `<input type="date" class="input input-bordered input-sm w-full" value="${esc(at)}" onchange="patch('${id}', {next_event: this.value ? {at: this.value, kind: 'interview'} : null})">`)}
         ${lab(commentField === "cancel_reason" ? "Reason" : "Comments", `<input type="text" class="input input-bordered input-sm w-full" value="${esc(r[commentField])}" onchange="patch('${id}', {'${commentField}': this.value})">`)}
         ${(r.status === "draft" || colOf(r) === "noresponse") && r.link && r.link.url ? `<button type="button" class="btn btn-outline btn-sm" onclick="checkAvailability('${id}')">Is it still available?</button>` : ""}
-        ${(r.status === "interview" || at) ? `<button type="button" class="btn btn-primary btn-sm" onclick="prepare('${id}')">Prepare for the interview</button>` : ""}
+        ${(r.status === "interview" || at) ? `<button type="button" class="btn btn-primary btn-sm" onclick="openInterview('${id}')">Prepare for the interview</button>` : ""}
         ${r.status === "draft" && !r.applied ? `<button type="button" class="btn btn-outline btn-error btn-sm" onclick="deleteDraft('${id}')">Delete draft</button>` : ""}
         <section class="border-t border-base-content/15 pt-4 text-sm">
           <div class="flex items-center justify-between mb-3">
             <h3 class="font-semibold text-base">Timeline</h3>
-            <button type="button" class="btn btn-sm" onclick="openNote()">Add note</button>
+            <button type="button" class="btn btn-sm" onclick="openNote('${id}')">Add note</button>
           </div>
           <div id="timeline-entries" aria-live="polite">${timelineHtml}</div>
         </section>`;
@@ -820,9 +920,11 @@
       midnightTimer = setTimeout(refreshDay, Math.max(0, midnight.getTime() - Date.now()));
       renderBanner();
       renderToday();
+      if (interviewId) renderInterview();
       await refreshBacklog();
       render();
       if (reportOpen) await refreshReport();
+      if (interviewId) await refreshInterview();
       if (selectedId && STATE.rows.some(r => r.id === selectedId)) await refreshTimeline(selectedId);
     }
 
@@ -875,21 +977,6 @@
       if (!res.ok) { toast(data.error || "Check failed"); return; }
       await load();
       toast({ open: "Still open", closed: data.row.status === "expired" ? "Closed: marked expired" : "Posting is closed (you applied, so the status is unchanged)", unknown: "Could not tell (page blocked or needs JavaScript): open it yourself" }[data.result]);
-    }
-
-    async function prepare(id) {
-      const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/prepare", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        toast(data.error || "Prepare failed");
-        return;
-      }
-      document.getElementById("prep-prompt").value = data.prompt || "";
-      const path = document.getElementById("prep-path");
-      const label = data.created ? "Pack generated" : "Pack";
-      const href = data.pack_url ? `<a class="link" href="${esc(data.pack_url)}" target="_blank">Open pack</a>` : "";
-      path.innerHTML = `${esc(label)}: ${esc(data.pack_path || "")} ${href}`;
-      document.getElementById("prep-modal").showModal();
     }
 
     async function copyPrompt() {

@@ -90,9 +90,25 @@ The `mark-sent` skill does this for you when you say you applied: it uses the CV
 
 The report is a hint at this sample size and never changes the bank.
 
-## Interview prep
+## Interview preparation
 
-When a row has an upcoming interview, the dashboard shows **Prepare for the interview**. It creates `applications/<slug>/interview-packs/<role-slug>/v1.md` from the job and the bank. From the command line: `npm run --silent applications:prep -- init --row-id <id>`. The [`interview-prep`](skills/interview-prep/SKILL.md) skill fills the pack.
+Choose **Prepare** on Today, or **Prepare for the interview** in the board's banner or an application's details. All three open the same page, and **Back** returns to where you were. The page shows:
+
+- the interview date, the saved JD, the CV you assigned, the preparation pack, and the Stories and Gaps for this JD;
+- what to do when something is missing. A missing JD, CV or bank never hides the other parts.
+
+Opening the page writes nothing. **Generate pack** makes `applications/<slug>/interview-packs/<role-slug>/v1.md` from the job and the bank, or keeps the pack that is there. **Copy prompt** gives your agent the text to fill it. You can prepare without a CV: the page never picks one for you, even when there is only one file.
+
+After the interview:
+
+- **Add feedback note** puts a dated note in the timeline and changes nothing else.
+- **Schedule next round** sets the type and date. It never lowers the furthest stage.
+- **Record offer** and **Close application** record the outcome. A past date alone never does.
+- **Follow-up** has the same reminder controls as Today.
+
+Stories and Gaps come from the same rules as the pack. With Bank v3 they use the job's current fit check, or shared words when there is none. With Bank v2 the Stories are those a new pack would list, and the Gaps come from the job's current fit check.
+
+From the command line: `npm run --silent applications:prep -- init --row-id <id>`. The [`interview-prep`](skills/interview-prep/SKILL.md) skill fills the pack.
 
 The pack lists the requirements from the saved job in `jobs/` (the list `job-reqs` makes, must and nice) when there is one for this posting; otherwise it quotes the job description's headings.
 
@@ -111,6 +127,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/report.ts` | Outcome counts, filters and the CLI report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |
 | `src/prep-v3.ts` | The Bank v3 pack: facts per requirement, gaps and stories |
+| `src/interview.ts` | What the interview preparation page shows for one application |
 | `src/server.ts`, `web/index.html` | Dashboard server and page |
 | `src/availability.ts` | Whether a posting is still open |
 | `src/cli.ts` | The commands behind the `npm run applications*` scripts |

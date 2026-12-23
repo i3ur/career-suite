@@ -194,6 +194,125 @@ describe("dashboard API: stages and board moves", () => {
   });
 });
 
+describe("interview preparation page", () => {
+  const ID = "acme::lead";
+  function setup() {
+    const data = tempData({ withBank: true });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 10, 12));
+    for (const role of ["Lead", "Other"]) write(join(data.apps, `acme/job/${role} at Acme.md`), `${role}\n\n## Requirements\n\n- Led the team\n`);
+    write(join(data.apps, "acme/Ada_CV.pdf"), "%PDF");
+    scan(data.apps, { date: "2026-03-10" });
+    const tracker = JSON.parse(readFileSync(join(data.apps, "tracker.json"), "utf8"));
+    for (const row of tracker.rows) {
+      Object.assign(row, { applied: true, status: "interview", stage: "technical_interview", applied_date: "2026-03-01", next_event: { at: "2026-03-12", kind: "interview" } });
+    }
+    write(join(data.apps, "tracker.json"), JSON.stringify(tracker));
+    const row = (id = ID): TrackerRow => JSON.parse(readFileSync(join(data.apps, "tracker.json"), "utf8")).rows.find((r: TrackerRow) => r.id === id);
+    return { ...data, row };
+  }
+  async function open(apps: string, bank: string) {
+    const server = await start(apps, bank);
+    const page = await dashboard(server.base);
+    page.run("toast = () => {}");
+    return { ...server, ...page, html: () => page.get("interview-view").innerHTML };
+  }
+
+  it("opens the same page from Today, Board and details, returns there, and ignores a late answer", async () => {
+    const { apps, bank } = setup();
+    const { run, get, html } = await open(apps, bank);
+    for (const view of ["today-view", "interview-banner", "detail"]) {
+      if (view === "detail") await run(`openDetail('${ID}')`);
+      expect(get(view).innerHTML).toContain("openInterview(");
+    }
+    run("showView('today')");
+    await run(`openInterview('${ID}')`);
+    expect(get("today-view").hidden).toBe(true);
+    expect(html()).toContain("Lead at Acme.md");
+    expect(html()).toContain("No CV assigned");
+    expect(html()).toContain("Stakeholder kickoff");
+    expect(html()).toContain("Back to Today");
+    run("showView(currentView)");
+    expect(get("today-view").hidden).toBe(false);
+    expect(get("interview-view").hidden).toBe(true);
+
+    await Promise.all([run(`openInterview('${ID}')`), run("openInterview('acme::other')")]);
+    expect(html()).toContain("Other at Acme.md");
+    expect(html()).not.toContain("Lead at Acme.md");
+  });
+
+  it("prepares without a CV, then records one explicit CV choice", async () => {
+    const { apps, bank, row } = setup();
+    const { run, html } = await open(apps, bank);
+    await run(`openInterview('${ID}')`);
+    await run(`generatePack('${ID}')`);
+    expect(html()).toContain("Open pack v1");
+    expect(row().cv_file).toBeUndefined();
+    expect(readHistory(apps, ID)).toEqual([]);
+    const pack = join(apps, "acme/interview-packs/lead/v1.md");
+    writeFileSync(pack, "filled by hand");
+    await run(`patch('${ID}', { cv_file: 'acme/Ada_CV.pdf' })`);
+    expect(row().cv_file).toBe("acme/Ada_CV.pdf");
+    expect(readHistory(apps, ID)).toHaveLength(1);
+    await run(`generatePack('${ID}')`);
+    expect(html()).toContain("Open pack v1");
+    expect(readFileSync(pack, "utf8")).toBe("filled by hand");
+    expect(row("acme::other").cv_file).toBeUndefined();
+  });
+
+  it("agrees with Today, Board and the timeline from feedback to outcome, after a restart and a rescan", async () => {
+    const { apps, bank, row } = setup();
+    const first = await open(apps, bank);
+    const other = JSON.stringify(row("acme::other"));
+    first.run("showView('today')");
+    await first.run(`openInterview('${ID}')`);
+
+    // The interview passes: nothing is inferred, and a note changes no status.
+    vi.setSystemTime(new Date(2026, 2, 13, 12));
+    const before = JSON.stringify(row());
+    first.run(`openNote('${ID}')`);
+    first.get("note-date").value = "2026-03-12";
+    first.get("note-body").value = "Good talk about the team.";
+    await first.run("saveNote()");
+    expect(JSON.stringify(row())).toBe(before);
+
+    // A follow-up: a bad date is refused, then set, snoozed and due.
+    const reminder = (body: unknown) => first.call("PATCH", `/api/rows/${ID}/reminder`, body);
+    expect((await reminder({ action: "set", date: "2026-02-30" })).status).toBe(400);
+    await first.run(`saveReminder('${ID}', 'set', '2026-03-16')`);
+    await first.run(`saveReminder('${ID}', 'snooze', '2026-03-17')`);
+    expect(first.html()).toContain("Follow-up · 2026-03-17");
+    vi.setSystemTime(new Date(2026, 2, 17, 12));
+    await first.run("load()");
+    expect(first.get("today-view").innerHTML.split("Follow-ups due")[1]).toContain(`data-id="${ID}"`);
+
+    // The next round is an earlier type: the furthest stage stays.
+    first.run(`askRound('${ID}')`);
+    first.get("mv-type").value = "recruiter_call";
+    first.get("mv-date").value = "2026-03-20";
+    await first.run("confirmMove()");
+    expect(row()).toMatchObject({ status: "interview", stage: "technical_interview", next_event: { at: "2026-03-20" } });
+    expect(first.html()).toContain("2026-03-20");
+
+    await first.run(`patch('${ID}', { status: 'rejected' })`);
+    expect(first.html()).toContain("no active follow-up");
+    expect(row()).toMatchObject({ status: "rejected", stage: "technical_interview", next_event: null });
+    expect(row().cv_file).toBeUndefined();
+    expect(readHistory(apps, ID)).toHaveLength(5);
+
+    const entries = (await first.call("GET", `/api/rows/${ID}/timeline`)).body.entries;
+    first.stop();
+    const second = await open(apps, bank);
+    await second.run("rescan()");
+    expect((await second.call("GET", `/api/rows/${ID}/timeline`)).body.entries).toEqual(entries);
+    expect(JSON.stringify(entries).match(/Good talk about the team/g)).toHaveLength(1);
+    second.run("toggleClosed()");
+    expect(second.get("board").innerHTML.split('data-col="closed"')[1]).toContain(`data-id="${ID}"`);
+    expect(second.get("today-view").innerHTML).not.toContain(`data-id="${ID}"`);
+    expect(JSON.stringify(row("acme::other"))).toBe(other);
+  });
+});
+
 describe("backlog priorities", () => {
   const row = (id: string, fields: Record<string, unknown> = {}) => ({
     id, company_slug: id, company: id, role: "Engineer", status: "draft", applied: false, link: { label: "x", url: `https://jobs.example/${id}` }, ...fields,
