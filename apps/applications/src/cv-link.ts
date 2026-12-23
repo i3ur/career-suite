@@ -2,6 +2,7 @@
  * The CV that was sent for a tracker row. The tracker never guesses it: the
  * user names it, and these commands store it as the row's `cv_file`.
  */
+import { recordChanges } from "./history.ts";
 import { updateTracker, type Log } from "./scan.ts";
 import {
   ISO_DATE,
@@ -57,6 +58,7 @@ export function setCv(
   options: { applied?: boolean; appliedDate?: string; log?: Log } = {},
 ): TrackerRow {
   const { tracker, row } = mustFind(dir, id);
+  const before = { ...row };
   let path = file;
   if (/^\d+$/.test(file)) {
     const candidates = cvCandidates(dir, rowSlug(row));
@@ -74,15 +76,20 @@ export function setCv(
   }
   writeTracker(dir, tracker);
   updateTracker(dir, { log: options.log });
-  return mustFind(dir, id).row;
+  const saved = mustFind(dir, id).row;
+  recordChanges(dir, "cli", before, saved);
+  return saved;
 }
 
 export function clearCv(dir: string, id: string, options: { log?: Log } = {}): TrackerRow {
   const { tracker, row } = mustFind(dir, id);
+  const before = { ...row };
   assignCv(row, "", dir);
   writeTracker(dir, tracker);
   updateTracker(dir, { log: options.log });
-  return mustFind(dir, id).row;
+  const saved = mustFind(dir, id).row;
+  recordChanges(dir, "cli", before, saved);
+  return saved;
 }
 
 /** Applied rows with no CV. */

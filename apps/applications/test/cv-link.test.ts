@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readHistory } from "../src/history.ts";
 import { clearCv, listCvs, missingCvs, setCv } from "../src/cv-link.ts";
 import { cvCandidates, rowNeedsCv, TrackerError } from "../src/tracker.ts";
 import { rowsById, scan, setFields, tempData, write } from "./helpers.ts";
@@ -80,6 +81,28 @@ describe("CV links", () => {
     clearCv(apps, ROW, { log: quiet });
     expect(rowsById(apps)[ROW]!.file?.kind).toBe("job");
   });
+
+  it("records only actual CV and application changes across CLI processes", () => {
+    const { apps } = makeApps();
+    const run = (...args: string[]) => cli(...args, "--applications", apps).status;
+    const pdf = "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf";
+    const doc = pdf.replace(".pdf", ".docx");
+    expect(run("cv", "set", ROW, pdf, "--applied", "--date", "2026-03-01")).toBe(0);
+    expect(run("cv", "set", ROW, pdf, "--applied")).toBe(0);
+    expect(run("cv", "set", ROW, "9")).toBe(1);
+    expect(run("cv", "set", ROW, doc)).toBe(0);
+    expect(run("cv", "clear", ROW)).toBe(0);
+    expect(run("cv", "list", ROW)).toBe(0);
+    expect(run("report")).toBe(0);
+    expect(run("scan")).toBe(0);
+    const events = readHistory(apps, ROW);
+    expect(events).toHaveLength(3);
+    expect(events.every(e => e.source === "cli")).toBe(true);
+    const changes = events.flatMap(e => "changes" in e ? e.changes : []);
+    expect(changes.filter(c => c.field === "cv_file").map(c => [c.from, c.to])).toEqual([["", pdf], [pdf, doc], [doc, ""]]);
+    expect(changes.filter(c => c.field === "applied_date")).toMatchObject([{ to: "2026-03-01" }]);
+    expect(rowsById(apps)[ROW]?.applied_date).toBe("2026-03-01");
+  }, 15_000);
 
   it("the CLI prints one JSON document with --json, also for errors", () => {
     const { apps } = makeApps();
