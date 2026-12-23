@@ -5,10 +5,11 @@
  * sample is small: every number is a hint.
  *
  *   responded   furthest stage is anything beyond `no_response`
- *   unknown     no stage recorded; not counted as `no_response`
+ *   unknown     missing or unrecognized stage, or conflicting no_response; not counted as `no_response`
  *   rate        responded / (responded + no_response), unknown left out
  *   progressed  furthest stage beyond `screen_reject`
  */
+import { responseCategory } from "./classify.ts";
 import { STAGES, type TrackerRow } from "./tracker.ts";
 
 const UNKNOWN = "unknown";
@@ -44,7 +45,7 @@ const fitBand = (row: TrackerRow) => scoreBand(row.fit_score, [[75, "fit under 7
 const rubricBand = (row: TrackerRow) => scoreBand(row.rubric_score, [[7, "rubric under 7"]], "rubric 7+");
 
 export function rowStage(row: TrackerRow): string {
-  return (STAGES as readonly string[]).includes(row.stage) ? row.stage : UNKNOWN;
+  return responseCategory(row) === UNKNOWN ? UNKNOWN : row.stage;
 }
 
 const sent = (rows: TrackerRow[]) => rows.filter((row) => row.applied);
@@ -55,7 +56,8 @@ function summarize(rows: TrackerRow[], key: (row: TrackerRow) => string): [strin
   const groups = new Map<string, Counts>();
   for (const row of rows) {
     const counts = groups.get(key(row)) ?? new Map<string, number>();
-    counts.set(rowStage(row), count(counts, rowStage(row)) + 1);
+    const stage = rowStage(row);
+    counts.set(stage, count(counts, stage) + 1);
     groups.set(key(row), counts);
   }
   const total = (counts: Counts) => [...counts.values()].reduce((a, b) => a + b, 0);
@@ -102,7 +104,7 @@ export function renderReport(allRows: TrackerRow[]): string {
   const lines = [
     "Feedback report (read-only)",
     HINT,
-    "responded = furthest stage beyond no_response; unknown = no stage recorded (not no_response).",
+    "Unknown outcomes include missing stages and conflicting no_response records. The response rate excludes them.",
     `sent: ${rows.length} (not sent, excluded: ${allRows.length - rows.length}); with a stage: ${known.length}; unknown: ${rows.length - known.length}`,
     ...renderTable("By positioning", summarize(rows, (row) => row.positioning || NO_POSITIONING)),
     `scores recorded: fit ${fitScored} of ${rows.length} sent; rubric ${rubricScored} of ${rows.length} ` +
@@ -116,13 +118,13 @@ export function renderReport(allRows: TrackerRow[]): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Sent rows that still have no stage. */
+/** Sent rows without a reliable outcome. */
 export function renderMissingStages(allRows: TrackerRow[]): string {
   const rows = sent(allRows);
   const missing = rows
     .filter((row) => rowStage(row) === UNKNOWN)
     .sort((a, b) => cmp((a.company ?? "").toLowerCase(), (b.company ?? "").toLowerCase()) || cmp((a.role ?? "").toLowerCase(), (b.role ?? "").toLowerCase()));
-  const lines = [`${missing.length} of ${rows.length} sent rows have no stage yet (set it in the tracker UI):`];
+  const lines = [`${missing.length} of ${rows.length} sent rows have unknown outcomes (review the stage in the dashboard):`];
   for (const row of missing) lines.push(`  ${row.id || "?"}  [${row.status ?? ""}]  applied ${row.applied_date || "-"}`);
   return `${lines.join("\n")}\n`;
 }

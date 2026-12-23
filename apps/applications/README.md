@@ -10,7 +10,7 @@ From the career-suite root:
 npm run applications          # scan applications/, then open the dashboard at http://127.0.0.1:8765/
 npm run applications:scan     # refresh applications/tracker.json and tracker.md only
 npm run applications:report   # response rate and furthest stage, by positioning and role family
-npm run applications:report -- --missing   # sent rows that still have no stage
+npm run applications:report -- --missing   # sent rows with unknown outcomes
 npm run applications:cv -- missing         # applied rows with no CV
 ```
 
@@ -19,6 +19,12 @@ The home screen (`npm start`) can start the dashboard too. The data folder is fo
 ## Tracker
 
 Each row records the furthest **stage** reached, with a date per stage: `no_response`, `screen_reject`, `assessment`, `recruiter_call`, `technical_interview`, `final_round`, `offer`. Set it from the dashboard dropdown when something happens. `tracker.json` is the source; `tracker.md` is an export.
+
+A submitted application stays in **Applied** and **In play** while you wait. For an application sent on March 1, the card shows **Waiting** through March 15 and **Follow-up due** on March 16. A missing application date shows **Check date**. A scan preserves the recorded date, status and stage, even when they conflict. Review flagged cards in the detail panel.
+
+Use **No response** only if you have received no reply. This removes the row from **In play**. A late recruiter call replaces that outcome and returns the application to **Interview**. If feedback stops after an interview, keep the furthest stage. Closing an application preserves that stage.
+
+The report counts only rows marked applied. The response rate divides replies (including screening rejections) by replies plus confirmed no responses. Missing or invalid stages and a no-response record that contradicts a recorded reply appear under **unknown**. They do not affect the rate. Use `--missing` to find them.
 
 A row links the CV you sent, and only that: the tracker never guesses it from file names. Every application that went out (past draft, or marked applied) needs one. The dashboard marks rows without it as **No CV assigned** and counts them; pick the CV in the row's detail panel. From the command line:
 

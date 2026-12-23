@@ -25,13 +25,13 @@ To serve the dashboard without opening a browser: `npm run applications:serve`.
 
 On open, upcoming interviews render as a sticky on-site reminder with **Prepare for the interview**. That button runs `npm run --silent applications:prep -- init --row-id <id>`, writes `applications/<slug>/interview-prep-request.md`, and copies the prompt. The pack is `applications/<slug>/interview-packs/<role-slug>/vN.md` (`latest` points at the current file). The click opens that pack. It does not pass `--new-version`.
 
-Optional fixed date for backfill (tests or replays):
+Optional fixed tracker generation date (tests or replays):
 
 ```bash
 npm run applications:scan -- --date 2026-09-01
 ```
 
-Report the tracker path and a short summary: companies added/removed, Applied dates backfilled, status changes.
+Report the tracker path and a short summary: new rows, missing files and records that need review.
 
 ### Where to run it, and what the output means
 
@@ -53,11 +53,9 @@ The scan never drops a row on its own. It prints `Rows: N before, M after (K sca
    - **CV date** — that CV's mtime. A later mtime does not replace a date already stored, so a checkout that restamps every file leaves dates in place.
 3. **Preserve user state** from the existing `tracker.json` row (match by company + role):
    - **cv_file** (in `tracker.json`) — CV path under `applications/`, set with `npm run applications:cv -- set`, the dashboard, or `mark-sent`
-   - **Applied**, **Applied date**, **Status** (`rejected` / `interview` / `withdrawn` / `expired` are sticky)
+   - **Applied**, **Applied date**, **Status**, **stage** and **stage_dates**
    - **salary_range**, **comments**, **location**, **cancel_reason**, **compensation_notes**, **next_event**
-4. **Apply tracker rules on each run**
-   - **Status:** `submitted` when **Applied** is `[X]`; `draft` when `[ ]`; keep sticky statuses.
-   - **Applied date:** when **Applied** is `[X]` and **Applied date** is empty, set it to **today**.
+4. Preserve conflicting records for review. A missing Applied date stays blank. Never infer an outcome from elapsed time.
 
 ## Every application that went out has its CV
 
@@ -79,7 +77,7 @@ Prefer the dashboard (the user opens it with `npm run applications`). JSON is ca
 | Field | User action |
 |--------|-------------|
 | Applied | Checkbox in the dashboard |
-| Applied date | Auto-filled; override in JSON/dashboard |
+| Applied date | Set when marking applied. Correct missing dates in the dashboard. |
 | Status | Select; set `rejected` / `interview` / `withdrawn` / `expired` (position closed before applying) |
 | next_event | Date control; drives the on-site reminder |
 | Link | Filled from job file when possible |
@@ -93,7 +91,7 @@ Re-run the script after adding a company folder, saving a JD (`job-create-jd`), 
 - [ ] 1. Ensure applications/<company>/job/ has a job description file
 - [ ] 2. Set Applied / Status in tracker if needed (optional before run)
 - [ ] 3. `npm run applications:scan`
-- [ ] 4. Confirm new rows, links, CV dates, Applied date backfill, status
+- [ ] 4. Confirm new rows, links, CV dates, preserved Applied dates, status
 - [ ] 5. Ask about each `NO CV` row and set its CV
 ```
 
@@ -101,8 +99,8 @@ Re-run the script after adding a company folder, saving a JD (`job-create-jd`), 
 
 - [ ] Every job file under `applications/*/job/` has a tracker row
 - [ ] Any `WARNING: kept row` lines were read and put to the user; the row count before/after matches what you expect
-- [ ] Checked **Applied** rows have **Applied date** after the run (unless user intentionally cleared it)
-- [ ] Checked **Applied** rows show `submitted` unless status is `rejected`
+- [ ] Flag missing application dates for review
+- [ ] Confirm the scan preserved recorded statuses and stages
 - [ ] No `NO CV` rows left, or each was put to the user
 
 ## Related skills

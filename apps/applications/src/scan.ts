@@ -7,7 +7,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { extname, join, relative, sep } from "node:path";
 import { zipTexts } from "./docx.ts";
 import {
-  STICKY_STATUSES,
   TRACKER_VERSION,
   localDate,
   makeRowId,
@@ -40,7 +39,7 @@ const ATTRIBUTION_FIELDS = ["archetype", "precedent", "fit_score", "rubric_score
 export type Log = (line: string) => void;
 
 export interface ScanOptions {
-  /** Run date for the Applied date backfill, YYYY-MM-DD. */
+  /** Tracker generation date, YYYY-MM-DD. */
   date?: string;
   /** Drop rows whose job file is missing and that hold no user state. */
   prune?: boolean;
@@ -138,16 +137,6 @@ export function listJobFiles(jobDir: string): string[] {
     .map((name) => join(jobDir, name));
 }
 
-export function deriveStatus(applied: boolean, existing: string): string {
-  if (STICKY_STATUSES.has(existing)) return existing;
-  return applied ? "submitted" : "draft";
-}
-
-export function deriveAppliedDate(applied: boolean, existing: string, runDate: string): string {
-  if (!applied) return existing;
-  return existing || runDate;
-}
-
 /**
  * Keeps a stored CV date when the file's date is later. The stored date is
  * the prep date; a checkout stamps every file with the clone time, which is
@@ -208,7 +197,6 @@ function scanJobFile(
   companySlug: string,
   jobFile: string,
   existingRows: Map<string, TrackerRow>,
-  runDate: string,
   totalJobFiles: number,
   matched: Set<string>,
   log: Log,
@@ -245,9 +233,9 @@ function scanJobFile(
     link,
     salary_range: existing?.salary_range ?? "",
     applied,
-    applied_date: deriveAppliedDate(applied, existing?.applied_date ?? "", runDate),
+    applied_date: existing?.applied_date ?? "",
     cv_date: cvDate,
-    status: deriveStatus(applied, (existing?.status || "draft").toLowerCase()),
+    status: existing?.status || (applied ? "submitted" : "draft"),
     file,
     comments: existing?.comments ?? "",
     location: existing?.location ?? "",
@@ -309,9 +297,9 @@ Scanned from \`applications/\` — one row per job description on disk.
   const notes = `
 ## Notes
 
-- **Applied date** — when you submitted the application. Auto-filled on tracker update when **Applied** is checked and the date was empty.
+- **Applied date** — when you submitted the application. The scan leaves missing dates blank.
 - **CV date** — the date of the row's CV file (prep date, not submit date). A later file date does not replace a date already stored.
-- **Status:** \`draft\` / \`submitted\` / \`interview\` / \`offer\` / \`rejected\` / \`withdrawn\` / \`expired\` (position closed before I applied). Sticky statuses are not clobbered by Applied.
+- **Status:** \`draft\` / \`submitted\` / \`interview\` / \`offer\` / \`rejected\` / \`withdrawn\` / \`expired\` (position closed before I applied). The scan preserves recorded statuses.
 - **File** — the CV in \`cv_file\`; links to the saved job description when no CV is assigned.
 - **cv_file** (tracker.json only) — the CV sent for this row, a path under \`applications/\`. Set with \`npm run applications:cv -- set\`, the dashboard, or the \`mark-sent\` skill. The scan never guesses it.
 - **Comments** — free-form notes (e.g. why skipped); preserved on re-scan.
@@ -353,7 +341,7 @@ export function updateTracker(dir: string, options: ScanOptions = {}): Tracker {
   for (const slug of companies) {
     const jobFiles = listJobFiles(join(dir, slug, "job"));
     for (const jobFile of jobFiles) {
-      rows.push(scanJobFile(dir, slug, jobFile, existing, runDate, jobFiles.length, matched, log));
+      rows.push(scanJobFile(dir, slug, jobFile, existing, jobFiles.length, matched, log));
     }
   }
 

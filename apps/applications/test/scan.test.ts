@@ -4,8 +4,6 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   cleanUrl,
-  deriveAppliedDate,
-  deriveStatus,
   keptCvDate,
   linkLabel,
   roleAndCompanyFromFilename,
@@ -18,21 +16,6 @@ describe("scan rules", () => {
   it("reads role and company from the file name", () => {
     expect(roleAndCompanyFromFilename("Principal Unity Developer at Northwind.md")).toEqual(["Principal Unity Developer", "Northwind"]);
     expect(roleAndCompanyFromFilename("Engineer.md")).toEqual(["Engineer", ""]);
-  });
-
-  it("derives status: applied gives submitted, sticky statuses stay", () => {
-    expect(deriveStatus(true, "draft")).toBe("submitted");
-    expect(deriveStatus(false, "submitted")).toBe("draft");
-    for (const sticky of ["rejected", "interview", "withdrawn", "offer"]) {
-      expect(deriveStatus(true, sticky)).toBe(sticky);
-      expect(deriveStatus(false, sticky)).toBe(sticky);
-    }
-  });
-
-  it("backfills the applied date only for applied rows", () => {
-    expect(deriveAppliedDate(true, "", "2026-09-01")).toBe("2026-09-01");
-    expect(deriveAppliedDate(true, "2026-08-15", "2026-09-01")).toBe("2026-08-15");
-    expect(deriveAppliedDate(false, "", "2026-09-01")).toBe("");
   });
 
   it("keeps a stored CV date when the file date is later", () => {
@@ -96,16 +79,21 @@ describe("updateTracker", () => {
     expect(md).not.toContain("[CV]");
   });
 
-  it("backfills the applied date and status on rescan", () => {
+  it("preserves conflicting records and missing dates across scans", () => {
     const { apps } = tempData();
     write(join(apps, "acme/job/Staff Engineer at Acme.md"), "Staff Engineer\n");
     scan(apps);
-    setFields(apps, "acme::staff-engineer", { applied: true });
-    scan(apps, { date: "2026-09-01" });
-    const row = rowsById(apps)["acme::staff-engineer"]!;
-    expect(row.applied_date).toBe("2026-09-01");
-    expect(row.status).toBe("submitted");
-    expect(readFileSync(join(apps, "tracker.md"), "utf8")).toContain("| [X] | 2026-09-01 |");
+    const id = "acme::staff-engineer";
+    for (const fields of [
+      { applied: true, status: "draft" },
+      { applied: false, status: "submitted" },
+      { applied: true, status: "submitted", stage: "no_response", stage_dates: { recruiter_call: "2026-03-05" } },
+    ]) {
+      setFields(apps, id, fields);
+      scan(apps);
+      scan(apps);
+      expect(rowsById(apps)[id]).toMatchObject({ ...fields, applied_date: "" });
+    }
   });
 
   it("encodes job file paths the same way as before", () => {

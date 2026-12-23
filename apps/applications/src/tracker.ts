@@ -11,7 +11,6 @@ import { applicationsFolder, dataFolder, resolveDataRoot } from "@career/core";
 export const TRACKER_VERSION = 2;
 
 export const STATUSES = ["draft", "submitted", "interview", "offer", "rejected", "withdrawn", "expired"] as const;
-export const STICKY_STATUSES = new Set(["rejected", "interview", "offer", "withdrawn", "expired"]);
 /** Furthest stage reached, in order. `assessment` is a test task before any conversation. */
 export const STAGES = [
   "no_response",

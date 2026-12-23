@@ -16,7 +16,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
-import { classifyApplication } from "./classify.ts";
+import { classifyApplication, hasReply } from "./classify.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
 import {
@@ -88,11 +88,8 @@ export function validatePatch(patch: Record<string, unknown>): string | undefine
 
 /** Both drag-and-drop and single-field edits pass through here before any write. */
 function reconcileMove(before: TrackerRow, row: TrackerRow, patch: Record<string, unknown>): string | undefined {
-  const hasReply = (stage: string) => !!stage && stage !== "no_response";
-  const replied = hasReply(before.stage) || ["interview", "offer", "rejected"].includes(before.status) ||
-    STAGES.some((stage) => hasReply(stage) && before.stage_dates?.[stage]);
-  if (patch.stage === "no_response" && (replied || before.next_event || row.next_event ||
-      STAGES.some((stage) => hasReply(stage) && row.stage_dates?.[stage]))) {
+  const replied = hasReply(before);
+  if (patch.stage === "no_response" && (replied || before.next_event || row.next_event || hasReply(row))) {
     return "A reply is already recorded. Keep the furthest stage while waiting for feedback.";
   }
   if (!("status" in patch || "applied" in patch || "stage" in patch)) return;
@@ -119,8 +116,8 @@ function reconcileMove(before: TrackerRow, row: TrackerRow, patch: Record<string
   if (!before.applied && !row.applied_date && !("applied_date" in patch)) row.applied_date = today();
 
   if (row.status === "withdrawn" || row.status === "rejected") {
-    if (hasReply(before.stage) && ("status" in patch || !row.stage)) row.stage = before.stage;
-    if (row.status === "rejected" && !hasReply(row.stage) && !replied) row.stage = "screen_reject";
+    if (before.stage && before.stage !== "no_response" && ("status" in patch || !row.stage)) row.stage = before.stage;
+    if (row.status === "rejected" && (!row.stage || row.stage === "no_response") && !replied) row.stage = "screen_reject";
     row.next_event = null;
   } else if (row.status === "offer") {
     row.stage = "offer";

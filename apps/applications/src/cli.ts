@@ -25,7 +25,7 @@ import { applicationBankDir, applicationsFolder, dataRootOf } from "@career/core
 const USAGE = `usage: applications <command>
   scan [--date YYYY-MM-DD] [--prune [--prune-with-state]]   rescan applications/, write tracker.json and tracker.md
   serve [--port ${DEFAULT_PORT}] [--scan] [--open]                 the dashboard on 127.0.0.1
-  report [--missing]                                        outcome report; --missing lists sent rows with no stage
+  report [--missing]                                        outcome report; --missing lists sent rows with unknown outcomes
   cv list <row-id>                                          the row's CV and the CV files in its company folder, numbered
   cv set <row-id> <N|path> [--applied] [--date YYYY-MM-DD]  store the CV that was sent; --applied also marks the row applied
   cv clear <row-id>                                         remove the row's CV

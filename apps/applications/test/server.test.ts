@@ -1,14 +1,17 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTrackerServer } from "../src/server.ts";
 import type { TrackerRow } from "../src/tracker.ts";
 import { scan, tempData, write } from "./helpers.ts";
 
 const servers: { close: () => void }[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const server of servers.splice(0)) server.close();
 });
 
@@ -133,6 +136,36 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     scan(data.apps);
     return data;
   }
+
+  it("keeps the March 1 application consistent in the API and CLI across rescans", async () => {
+    const { apps, bank, root } = setup();
+    const { call } = await start(apps, bank);
+    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+    const report = () => execFileSync(process.execPath, ["--import", "tsx", cli, "report"], {
+      env: { ...process.env, CAREER_DATA: root }, encoding: "utf8",
+    });
+    const check = async (column: string, action: string | null, response: string, rate: string) => {
+      for (const [method, path] of [["GET", "/api/tracker"], ["POST", "/api/rescan"]] as const) {
+        const { body } = await call(method, path);
+        expect(body.rows).toMatchObject([{ classification: { column, action, response, active: column !== "noresponse" } }]);
+        expect(report()).toContain(`(none recorded) | 1 | ${rate}`);
+        expect(savedRow(apps)).not.toHaveProperty("classification");
+        expect(readFileSync(join(apps, "tracker.md"), "utf8")).not.toMatch(/classification|Follow-up due/);
+      }
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 1, 12));
+    await call("PATCH", ROW, { applied: true });
+    vi.setSystemTime(new Date(2026, 2, 15, 12));
+    await check("applied", "Waiting", "unknown", "n/a");
+    vi.setSystemTime(new Date(2026, 2, 16, 12));
+    await check("applied", "Follow-up due", "unknown", "n/a");
+    await call("PATCH", ROW, { stage: "no_response" });
+    await check("noresponse", null, "no_response", "0/1 (0%)");
+    await call("PATCH", ROW, { stage: "recruiter_call" });
+    await check("waiting", "Waiting for feedback", "responded", "1/1 (100%)");
+    expect(savedRow(apps).applied_date).toBe("2026-03-01");
+  }, 15_000);
 
   it.each(["board", "detail"])("preserves late replies and history through %s edits and rescans", async (path) => {
     const { apps, bank } = setup();

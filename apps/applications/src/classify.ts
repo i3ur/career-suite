@@ -32,16 +32,27 @@ function boardColumn(row: Row, today: string): ApplicationClassification["column
   return "applied";
 }
 
+/** Recorded outcomes are independent of the day the report runs. */
+export function hasReply(row: Row): boolean {
+  return (!!row.stage && row.stage !== "no_response") ||
+    ["interview", "offer", "rejected"].includes(row.status) ||
+    STAGES.some((stage) => stage !== "no_response" && row.stage_dates?.[stage]);
+}
+
+export function responseCategory(row: Row): ApplicationClassification["response"] {
+  if (!row.applied || !STAGES.some((stage) => stage === row.stage)) return "unknown";
+  if (row.stage !== "no_response") return "responded";
+  return hasReply(row) || row.next_event ? "unknown" : "no_response";
+}
+
 /** Derive display state without inferring an employer response from elapsed time. */
 export function classifyApplication(row: Row, today: string): ApplicationClassification {
   const { applied, status, stage } = row;
   const column = boardColumn(row, today);
   const knownStage = STAGES.some((s) => s === stage);
   const unsent = status === "draft" || status === "expired";
-  const conflictingSilence = stage === "no_response" && (
-    ["interview", "offer", "rejected"].includes(status) || !!row.next_event ||
-    STAGES.some((s) => s !== "no_response" && row.stage_dates?.[s])
-  );
+  const response = responseCategory(row);
+  const conflictingSilence = stage === "no_response" && response === "unknown";
   const conflict = !STATUSES.some((s) => s === status) || (!!stage && !knownStage) ||
     applied === unsent || (!applied && !!stage) || conflictingSilence ||
     (stage === "screen_reject" && status !== "rejected") ||
@@ -61,7 +72,7 @@ export function classifyApplication(row: Row, today: string): ApplicationClassif
     column,
     action,
     active: column === "applied" || column === "scheduled" || column === "waiting" || column === "offer",
-    response: !applied || !knownStage || conflictingSilence ? "unknown" : stage === "no_response" ? "no_response" : "responded",
+    response,
     conflict,
   };
 }

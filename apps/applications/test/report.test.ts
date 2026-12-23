@@ -68,6 +68,15 @@ describe("report", () => {
     expect(report).toContain("(none recorded) | 1 | n/a");
   });
 
+  it("excludes contradictory no_response records from the denominator and lists them for review", () => {
+    const sent = rows([
+      { id: "acme::lead", applied: true, stage: "no_response", stage_dates: { assessment: "2026-03-05" } },
+      { id: "beta::lead", applied: true, stage: "screen_reject" },
+    ]);
+    expect(renderReport(sent)).toContain("(none recorded) | 2 | 1/1 (100%) | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1");
+    expect(renderMissingStages(sent)).toContain("acme::lead");
+  });
+
   it("--missing lists only sent rows without a stage", () => {
     const listing = renderMissingStages(ROWS);
     expect(listing).toContain("1 of 5 sent rows");
