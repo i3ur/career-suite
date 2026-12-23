@@ -62,6 +62,8 @@ A site is its hostname without `www.`. On GitHub, Medium, YouTube channels, X an
 
 ## Development
 
+Paths and commands are relative to `apps/self-education`.
+
 - `rules.js` and `learning.js`: pre-tick rules and per-site learning (tested in `test/extension-rules.test.ts`).
 - `api.js`: API calls and pure helpers (tested in `test/extension.test.ts`).
 - `node extension/mock-server.mjs [port]`: in-memory server implementing the API. It also serves `http://127.0.0.1:<port>/ext/popup.html` with a stubbed `chrome.*`, so the popup can be viewed in any browser tab. Add `?server=http://127.0.0.1:1` to see the offline state.

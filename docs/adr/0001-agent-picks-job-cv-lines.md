@@ -19,4 +19,5 @@ For job CVs made by the agent (the cv-draft skill):
 
 - The website, generic CVs (`SETUP-*`) and drafts made without `--skeleton` keep code placement and the fit's allowed set. An agent draft opened on the website shows every CV-eligible Claim in its line picker.
 - Selection varies between runs and has no hash-tested prompt. If it turns out good and stable, it can move into a model call in code.
+- Amended 2026-12-23: the bank no longer marks Claims as CV-eligible ([ADR 0002](0002-bank-stores-facts-not-use.md)), so an agent draft may cite every fact, and a new experience or project line must be an approved Wording. `buildDraft` and `agentAllowed` are now `build` and `plan` in `apps/cv/src/v3/draft.ts`.
 - Amended 2026-12-10: the first trial used a hand-made claim catalog and tag vocabulary in the data folder. They drifted from the bank, added a third tag system next to `role_tags`, and the fit check did not use them. The view holds the same Claims in full (about 80 KB), so the catalog and tags were dropped instead of moved into the Claim files.

@@ -39,6 +39,8 @@ One item = `library/<type>/<id>.md` (frontmatter + free-form Markdown notes). Sc
 ./bin/learn show <id>   # all fields + notes of one item
 ./bin/learn next | stats | build
 ./bin/learn serve [--port 7878] [--open]   # web app with write actions, 127.0.0.1 only
-npm test            # vitest
-npm run typecheck   # tsc --noEmit
+
+# from the career-suite root
+npx vitest run apps/self-education
+npm run typecheck
 ```

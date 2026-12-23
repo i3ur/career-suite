@@ -7,7 +7,7 @@ description: Walk a job application from "I found an opening" to "I sent it", on
 
 The whole flow, in order. Each step has its own skill; this one says which comes next, and when to stop or skip. Do one step at a time and finish it before the next. Tell the user in one line which step you start.
 
-Approvals are the user's only: facts, wordings, the CV, and what was sent. Never approve for the user, and never write an `approved` field by hand. The user submits the application on the employer's site; you never do.
+Approvals are the user's only: facts, wordings, the CV, and what was sent. Never approve for the user, and never write an approval or a confirmation stamp by hand. The user submits the application on the employer's site; you never do.
 
 ## First, find the data folder
 
@@ -47,7 +47,7 @@ Run `npm run --silent bank -- stats --json`. With no bank, or no Claims in `byKi
 
 - **Step 1a**: the link cannot be read and the user has no text: stop. A JD file for this job exists already: skip to 1b with it.
 - **Step 2**: go on only when the user says the requirement list is right.
-- **Step 3**: the user says no: stop. The gaps are already in the learning list (`gaps/` in the data folder); `job-fit` says this. The user is not sure: answer questions, then ask again. Never decide for the user.
+- **Step 3**: the user says no: stop. The gaps are already in the learning list (`gaps/v3/` in the data folder); `job-fit` says this. The user is not sure: answer questions, then ask again. Never decide for the user.
 - **Step 4**: skip when the user has no real story behind a gap, or wants to apply as is. Never write a fact from a guess; only what the user tells you. `bank-claim` says when a story is not real evidence. After new or changed facts: step 5 for those the CV should print, then `job-fit` again before step 6.
 - **Step 5**: skip when every fact the CV will use has an approved Wording. A fact without one cannot be a CV line.
 - **Step 7**: the critique (`cv-critique`) runs only on the user's yes. After a review with no code finding, `cv-edit` asks: "Do you want to run a critique?" The user can also ask for it at any time.

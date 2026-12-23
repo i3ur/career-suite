@@ -1,11 +1,11 @@
 # Home page
 
-`npm start` opens it at http://127.0.0.1:5170 (`--port N`, `--no-open`). It links every app (CV at `/cv`, Evidence Bank at `/bank`, Gap Checker at `/gap`) and shows how many entities the Evidence Bank in the data folder holds.
+`npm start` opens it at http://127.0.0.1:5170 (`--port N`, `--no-open`). It links every app (CV at `/cv`, Evidence Bank at `/bank`, Gap Checker at `/gap`) and shows how many records the Evidence Bank in the data folder holds.
 
 ## How it runs
 
-- One process, `src/server/main.ts`: a JSON API under `/api`, and Vite for the React page.
-- The page reloads when you change its code. The server runs under `tsx watch`, so it restarts when code in `home/src/server` or `packages/core` changes.
+- One process, `src/server/main.ts`: a JSON API under `/api` (each app's part under `/api/cv`, `/api/bank` and `/api/gap`), and Vite for the React page.
+- The page reloads when you change its code. The server runs under `tsx watch`, so it restarts when server code changes, in `home/` or in any app or package it uses.
 - The list of apps is in `src/products.ts`.
 
 ## Other tools
@@ -22,4 +22,5 @@ The page can also start, stop and show the log of tools that run on their own po
 - `GET /api/summary`: `{ bank, tools }`.
 - `POST /api/tools/<id>/start|stop`: only from the page itself. Other origins get 403.
 - `GET /api/tools/<id>/log`.
+- `POST /api/stop`: stops the page and every tool it started, like `npm run stop`.
 - `POST /api/gap/report`: the Gap Checker page's report, passed on to the Gap Checker service. Only from the page itself.

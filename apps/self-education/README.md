@@ -4,7 +4,7 @@ A personal library for everything I want to learn from: books, links, videos, po
 
 ## Setup
 
-Requires Node 22+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/). Install from the career-suite root, which also sets up the data folder (see [Get started](../../README.md#get-started) in the root README):
+Requires Node 22.18+ and, for PDF metadata, [uv](https://docs.astral.sh/uv/). Install from the career-suite root, which also sets up the data folder (see [Get started](../../README.md#get-started) in the root README):
 
 ```bash
 npm install
@@ -101,7 +101,7 @@ It also exposes a small JSON API (used by the Chrome extension), all under `/api
 | `PATCH /api/items/:id` | partial fields (status, priority, tags, title, author, goal, summary, type, url, file) and/or `notes` |
 | `GET /api/health` | `{ok: true, version}` |
 
-An item is `{meta, notes, path}`; errors are `{error}`. Writes must be `Content-Type: application/json` and may only come from the page itself or a `chrome-extension://` origin; other websites get 403. `GET /files/:id` serves an item's local file (only from inside this app folder).
+An item is `{meta, notes, path}`; errors are `{error}`. Writes must be `Content-Type: application/json` and may only come from the page itself or a `chrome-extension://` origin; other websites get 403. `GET /files/:id` serves an item's local file (only from inside the files root).
 
 ## With Claude Code
 

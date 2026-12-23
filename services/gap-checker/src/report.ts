@@ -210,7 +210,7 @@ async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, m
 }
 
 async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see .env.example)");
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see services/gap-checker/README.md)");
   const request = { kind: "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions()}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
   const result = await withModelLog(request, async () => {
     const r = await generateText({

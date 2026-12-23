@@ -1,10 +1,8 @@
 # cv-render
 
-The CV app's renderer: a CV draft (Markdown with front matter) to DOCX and PDF.
-It is Career Tracker's renderer (`career-tracker/tools/cvkit`: `layout.py`,
-`render.py`, `qa.py`, `font.py`, `pdf_fonts.py`) moved here with only its
-imports changed, so the same draft gives the same files. Career Tracker's
-lifecycle gates stay with Career Tracker; the CV app decides what may be exported.
+The CV app's renderer: a CV (Markdown with front matter) to DOCX and PDF. The CV
+app writes that Markdown from an approved revision and decides what may be
+exported; this tool only renders and checks the result (layout, words, fonts).
 
 ```bash
 uv sync

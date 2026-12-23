@@ -14,7 +14,7 @@ npm run applications:report -- --missing   # sent rows that still have no stage
 npm run applications:cv -- missing         # applied rows with no CV
 ```
 
-The home screen (`npm start`) can start the dashboard too. The data folder is found like every other app: `CAREER_DATA`, else the `.career-data` file in the career-suite root. Jobs live in `<data>/applications/<company>/job/`, which the CV app's `job-create-jd` skill writes.
+The home screen (`npm start`) can start the dashboard too. The data folder is found like every other app: `CAREER_DATA`, else the `.career-data` file in the career-suite root. Jobs live in `<data>/applications/<company>/job/`, which the `job-create-jd` skill writes.
 
 ## Tracker
 

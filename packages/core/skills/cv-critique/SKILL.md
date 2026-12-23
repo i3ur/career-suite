@@ -19,7 +19,7 @@ npm run --silent cv:critique -- <file.md> --posting <posting.md> --out <report.m
 ## Steps
 
 1. **Pick the CV.** A job CV by its job id (`JOB-…`), a generic CV by its setup id (`SETUP-…`), an approved or sent version with `--revision N` (`npm run --silent cv -- versions <id>` lists them), or any Markdown CV file with its posting. Ask only if the user's words fit more than one.
-2. **Run the critique.** It takes a few minutes (one Opus call). It writes `cvs/critiques/CRITIQUE-<id>-r<revision>.md` for a data-folder CV and prints the score, the five parts and the fixes.
+2. **Run the critique.** It takes a few minutes (one Opus call). It writes `cvs/v3/critiques/CRITIQUE-<id>-r<revision>.md` for a data-folder CV and prints the score, the five parts and the fixes.
 3. **Report.** Give the score, the three fixes, and the parts that scored lowest, each with its quoted line. Keep it short; offer the full report path.
 4. **Talk it through.** When the user disagrees with a score, say which rule it came from and what the rule asks. Note their view: if it is about the rule itself, suggest changing it (follow the critique line in `apps/cv/AGENTS.md`) and adding their part ratings to `evals/critique.toml` in their private Career Tracker folder; ask for its path.
 5. **Fixing.** Hand the fixes the user wants over to the `cv-edit` skill: it changes the draft, saves it and runs the review again. A better text for every later CV means the `bank-wording` skill. A fix that needs a fact the bank lacks (how something was done, the company's stage) means the `bank-claim` skill first. Do not edit the draft file or the bank from this skill.
