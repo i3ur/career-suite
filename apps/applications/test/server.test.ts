@@ -134,6 +134,47 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     return data;
   }
 
+  it.each(["board", "detail"])("preserves late replies and history through %s edits and rescans", async (path) => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const cv_file = "acme/Ada_Example_Acme_Staff_Engineer_CV.pdf";
+    const applied_date = "2026-03-01";
+    const edit = async (body: object) => expect((await call("PATCH", ROW, body)).status).toBe(200);
+    await edit({ applied: true, applied_date, cv_file });
+    const move = path === "board" ? { applied: true, status: "submitted", next_event: null } : {};
+    await edit({ ...move, stage: "no_response" });
+    await edit({ stage_dates: { no_response: "2026-03-16" } });
+    const date = "2026-03-20";
+    if (path === "board") {
+      await edit({ applied: true, status: "interview", stage: "recruiter_call",
+        stage_dates: { recruiter_call: date }, next_event: { at: date } });
+    } else {
+      await edit({ stage: "recruiter_call" });
+      await edit({ stage_dates: { recruiter_call: date } });
+    }
+    const history = { applied_date, cv_file, stage: "recruiter_call",
+      stage_dates: { no_response: "2026-03-16", recruiter_call: date } };
+    await call("POST", "/api/rescan");
+    expect(savedRow(apps)).toMatchObject({ ...history, status: "interview" });
+    expect((await call("PATCH", ROW, { ...move, stage: "no_response" })).status).toBe(400);
+    expect((await call("PATCH", ROW, { ...move, stage: "", status: "submitted" })).status).toBe(400);
+    const status = path === "board" ? "withdrawn" : "rejected";
+    await edit({ status });
+    await call("POST", "/api/rescan");
+    expect(savedRow(apps)).toMatchObject({ ...history, status, next_event: null });
+  });
+
+  it("keeps status and stage aligned for detail edits", async () => {
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    await call("PATCH", ROW, { applied: true });
+    expect(savedRow(apps)).toMatchObject({ status: "submitted", applied: true });
+    await call("PATCH", ROW, { stage: "no_response" });
+    await call("PATCH", ROW, { status: "rejected" });
+    expect(savedRow(apps)).toMatchObject({ status: "rejected", stage: "screen_reject" });
+    expect((await call("PATCH", ROW, { stage: "no_response" })).status).toBe(400);
+  });
+
   it("lists CV candidates, assigns a CV and takes it off", async () => {
     const { apps, bank } = setup();
     const { call } = await start(apps, bank);

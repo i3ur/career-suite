@@ -321,8 +321,8 @@
       if (m.kind === "interview") {
         const stage = document.getElementById("mv-type").value;
         const date = document.getElementById("mv-date").value;
-        const dates = { ...(r.stage_dates || {}) };
-        if (date) dates[stage] = date;
+        const dates = {};
+        if (date && !r.stage_dates?.[stage]) dates[stage] = date;
         body = { applied: true, status: "interview", stage, stage_dates: dates,
                  next_event: date ? { at: date, kind: "interview" } : null, cancel_reason: "" };
       } else {
@@ -406,7 +406,7 @@
     function patchStageDate(id, value) {
       const row = STATE.rows.find((r) => r.id === id);
       if (!row || !row.stage) return;
-      patch(id, { stage_dates: { ...(row.stage_dates || {}), [row.stage]: value } });
+      patch(id, { stage_dates: { [row.stage]: value } });
     }
 
     async function patch(id, body) {

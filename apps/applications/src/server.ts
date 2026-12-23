@@ -34,6 +34,7 @@ import {
   upcomingEvents,
   writeTracker,
   type Tracker,
+  type TrackerRow,
 } from "./tracker.ts";
 
 export const DEFAULT_PORT = 8765;
@@ -62,6 +63,10 @@ export interface ServerOptions {
 }
 
 export function validatePatch(patch: Record<string, unknown>): string | undefined {
+  if ("applied" in patch && typeof patch.applied !== "boolean") return "applied must be true or false";
+  if ("applied_date" in patch && (typeof patch.applied_date !== "string" || (patch.applied_date && !ISO_DATE.test(patch.applied_date)))) {
+    return "applied date must be YYYY-MM-DD or empty";
+  }
   if ("status" in patch && !(STATUSES as readonly unknown[]).includes(patch.status)) return `unknown status: ${JSON.stringify(patch.status)}`;
   if ("next_event" in patch && patch.next_event !== null) {
     const event = patch.next_event as { at?: unknown } | undefined;
@@ -79,6 +84,53 @@ export function validatePatch(patch: Record<string, unknown>): string | undefine
     }
   }
   return undefined;
+}
+
+/** Both drag-and-drop and single-field edits pass through here before any write. */
+function reconcileMove(before: TrackerRow, row: TrackerRow, patch: Record<string, unknown>): string | undefined {
+  const hasReply = (stage: string) => !!stage && stage !== "no_response";
+  const replied = hasReply(before.stage) || ["interview", "offer", "rejected"].includes(before.status) ||
+    STAGES.some((stage) => hasReply(stage) && before.stage_dates?.[stage]);
+  if (patch.stage === "no_response" && (replied || before.next_event || row.next_event ||
+      STAGES.some((stage) => hasReply(stage) && row.stage_dates?.[stage]))) {
+    return "A reply is already recorded. Keep the furthest stage while waiting for feedback.";
+  }
+  if (!("status" in patch || "applied" in patch || "stage" in patch)) return;
+
+  // A stage-only edit can record a late reply. Editing a closed row's history keeps it closed.
+  if (!("status" in patch)) {
+    if (patch.applied === false) row.status = "draft";
+    else if (patch.stage && !["withdrawn", "rejected"].includes(before.status)) {
+      if (row.stage === "no_response") row.status = "submitted";
+      else if (row.stage === "screen_reject") row.status = "rejected";
+      else row.status = row.stage === "offer" ? "offer" : "interview";
+    } else if (patch.applied && ["draft", "expired"].includes(before.status)) row.status = "submitted";
+  }
+
+  if (row.status === "expired" && before.applied) return "Only unsent applications can expire.";
+  if (row.status === "draft" || row.status === "expired") {
+    if (replied) return "Keep the recorded reply and close the application instead.";
+    row.applied = false;
+    row.stage = "";
+    row.next_event = null;
+    return;
+  }
+  row.applied = true;
+  if (!before.applied && !row.applied_date && !("applied_date" in patch)) row.applied_date = today();
+
+  if (row.status === "withdrawn" || row.status === "rejected") {
+    if (hasReply(before.stage) && ("status" in patch || !row.stage)) row.stage = before.stage;
+    if (row.status === "rejected" && !hasReply(row.stage) && !replied) row.stage = "screen_reject";
+    row.next_event = null;
+  } else if (row.status === "offer") {
+    row.stage = "offer";
+    row.next_event = null;
+  } else if (row.status === "interview") {
+    if (row.stage === "no_response" || row.stage === "screen_reject") row.stage = "";
+  } else if (row.status === "submitted") {
+    if (replied) return "Keep the furthest stage after a reply.";
+    if (row.stage === "no_response") row.next_event = null;
+  }
 }
 
 function send(res: ServerResponse, status: number, body: string | Buffer, type: string): void {
@@ -159,17 +211,21 @@ export function createTrackerServer(options: ServerOptions): Server {
     if (method === "PATCH") {
       const id = rowIdOf(path);
       if (id === undefined) return sendJson(res, 404, { error: "not found" });
+      const patch = await readJson(req);
       const tracker = load();
       let row = findRow(tracker, id);
       if (!row) return sendJson(res, 404, { error: "unknown row" });
-      const patch = await readJson(req);
+      const before = { ...row };
       const problem = validatePatch(patch);
       if (problem) return sendJson(res, 400, { error: problem });
       for (const key of PLAIN_FIELDS) if (key in patch) (row as Record<string, unknown>)[key] = patch[key];
       if ("stage_dates" in patch) {
-        row.stage_dates = Object.fromEntries(Object.entries(patch.stage_dates as Record<string, string>).filter(([, v]) => v));
+        const dates = { ...row.stage_dates, ...(patch.stage_dates as Record<string, string>) };
+        row.stage_dates = Object.fromEntries(Object.entries(dates).filter(([, value]) => value));
       }
       if ("next_event" in patch) row.next_event = patch.next_event as Tracker["rows"][number]["next_event"];
+      const error = reconcileMove(before, row, patch);
+      if (error) return sendJson(res, 400, { error });
       if ("cv_file" in patch) {
         try {
           assignCv(row, String(patch.cv_file ?? ""), dir);
@@ -178,7 +234,6 @@ export function createTrackerServer(options: ServerOptions): Server {
           throw error;
         }
       }
-      if (row.applied && !row.applied_date) row.applied_date = today();
       writeTracker(dir, tracker);
       if ("cv_file" in patch) {
         // The scan turns cv_file into the File link and CV date.
