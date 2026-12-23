@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
+import { archiveHistory } from "./history.ts";
 import { removeReminder } from "./reminders.ts";
 import { zipTexts } from "./docx.ts";
 import {
@@ -355,6 +356,7 @@ export function updateTracker(dir: string, options: ScanOptions = {}): Tracker {
     const stateful = hasUserState(old);
     if (options.prune && (options.pruneWithState || !stateful)) {
       removeReminder(dir, id);
+      archiveHistory(dir, id);
       log(`WARNING: dropping row ${id} (${where}; --prune)`);
       continue;
     }
@@ -396,6 +398,7 @@ export function deleteDraft(dir: string, id: string, options: ScanOptions = {}):
   if (!canDelete(row)) throw new TrackerError("only a draft that was not applied to can be deleted");
   const slug = rowSlug(row);
   removeReminder(dir, id);
+  archiveHistory(dir, id);
   const target = join(dir, DELETED_FOLDER, slug, "job");
   const moved: string[] = [];
   for (const path of listJobFiles(join(dir, slug, "job"))) {
