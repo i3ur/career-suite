@@ -17,10 +17,19 @@
     .kcard.dragging { opacity: .4; }
     .kcard.rejected { border-left: 4px solid var(--color-error); }
     .kcard.expired, .kcard.withdrawn { border-left: 4px solid color-mix(in oklab, var(--color-base-content) 40%, transparent); }
+    [hidden] { display: none !important; }
+    nav button[aria-pressed="true"] { background: var(--color-neutral); color: var(--color-neutral-content); }
+    #today-view { max-width: 56rem; margin-inline: auto; overflow-wrap: anywhere; }
+    #today-view h2 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 .5rem; }
+    .agenda { padding: 0 1rem; background: var(--color-base-100); border-radius: var(--radius-box); }
+    .agenda li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem 0; }
+    .agenda li + li { border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+    .agenda .summary { flex: 1 1 17rem; min-width: 0; }
+    .agenda .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
   </style>
 </head>
 <body class="min-h-screen bg-base-200">
-  <div id="interview-banner" class="hidden sticky top-0 z-30"></div>
+
 
   <div class="navbar bg-base-100 border-b border-base-content/10 min-w-0">
     <div class="navbar-start min-w-0">
@@ -32,6 +41,13 @@
   </div>
 
   <main class="mx-auto max-w-[110rem] p-4 sm:p-6 min-w-0 space-y-4">
+    <nav class="join" aria-label="Applications views">
+      <button id="board-button" class="btn join-item btn-sm" aria-controls="board-view" aria-pressed="true" onclick="showView('board')">Board</button>
+      <button id="today-button" class="btn join-item btn-sm" aria-controls="today-view" aria-pressed="false" onclick="showView('today')">Today</button>
+    </nav>
+    <section id="today-view" hidden></section>
+    <section id="board-view" class="space-y-4">
+    <div id="interview-banner" class="hidden"></div>
     <div class="stats stats-vertical sm:stats-horizontal bg-base-100 border border-base-content/10 w-full min-w-0">
       <div class="stat min-w-0"><div class="stat-title">Roles</div><div class="stat-value" id="stat-total">0</div></div>
       <div class="stat min-w-0"><div class="stat-title">Draft</div><div class="stat-value" id="stat-draft">0</div></div>
@@ -44,6 +60,7 @@
       <input id="search" type="search" class="input input-bordered min-w-0 flex-1" placeholder="Search…" oninput="render()">
     </div>
     <div id="board" class="flex gap-3 overflow-x-auto pb-2 items-start"></div>
+    </section>
   </main>
 
   <dialog id="move-modal" class="modal">
@@ -120,13 +137,13 @@
 
     function renderBanner() {
       const host = document.getElementById("interview-banner");
-      const upcoming = STATE.upcoming || [];
+      const upcoming = STATE.upcoming.filter(row => nextAt(row) >= STATE.today);
       if (!upcoming.length) {
         host.className = "hidden";
         host.innerHTML = "";
         return;
       }
-      host.className = "sticky top-0 z-30 border-b border-warning/40 bg-warning text-warning-content";
+      host.className = "rounded-box border-b border-warning/40 bg-warning text-warning-content";
       host.innerHTML = upcoming.map((row) => {
         const at = (row.next_event && row.next_event.at) || "";
         const when = countdown(at);
@@ -150,6 +167,47 @@
     }
 
     function nextAt(r) { return (r.next_event && r.next_event.at) || ""; }
+
+    function showView(name) {
+      closeDetail();
+      for (const view of ["board", "today"]) {
+        document.getElementById(view + "-view").hidden = view !== name;
+        document.getElementById(view + "-button").setAttribute("aria-pressed", String(view === name));
+      }
+    }
+
+    function renderToday() {
+      const byId = new Map(STATE.rows.map(row => [row.id, row]));
+      const { upcoming, past, feedback, followUps } = STATE.sections;
+      function section(title, items, reason, canPrepare = false) {
+        if (!items.length) return "";
+        const entries = items.map(({ id, date }) => {
+          const row = byId.get(id);
+          const info = reason(row) + (date ? " · " + date : " · Date unknown");
+          return `<li data-id="${esc(id)}">
+            <div class="summary">
+              <strong>${esc(row.company)}</strong>
+              <p class="text-sm">${esc(row.role)}</p>
+              <p class="text-sm opacity-75 mt-1">${esc(info)}</p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-sm" onclick="openDetail(this.closest('li').dataset.id)">Details</button>
+              ${canPrepare ? `<button class="btn btn-sm btn-primary" onclick="prepare(this.closest('li').dataset.id)">Prepare</button>` : ""}
+            </div>
+          </li>`;
+        }).join("");
+        return `<section><h2>${title} <span class="badge badge-sm">${items.length}</span></h2>
+          <ul class="agenda">${entries}</ul></section>`;
+      }
+      const round = row => INTERVIEW_TYPES[row.stage] || "Interview";
+      document.getElementById("today-view").innerHTML = `
+        <h1 class="text-2xl font-bold">Today</h1>
+        <p class="text-sm opacity-75">${esc(STATE.today)}</p>
+        ${section("Upcoming interviews", upcoming, row => round(row) + " · " + countdown(nextAt(row)), true)}
+        ${section("Update interview outcome", past, round)}
+        ${section("Follow-ups due", followUps, () => "No reply · Follow-up due")}
+        ${section("Waiting for feedback", feedback, round)}`;
+    }
 
     function colOf(r) { return r.classification.column; }
 
@@ -400,6 +458,7 @@
       const res = await fetch("/api/tracker");
       STATE = await res.json();
       renderBanner();
+      renderToday();
       render();
     }
 

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext } from "node:vm";
 import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +29,19 @@ async function start(apps: string, bank: string, checkUrl?: (url: string) => Pro
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
   return { base, call };
+}
+
+async function dashboard(base: string) {
+  const page = await (await fetch(base)).text();
+  const script = page.split("<script>").at(-1)!.split("</script>")[0]!;
+  const elements: Record<string, { value: string; innerHTML: string; textContent: string; hidden: boolean; setAttribute(): void }> = {};
+  const get = (id: string) => elements[id] ??= {
+    value: "", innerHTML: "", textContent: "", hidden: false, setAttribute() {},
+  };
+  const context = createContext({ document: { getElementById: get }, fetch: (path: string, init?: RequestInit) => fetch(base + path, init) });
+  const run = (code: string) => runInContext(code, context);
+  await run(script);
+  return { get, run };
 }
 
 function savedRow(apps: string): TrackerRow {
@@ -60,20 +73,45 @@ describe("dashboard API: stages and board moves", () => {
     ].map((fields, i) => ({ id: String(i), applied: true, company: "Acme", ...fields }));
     write(join(apps, "tracker.json"), JSON.stringify({ version: 2, rows }));
     const { base } = await start(apps, bank);
-    const page = await (await fetch(base)).text();
-    const script = page.split("<script>").at(-1)!.split("</script>")[0]!;
     for (let reload = 0; reload < 2; reload++) {
-      const elements: Record<string, { value: string; innerHTML?: string; textContent?: string }> = {};
-      const document = { getElementById: (id: string) => elements[id] ??= { value: "" } };
-      await runInNewContext(script, { document, fetch: (path: string) => fetch(base + path) });
-      expect(elements["stat-play"]?.textContent).toBe("4");
-      const board = elements.board?.innerHTML;
+      const { get } = await dashboard(base);
+      expect(get("stat-play").textContent).toBe("4");
+      const board = get("board").innerHTML;
       expect(board).toContain("Follow-up due");
       expect(board).toContain("Check date");
       expect(board).toContain("Review conflicting");
       expect(board).toMatch(/data-col="noresponse"[^>]*>\s*<div [^>]*data-id="1"/);
     }
     expect(savedRow(apps)).not.toHaveProperty("classification");
+  });
+
+  it("opens the right details from Today and returns to the complete Board", async () => {
+    const { apps, bank } = setup();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 16, 12));
+    const rows = [
+      { status: "interview", next_event: { at: "2026-03-15" } },
+      { status: "interview", next_event: { at: "2026-03-17" } },
+      { status: "submitted", applied_date: "2026-03-01" },
+      { status: "rejected" },
+      { status: "interview" },
+    ].map((fields, i) => ({ id: String(i), applied: true, company: "Acme", role: "Engineer " + i, ...fields }));
+    write(join(apps, "tracker.json"), JSON.stringify({ version: 2, rows }));
+    const { base } = await start(apps, bank);
+    const { run, get } = await dashboard(base);
+    run("showView('today')");
+    expect(get("board-view").hidden).toBe(true);
+    const html = get("today-view").innerHTML;
+    expect(html.match(/data-id="."/g)).toEqual(['data-id="1"', 'data-id="0"', 'data-id="2"', 'data-id="4"']);
+    expect(html.match(/>Prepare</g)).toHaveLength(1);
+    expect(html).toContain("2026-03-17");
+    for (const id of [0, 1, 2, 4]) {
+      await run(`openDetail('${id}')`);
+      expect(get("detail").innerHTML).toContain("Engineer " + id);
+    }
+    run("showView('board'); toggleClosed()");
+    expect(get("today-view").hidden).toBe(true);
+    expect(get("board").innerHTML.match(/data-id=/g)).toHaveLength(5);
   });
 
   it("saves a stage and its date, and clearing the date removes it", async () => {
