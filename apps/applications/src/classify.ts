@@ -1,3 +1,4 @@
+import type { Reminder } from "./reminders.ts";
 import { ISO_DATE, STAGES, STATUSES, type TrackerRow } from "./tracker.ts";
 
 type Row = Pick<TrackerRow, "applied" | "applied_date" | "status" | "stage" | "stage_dates" | "next_event">;
@@ -82,8 +83,29 @@ export function classifyApplication(row: Row, today: string): ApplicationClassif
   };
 }
 
+/** A scheduled interview takes precedence over an application reminder, even without a stage yet. */
+export function reminderStage(row: Row): string {
+  return row.stage || (row.status === "interview" || row.next_event ? "interview" : row.status);
+}
+
+export function dashboardRow(row: TrackerRow, day: string, saved?: Reminder) {
+  const classification = classifyApplication(row, day);
+  const { column } = classification;
+  if (!row.applied || !["applied", "waiting", "scheduled"].includes(column) || row.stage === "no_response") {
+    return { ...row, classification, reminder: null };
+  }
+  const override = saved?.stage === reminderStage(row) ? saved : undefined;
+  const defaultDate = column === "applied" && classification.action !== "Check date" ? followUpDate(row.applied_date) : "";
+  const date = override ? override.date : defaultDate || null;
+  const done = override?.date === null;
+  if (date && date <= day && column !== "scheduled") classification.action = "Follow-up due";
+  else if (override && classification.action === "Follow-up due") classification.action = "Waiting";
+  return { ...row, classification, reminder: { date, done } };
+}
+
 type TodayRow = Pick<TrackerRow, "id" | "next_event" | "applied_date" | "stage" | "stage_dates"> & {
   classification: ApplicationClassification;
+  reminder?: { date: string | null } | null;
 };
 type Item = { id: string; date: string };
 
@@ -96,14 +118,14 @@ export function todaySections(rows: TodayRow[], day: string) {
     const { id, classification: { active, action, column } } = row;
     if (!active) continue;
     const date = row.next_event?.at;
-    if (date && (column === "scheduled" || column === "waiting")) {
+    if (action === "Follow-up due") {
+      followUps.push({ id, date: row.reminder?.date ?? followUpDate(row.applied_date) });
+    } else if (date && (column === "scheduled" || column === "waiting")) {
       const days = dayNumber(date) - dayNumber(day);
       if (days < 0) past.push({ id, date });
       else if (days <= 7) upcoming.push({ id, date });
     } else if (column === "waiting") {
       feedback.push({ id, date: row.stage_dates?.[row.stage] || "" });
-    } else if (action === "Follow-up due") {
-      followUps.push({ id, date: followUpDate(row.applied_date) });
     }
   }
   const byDate = (a: Item, b: Item) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);

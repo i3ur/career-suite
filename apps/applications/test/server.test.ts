@@ -201,6 +201,60 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     return data;
   }
 
+  it("overrides day 15, dismisses until reset and keeps interview dates independent", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const onDay = (day: number) => vi.setSystemTime(new Date(2026, 2, day, 12));
+    onDay(16);
+    const { apps, bank } = setup();
+    const { call } = await start(apps, bank);
+    const remind = (action: string, date?: string) => call("PATCH", ROW + "/reminder", { action, date });
+    const current = async () => (await call("GET", "/api/tracker")).body;
+    expect((await remind("set", "2026-03-17")).status).toBe(409);
+    await call("PATCH", ROW, { applied: true, applied_date: "2026-03-01" });
+    const original = savedRow(apps);
+    expect((await remind("set", "2026-02-29")).status).toBe(400);
+    expect((await remind("snooze", "2026-03-16")).status).toBe(400);
+    expect((await remind("snooze", "2026-03-20")).status).toBe(200);
+    expect((await remind("snooze", "2026-03-19")).status).toBe(400);
+    expect((await current()).sections).toMatchObject({ followUps: [] });
+    onDay(20);
+    expect((await current()).sections).toMatchObject({ followUps: [{ date: "2026-03-20" }] });
+    await remind("done");
+    onDay(21);
+    expect((await current()).sections).toMatchObject({ followUps: [] });
+    expect(savedRow(apps)).toEqual(original);
+    await remind("set", "2026-03-21");
+    expect((await current()).sections).toMatchObject({ followUps: [{ date: "2026-03-21" }] });
+
+    const next_event = { at: "2026-03-22", kind: "interview" };
+    await call("PATCH", ROW, { stage: "recruiter_call", next_event });
+    expect((await current()).sections).toMatchObject({ upcoming: [{ date: next_event.at }], followUps: [] });
+    expect((await remind("set", next_event.at)).status).toBe(400);
+    expect((await remind("set", "2026-03-23")).status).toBe(200);
+    onDay(23);
+    expect((await current()).sections).toMatchObject({ past: [], followUps: [{ date: "2026-03-23" }] });
+    await remind("done");
+    expect(savedRow(apps)).toMatchObject({ next_event, stage: "recruiter_call" });
+    expect((await current()).rows).toMatchObject([{ reminder: { done: true }, classification: { response: "responded" } }]);
+    await call("PATCH", ROW, { stage: "technical_interview", next_event: null });
+    expect((await current()).rows).toMatchObject([{ reminder: { date: null, done: false } }]);
+  });
+
+  it.each([{ status: "withdrawn" }, { status: "rejected" }, { stage: "no_response" }])(
+    "suppresses reminders after %j", async (change) => {
+      const { apps, bank } = setup();
+      const { call } = await start(apps, bank);
+      await call("PATCH", ROW, { applied: true });
+      const set = () => call("PATCH", ROW + "/reminder", { action: "set", date: "2020-03-01" });
+      expect((await set()).status).toBe(200);
+      await call("PATCH", ROW, change);
+      expect((await set()).status).toBe(409);
+      expect((await call("GET", "/api/tracker")).body).toMatchObject({
+        rows: [{ reminder: null }], sections: { followUps: [] },
+      });
+    },
+  );
+
   it("refreshes the open Today view at midnight, on rescan and after closing an item", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 2, 15, 23, 59, 59));

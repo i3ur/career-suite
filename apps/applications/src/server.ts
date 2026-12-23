@@ -4,6 +4,7 @@
  *
  *   GET   /api/tracker                    classified rows plus `upcoming` and `today`
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
+ *   PATCH /api/rows/<id>/reminder       set, snooze or complete a local reminder
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
  *   DELETE /api/rows/<id>                delete a draft: its job file moves to .deleted/
  *   POST  /api/rescan                     scan, then the same answer as GET /api/tracker
@@ -16,7 +17,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
-import { classifyApplication, hasReply, todaySections } from "./classify.ts";
+import { dashboardRow, hasReply, reminderStage, todaySections } from "./classify.ts";
+import { readReminders, removeReminder, setReminder, validReminderDate } from "./reminders.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
 import {
@@ -168,7 +170,8 @@ export function createTrackerServer(options: ServerOptions): Server {
   };
   const dashboard = (tracker: Tracker) => {
     const day = today();
-    const rows = tracker.rows.map((row) => ({ ...row, classification: classifyApplication(row, day) }));
+    const reminders = readReminders(dir);
+    const rows = tracker.rows.map((row) => dashboardRow(row, day, reminders.get(row.id)));
     return { ...tracker, rows, sections: todaySections(rows, day), upcoming: upcomingEvents(rows, day), today: day };
   };
 
@@ -206,6 +209,32 @@ export function createTrackerServer(options: ServerOptions): Server {
     }
 
     if (method === "PATCH") {
+      const reminderId = rowIdOf(path, "/reminder");
+      if (reminderId !== undefined) {
+        const { action, date } = await readJson(req);
+        const row = findRow(load(), reminderId);
+        if (!row) return sendJson(res, 404, { error: "Unknown application" });
+        const day = today();
+        const { reminder, classification } = dashboardRow(row, day, readReminders(dir).get(row.id));
+        if (!reminder) return sendJson(res, 409, { error: "Follow-ups are unavailable for this application." });
+        const stage = reminderStage(row);
+        if (action === "done") {
+          setReminder(dir, row.id, { stage, date: null });
+        } else if (action === "set" || action === "snooze") {
+          if (!validReminderDate(date)) return sendJson(res, 400, { error: "Choose a valid calendar date." });
+          if (action === "snooze" && (date <= day || (reminder.date && date <= reminder.date))) {
+            return sendJson(res, 400, { error: "Choose a date after today and the current reminder." });
+          }
+          if (classification.column === "scheduled" && row.next_event && date <= row.next_event.at) {
+            return sendJson(res, 400, { error: "Choose a follow-up date after the interview." });
+          }
+          setReminder(dir, row.id, { stage, date });
+        } else {
+          return sendJson(res, 400, { error: "Unknown reminder action." });
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
       const id = rowIdOf(path);
       if (id === undefined) return sendJson(res, 404, { error: "not found" });
       const patch = await readJson(req);
@@ -230,6 +259,9 @@ export function createTrackerServer(options: ServerOptions): Server {
           if (error instanceof TrackerError) return sendJson(res, 400, { error: error.message });
           throw error;
         }
+      }
+      if (reminderStage(before) !== reminderStage(row) || !row.applied || ["withdrawn", "rejected"].includes(row.status)) {
+        removeReminder(dir, row.id);
       }
       writeTracker(dir, tracker);
       if ("cv_file" in patch) {
