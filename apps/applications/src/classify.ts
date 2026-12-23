@@ -17,6 +17,11 @@ function dayNumber(date: string): number {
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(date) ? time / 86_400_000 : NaN;
 }
 
+export function followUpDate(applied: string): string {
+  const day = dayNumber(applied);
+  return Number.isFinite(day) ? new Date((day + 15) * 86_400_000).toISOString().slice(0, 10) : "";
+}
+
 const interviewStages = new Set(["assessment", "recruiter_call", "technical_interview", "final_round"]);
 
 function boardColumn(row: Row, today: string): ApplicationClassification["column"] {
@@ -24,7 +29,7 @@ function boardColumn(row: Row, today: string): ApplicationClassification["column
   if (status === "draft") return "backlog";
   if (["expired", "withdrawn", "rejected"].includes(status)) return "closed";
   if (status === "offer" || stage === "offer") return "offer";
-  if (status === "interview" || interviewStages.has(stage)) {
+  if (status === "interview" || interviewStages.has(stage) || (!stage && row.next_event)) {
     return row.next_event && dayNumber(row.next_event.at) >= dayNumber(today) ? "scheduled" : "waiting";
   }
   if (stage === "no_response") return "noresponse";
@@ -61,9 +66,9 @@ export function classifyApplication(row: Row, today: string): ApplicationClassif
 
   let action: ApplicationClassification["action"] = null;
   if (column === "applied" && !stage) {
-    const age = dayNumber(today) - dayNumber(row.applied_date);
-    if (!Number.isFinite(age) || age < 0) action = "Check date";
-    else action = age >= 15 ? "Follow-up due" : "Waiting";
+    const due = followUpDate(row.applied_date);
+    if (!due || row.applied_date > today) action = "Check date";
+    else action = today >= due ? "Follow-up due" : "Waiting";
   } else if (column === "waiting") {
     action = row.next_event ? "Update interview outcome" : "Waiting for feedback";
   }
@@ -75,4 +80,32 @@ export function classifyApplication(row: Row, today: string): ApplicationClassif
     response,
     conflict,
   };
+}
+
+type TodayRow = Pick<TrackerRow, "id" | "next_event" | "applied_date" | "stage" | "stage_dates"> & {
+  classification: ApplicationClassification;
+};
+type Item = { id: string; date: string };
+
+export function todaySections(rows: TodayRow[], day: string) {
+  const upcoming: Item[] = [];
+  const past: Item[] = [];
+  const feedback: Item[] = [];
+  const followUps: Item[] = [];
+  for (const row of rows) {
+    const { id, classification: { active, action, column } } = row;
+    if (!active) continue;
+    const date = row.next_event?.at;
+    if (date && (column === "scheduled" || column === "waiting")) {
+      const days = dayNumber(date) - dayNumber(day);
+      if (days < 0) past.push({ id, date });
+      else if (days <= 7) upcoming.push({ id, date });
+    } else if (column === "waiting") {
+      feedback.push({ id, date: row.stage_dates?.[row.stage] || "" });
+    } else if (action === "Follow-up due") {
+      followUps.push({ id, date: followUpDate(row.applied_date) });
+    }
+  }
+  const byDate = (a: Item, b: Item) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  return { upcoming: upcoming.sort(byDate), past: past.sort(byDate), feedback, followUps: followUps.sort(byDate) };
 }

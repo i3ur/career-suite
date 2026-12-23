@@ -16,7 +16,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
-import { classifyApplication, hasReply } from "./classify.ts";
+import { classifyApplication, hasReply, todaySections } from "./classify.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
 import {
@@ -169,7 +169,7 @@ export function createTrackerServer(options: ServerOptions): Server {
   const dashboard = (tracker: Tracker) => {
     const day = today();
     const rows = tracker.rows.map((row) => ({ ...row, classification: classifyApplication(row, day) }));
-    return { ...tracker, rows, upcoming: upcomingEvents(rows, day), today: day };
+    return { ...tracker, rows, sections: todaySections(rows, day), upcoming: upcomingEvents(rows, day), today: day };
   };
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {

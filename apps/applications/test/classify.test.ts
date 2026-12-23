@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyApplication } from "../src/classify.ts";
+import { classifyApplication, todaySections } from "../src/classify.ts";
 
 const submitted = Object.freeze({
   applied: true, applied_date: "2026-03-01", status: "submitted", stage: "",
@@ -60,4 +60,25 @@ describe("classifyApplication", () => {
       expect(classifyApplication({ ...submitted, ...fields }, today).conflict).toBe(true);
     },
   );
+});
+
+it("groups each active item once across the inclusive seven-day window", () => {
+  const interview = (id: string, at: string) => ({
+    ...submitted, id, status: "interview", stage: "recruiter_call", next_event: at ? { at } : null,
+  });
+  const rows = [
+    interview("seven", "2026-03-23"), interview("eight", "2026-03-24"),
+    interview("today", today), interview("past", "2026-03-15"), interview("feedback", ""),
+    { ...submitted, id: "due" }, { ...submitted, id: "older", applied_date: "2026-02-28" },
+    { ...submitted, id: "soon", applied_date: "2026-03-02" },
+    { ...submitted, id: "scheduled", next_event: { at: "2026-03-18" } },
+    { ...interview("closed", today), status: "withdrawn" },
+    { ...submitted, id: "silent", stage: "no_response" },
+  ].map((row) => ({ ...row, classification: classifyApplication(row, today) }));
+  expect(todaySections(rows, today)).toEqual({
+    upcoming: [{ id: "today", date: today }, { id: "scheduled", date: "2026-03-18" }, { id: "seven", date: "2026-03-23" }],
+    past: [{ id: "past", date: "2026-03-15" }],
+    feedback: [{ id: "feedback", date: "" }],
+    followUps: [{ id: "older", date: "2026-03-15" }, { id: "due", date: today }],
+  });
 });
