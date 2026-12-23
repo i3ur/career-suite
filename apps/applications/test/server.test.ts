@@ -34,9 +34,9 @@ async function start(apps: string, bank: string, checkUrl?: (url: string) => Pro
 async function dashboard(base: string) {
   const page = await (await fetch(base)).text();
   const script = page.split("<script>").at(-1)!.split("</script>")[0]!;
-  const elements: Record<string, { value: string; innerHTML: string; textContent: string; hidden: boolean; setAttribute(): void }> = {};
+  const elements: Record<string, { value: string; innerHTML: string; textContent: string; hidden: boolean; setAttribute(): void; scrollIntoView(): void }> = {};
   const get = (id: string) => elements[id] ??= {
-    value: "", innerHTML: "", textContent: "", hidden: false, setAttribute() {},
+    value: "", innerHTML: "", textContent: "", hidden: false, setAttribute() {}, scrollIntoView() {},
   };
   const context = createContext({ document: { getElementById: get }, fetch: (path: string, init?: RequestInit) => fetch(base + path, init) });
   const run = (code: string) => runInContext(code, context);
@@ -111,6 +111,28 @@ describe("dashboard API: stages and board moves", () => {
     }
     run("showView('board'); toggleClosed()");
     expect(get("today-view").hidden).toBe(true);
+    expect(get("board").innerHTML.match(/data-id=/g)).toHaveLength(5);
+  });
+
+  it("keeps starred drafts separate, refreshes stars and opens the full backlog", async () => {
+    const { apps, bank } = setup();
+    const rows = Array.from({ length: 5 }, (_, i) => ({
+      id: String(i), company: "Acme", role: "Engineer " + i, status: "draft", applied: false, favorite: i < 4,
+    }));
+    write(join(apps, "tracker.json"), JSON.stringify({ version: 2, rows }));
+    const { base } = await start(apps, bank);
+    const { get, run } = await dashboard(base);
+    run("showView('today')");
+    const view = get("today-view");
+    expect(view.innerHTML.match(/data-id=/g)).toHaveLength(3);
+    expect(view.innerHTML).not.toContain("Follow-ups due");
+    await run("patch('0', { favorite: false })");
+    expect(view.innerHTML).not.toContain("Engineer 0");
+    expect(view.innerHTML).toContain("Engineer 3");
+    expect(view.innerHTML).not.toContain("Engineer 4");
+    get("search").value = "no matches";
+    run("showBacklog()");
+    expect(get("board-view").hidden).toBe(false);
     expect(get("board").innerHTML.match(/data-id=/g)).toHaveLength(5);
   });
 

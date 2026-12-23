@@ -176,14 +176,24 @@
       }
     }
 
+    function showBacklog() {
+      document.getElementById("search").value = "";
+      showView("board");
+      render();
+      document.getElementById("column-backlog").scrollIntoView({ block: "nearest", inline: "start" });
+    }
+
     function renderToday() {
       const byId = new Map(STATE.rows.map(row => [row.id, row]));
       const { upcoming, past, feedback, followUps } = STATE.sections;
+      const starred = STATE.rows
+        .filter(row => row.favorite && colOf(row) === "backlog")
+        .slice(0, 3);
       function section(title, items, reason, canPrepare = false) {
         if (!items.length) return "";
         const entries = items.map(({ id, date }) => {
           const row = byId.get(id);
-          const info = reason(row) + (date ? " · " + date : " · Date unknown");
+          const info = reason(row) + (date === undefined ? "" : date ? " · " + date : " · Date unknown");
           return `<li data-id="${esc(id)}">
             <div class="summary">
               <strong>${esc(row.company)}</strong>
@@ -206,7 +216,11 @@
         ${section("Upcoming interviews", upcoming, row => round(row) + " · " + countdown(nextAt(row)), true)}
         ${section("Update interview outcome", past, round)}
         ${section("Follow-ups due", followUps, () => "No reply · Follow-up due")}
-        ${section("Waiting for feedback", feedback, round)}`;
+        ${section("Waiting for feedback", feedback, round)}
+        <div class="mt-6 border-t border-base-content/15">
+          ${section("Starred saved JDs", starred, () => "★ Saved in backlog")}
+          <button class="btn btn-link mt-2 px-0" onclick="showBacklog()">View full backlog →</button>
+        </div>`;
     }
 
     function colOf(r) { return r.classification.column; }
@@ -272,7 +286,7 @@
     function hdrAttrs(key) { return `draggable="true" data-colkey="${key}" title="Drag to reorder" ondragstart="colDragStart(event)" ondragover="colDragOver(event)" ondrop="colDrop(event)"`; }
 
     function colBox(title, count, inner, key) {
-      return `<div class="col"><div class="bg-base-300/60 rounded-box p-2">
+      return `<div class="col" id="column-${key}"><div class="bg-base-300/60 rounded-box p-2">
         <div class="flex items-center justify-between px-1 pb-2 cursor-grab" ${hdrAttrs(key)}><span class="font-semibold">${title}</span><span class="badge badge-sm">${count}</span></div>${inner}</div></div>`;
     }
 
