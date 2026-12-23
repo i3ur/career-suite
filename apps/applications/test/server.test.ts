@@ -204,6 +204,33 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     return data;
   }
 
+  it("loads the same timeline from both views and ignores a late response from another row", async () => {
+    const { apps, bank } = setup();
+    write(join(apps, "northwind/job/Lead at Northwind.md"), "Lead\n");
+    scan(apps);
+    const { base, call } = await start(apps, bank);
+    expect((await call("GET", "/api/rows/missing/timeline")).status).toBe(404);
+    await call("PATCH", ROW, { stage: "recruiter_call", next_event: { at: "2026-03-08" } });
+    const { run, get } = await dashboard(base);
+    const history = get("timeline-entries");
+    await run("openDetail('acme::staff-engineer')");
+    expect(history.innerHTML).toContain("Interview schedule · 2026-03-08");
+    const board = history.innerHTML;
+    await run("showView('today'); openDetail('acme::staff-engineer')");
+    expect(history.innerHTML).toBe(board);
+    await run("patch('acme::staff-engineer', { next_event: { at: '2026-03-12' } })");
+    expect(history.innerHTML).toContain("2026-03-08 → 2026-03-12");
+    run(`let release;
+      const realFetch = fetch;
+      fetch = path => path.includes('acme') && path.endsWith('/timeline')
+        ? new Promise(resolve => { release = () => resolve(realFetch(path)); }) : realFetch(path);
+      const delayed = openDetail('acme::staff-engineer');`);
+    await run("openDetail('northwind::lead')");
+    await run("release(); delayed");
+    expect(history.innerHTML).toBe("No history yet.");
+    expect(get("detail").innerHTML).not.toContain("Acme");
+  });
+
   it("records only saved dashboard changes, including reschedules and reminder actions", async () => {
     const { apps, bank } = setup();
     const { call } = await start(apps, bank);

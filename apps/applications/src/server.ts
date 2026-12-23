@@ -3,6 +3,7 @@
  * tracker.json, on 127.0.0.1 only.
  *
  *   GET   /api/tracker                    classified rows plus `upcoming` and `today`
+ *   GET   /api/rows/<id>/timeline         dated tracker facts and recorded edits
  *   GET   /api/rows/<id>/cvs              {cv_file, candidates}
  *   PATCH /api/rows/<id>/reminder       set, snooze or dismiss a local reminder
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
@@ -18,6 +19,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node
 import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
 import { dashboardRow, hasReply, reminderStage, todaySections } from "./classify.ts";
+import { timeline } from "./timeline.ts";
 import { recordChanges, type Change } from "./history.ts";
 import { readReminders, removeReminder, setReminder, validReminderDate } from "./reminders.ts";
 import { PrepError, prepareRow } from "./prep.ts";
@@ -189,6 +191,12 @@ export function createTrackerServer(options: ServerOptions): Server {
     if (method === "GET") {
       if (path === "/" || path === "/index.html") return send(res, 200, readFileSync(PAGE), "text/html; charset=utf-8");
       if (path === "/api/tracker") return sendJson(res, 200, dashboard(load()));
+      const timelineId = rowIdOf(path, "/timeline");
+      if (timelineId !== undefined) {
+        const row = findRow(load(), timelineId);
+        if (!row) return sendJson(res, 404, { error: "Unknown application" });
+        return sendJson(res, 200, { entries: timeline(dir, row) });
+      }
       const cvsOf = rowIdOf(path, "/cvs");
       if (cvsOf !== undefined) {
         const row = findRow(load(), cvsOf);

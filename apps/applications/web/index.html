@@ -26,6 +26,11 @@
     .agenda li + li { border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
     .agenda .summary { flex: 1 1 17rem; min-width: 0; }
     .agenda .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .history-list { overflow-wrap: anywhere; padding-left: .5rem; }
+    .history-list li { position: relative; border-left: 1px solid var(--color-base-300); padding: 0 0 1rem 1rem; }
+    .history-list li::before { content: ""; position: absolute; left: -.28rem; top: .3rem;
+      width: .5rem; height: .5rem; border-radius: 50%; background: var(--color-primary); }
+    .history-list p { white-space: pre-wrap; }
   </style>
 </head>
 <body class="min-h-screen bg-base-200">
@@ -477,15 +482,45 @@
       await patch(m.id, body);
     }
 
+    let timelineRequest = 0;
+    let timelineHtml = "";
+
+    async function refreshTimeline(id) {
+      const request = ++timelineRequest;
+      let html;
+      try {
+        const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/timeline");
+        if (!res.ok) throw new Error();
+        const { entries } = await res.json();
+        const sources = { dashboard: "Dashboard", cli: "CLI", tracker: "Tracker", note: "Note" };
+        html = entries.length ? `<ol class="history-list">${entries.map(entry => `
+          <li>
+            <div class="text-xs font-medium opacity-70 mb-1">${esc(entry.date || "Date unknown")} · ${esc(sources[entry.source])}</div>
+            ${entry.lines.map(line => `<p>${esc(line)}</p>`).join("")}
+          </li>`).join("")}</ol>` : "No history yet.";
+      } catch {
+        html = "Could not load the timeline. Reopen this application to retry.";
+      }
+      if (selectedId !== id || request !== timelineRequest) return;
+      timelineHtml = html;
+      document.getElementById("timeline-entries").innerHTML = html;
+    }
+
     async function openDetail(id) {
       selectedId = id;
+      timelineHtml = "Loading history…";
       cvChoices = { id: null, candidates: [] };
       renderDetail();
+      const history = refreshTimeline(id);
       const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/cvs");
-      if (res.ok && selectedId === id) {
-        cvChoices = { id, candidates: (await res.json()).candidates || [] };
-        renderDetail();
+      if (res.ok) {
+        const { candidates } = await res.json();
+        if (selectedId === id) {
+          cvChoices = { id, candidates: candidates || [] };
+          renderDetail();
+        }
       }
+      await history;
     }
 
     function cvSection(r) {
@@ -538,7 +573,11 @@
         ${lab(commentField === "cancel_reason" ? "Reason" : "Comments", `<input type="text" class="input input-bordered input-sm w-full" value="${esc(r[commentField])}" onchange="patch('${id}', {'${commentField}': this.value})">`)}
         ${(r.status === "draft" || colOf(r) === "noresponse") && r.link && r.link.url ? `<button type="button" class="btn btn-outline btn-sm" onclick="checkAvailability('${id}')">Is it still available?</button>` : ""}
         ${(r.status === "interview" || at) ? `<button type="button" class="btn btn-primary btn-sm" onclick="prepare('${id}')">Prepare for the interview</button>` : ""}
-        ${r.status === "draft" && !r.applied ? `<button type="button" class="btn btn-outline btn-error btn-sm" onclick="deleteDraft('${id}')">Delete draft</button>` : ""}`;
+        ${r.status === "draft" && !r.applied ? `<button type="button" class="btn btn-outline btn-error btn-sm" onclick="deleteDraft('${id}')">Delete draft</button>` : ""}
+        <section class="border-t border-base-content/15 pt-4 text-sm">
+          <h3 class="font-semibold text-base mb-3">Timeline</h3>
+          <div id="timeline-entries" aria-live="polite">${timelineHtml}</div>
+        </section>`;
     }
 
     let midnightTimer;
@@ -558,6 +597,7 @@
       renderBanner();
       renderToday();
       render();
+      if (selectedId && STATE.rows.some(r => r.id === selectedId)) await refreshTimeline(selectedId);
     }
 
     async function refreshDay() {
