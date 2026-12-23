@@ -1,9 +1,9 @@
 import type { GapBank } from "./bank.ts";
 import type { Report } from "./report.ts";
 
-// Facts strict: a report line may only cite Claims that exist in the bank and
-// are eligible. Anything else is an invented citation; it is removed, and a
-// strong/partial verdict left with no Claim drops to gap.
+// Facts strict: a report line may only cite facts the bank has. Anything else
+// is an invented citation; it is removed, and a strong/partial verdict left
+// with no evidence drops to gap.
 
 export type CitationIssue = {
   requirement: string;
@@ -42,8 +42,8 @@ function relevantPart(text: string, requirement: string): string {
   return kept.filter((s, i) => s !== "…" || kept[i - 1] !== "…").join(" ");
 }
 
-/** Why a v3 line is a gap, in code's words and the bank's: never the model's. */
-function gapReason(facts: NonNullable<GapBank["facts"]>, claimIds: string[], requirement: string): string {
+/** Why a line is a gap, in code's words and the bank's: never the model's. */
+function gapReason(facts: GapBank["facts"], claimIds: string[], requirement: string): string {
   const quotes = facts.filter((f) => claimIds.includes(f.label)).map(({ external: { kind, field, value } }) => {
     const name = field.split(".").at(-1)!;
     const text = [value].flat().join(", ").replace(/^#+\s+(.+)$/gm, "$1:").replace(/\s+/g, " ").trim();
@@ -61,7 +61,7 @@ function withoutLabels(text: string): string {
 }
 
 export function checkCitations(report: Report, bank: GapBank): CheckedReport {
-  const known = new Set(bank.facts?.map(f => f.label) ?? bank.claims.map((c) => c.id));
+  const known = new Set(bank.facts.map(f => f.label));
   const issues: CitationIssue[] = [];
   let citations = 0;
   let invented = 0;
@@ -71,12 +71,12 @@ export function checkCitations(report: Report, bank: GapBank): CheckedReport {
       citations++;
       if (known.has(id)) return true;
       invented++;
-      issues.push({ requirement: r.requirement, problem: `cited unknown claim ${id}` });
+      issues.push({ requirement: r.requirement, problem: `cited unknown evidence ${id}` });
       return false;
     });
     // A project or role name in prose also needs its own field citation.
     // Only attach an exact, unique name on a confirmed context path.
-    if (bank.facts && claimIds.length && r.verdict !== "gap") {
+    if (claimIds.length && r.verdict !== "gap") {
       const groups = new Set(bank.facts.filter(f => claimIds.includes(f.label)).flatMap(f =>
         [f.external.group, ...f.external.routes.filter(route => route.status === "resolved").flatMap(route => route.paths.flat())]));
       for (const f of bank.facts) {
@@ -92,17 +92,17 @@ export function checkCitations(report: Report, bank: GapBank): CheckedReport {
     }
     let verdict = r.verdict;
     if (verdict !== "gap" && claimIds.length === 0) {
-      issues.push({ requirement: r.requirement, problem: `verdict "${verdict}" had no valid claim; set to gap` });
+      issues.push({ requirement: r.requirement, problem: `verdict "${verdict}" had no valid evidence; set to gap` });
       verdict = "gap";
     }
     // A lack of evidence cannot establish a personal limitation, so the model's
     // own prose for a gap is dropped. The cited facts are quoted instead.
-    if (bank.facts && verdict === "gap") return { ...r, verdict, claimIds, reasoning: gapReason(bank.facts, claimIds, r.requirement) };
-    return { ...r, verdict, claimIds, ...(bank.facts && { reasoning: withoutLabels(r.reasoning) }) };
+    if (verdict === "gap") return { ...r, verdict, claimIds, reasoning: gapReason(bank.facts, claimIds, r.requirement) };
+    return { ...r, verdict, claimIds, reasoning: withoutLabels(r.reasoning) };
   });
 
   return {
-    report: { ...report, ...(bank.facts && { summary: withoutLabels(report.summary) }), requirements },
+    report: { ...report, summary: withoutLabels(report.summary), requirements },
     issues,
     stats: { requirements: requirements.length, citations, inventedCitations: invented },
   };

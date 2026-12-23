@@ -10,7 +10,7 @@ import { MaterialPage } from "./MaterialPage.tsx";
  * CV at /cv: job intake (save a posting) and the fit view of a
  * saved job at /cv/<JOB-id>, and its CV draft at /cv/<JOB-id>/draft (roadmap 1.4).
  * Generic CVs (roadmap 1.7) have no job: /cv/<SETUP-id>/draft drafts one from
- * a saved setup in cvs/setups/.
+ * a saved Setup, made at /cv/material.
  */
 
 export { CV_BASE };
@@ -98,7 +98,7 @@ export function SetupTable({ setups }: { setups: SetupSummary[] }) {
       caption="Generic CV setups"
       rows={setups}
       rowKey={(s) => s.id}
-      empty="No setups yet: add one in cvs/setups/ in your data folder."
+      empty="No Setups yet: add one under Manage CV Wordings and Setups."
       columns={[
         {
           key: "title",
@@ -106,12 +106,11 @@ export function SetupTable({ setups }: { setups: SetupSummary[] }) {
           cell: (s) => (
             <a href={`${CV_BASE}/${s.id}/draft`}>
               {s.title}
-              {s.default && <Badge>default headline</Badge>}
             </a>
           ),
         },
         { key: "headline", header: "Headline", cell: (s) => s.headline || <span className="cv-muted">None</span> },
-        { key: "claims", header: "Claims", numeric: true },
+        { key: "wordings", header: "Wordings", numeric: true },
         {
           key: "draft",
           header: "Draft",
@@ -134,7 +133,7 @@ function JobList() {
   }, []);
 
   return (
-    <Page title="CV" description="Save a job, check which of your Claims match it, then draft and edit its CV.">
+    <Page title="CV" description="Save a job, check which of your evidence matches it, then draft and edit its CV.">
       <Section title="New job">
         <Intake
           onSaved={(id, created) => {
@@ -192,14 +191,14 @@ function JobList() {
           />
         )}
       </Section>
-      {data?.v3 && <p><a href={`${CV_BASE}/material`}>Manage CV Wordings and Setups</a></p>}
+      <p><a href={`${CV_BASE}/material`}>Manage CV Wordings and Setups</a></p>
       <Section title="Learn from sent CVs">
         <p className="cv-muted">
-          Wordings you improved by hand on sent CVs, proposed as the Claims' new defaults. <a href={`${CV_BASE}/learn`}>Open the proposals</a>
+          Wordings you improved by hand on sent CVs, proposed as approved Wordings. <a href={`${CV_BASE}/learn`}>Open the proposals</a>
         </p>
       </Section>
       <Section title="Generic CVs">
-        <p className="cv-muted">A CV for no job in particular, from a saved setup: its Claims and its headline.</p>
+        <p className="cv-muted">A CV for no job in particular, from a saved Setup: its Wordings and its headline.</p>
         {setups && <SetupTable setups={setups.setups} />}
       </Section>
     </Page>
@@ -368,18 +367,16 @@ function JobPage({ id }: { id: string }) {
                   {view.draft.fit !== fit.checked && <Badge tone="warn">fit checked again since</Badge>}
                 </p>
               ) : (
-                <p className="cv-muted">{view.v3 ? "No Draft yet. The page selects approved Wordings using this Fit." :
-                  "No draft yet. A draft uses only the Claims below, plus your name, contact, education, languages and role headings."}</p>
+                <p className="cv-muted">No draft yet. The page selects approved Wordings using this fit.</p>
               )}
               <Button variant="primary" href={`${CV_BASE}/${job.id}/draft`}>
                 {view.draft ? "Open the draft" : "Draft a CV"}
               </Button>
             </Card>
           </Section>
-          <Section title={view.v3 ? "Fit evidence" : "Claims a CV for this job may use"}>
+          <Section title="Fit evidence">
             <Card>
-              <p className="cv-muted">{view.v3 ? "Evidence cited by strong and partial Fit results." :
-                "Every Claim a strong or partial line cites. A job CV uses only these."}</p>
+              <p className="cv-muted">Evidence that strong and partial lines cite.</p>
               <Claims claims={fit.cvClaims} />
             </Card>
           </Section>

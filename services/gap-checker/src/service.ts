@@ -1,5 +1,5 @@
 import type { v3 } from "@career/core";
-import { digest, evidenceText, loadGapBank, type GapBank } from "./bank.ts";
+import { digest, loadGapBank, type GapBank } from "./bank.ts";
 import type { CheckedReport } from "./citations.ts";
 import { isModelId, type ModelId } from "./models.ts";
 import { asLocalPath, asUrl, fetchPosting, PostingError, readPostingFile, type FetchedPosting } from "./posting.ts";
@@ -16,8 +16,8 @@ export const MAX_POSTING_CHARS = 30_000;
 /** `requirements`: a saved job's fixed list (not taken from HTTP input; jobs.ts passes it). */
 export type GapRequest = { posting?: unknown; model?: unknown; requirements?: FixedRequirement[] };
 
-/** The answer: the checked report, the text of each cited Claim, and what was read when the input was a URL or a file. */
-export type GapResponse = CheckedReport & { input?: { evidence: string }; citations?: Record<string, v3.Citation>; evidence: Record<string, string>; fetched?: FetchedPosting };
+/** The answer: the checked report, each cited fact with its text, and what was read when the input was a URL or a file. */
+export type GapResponse = CheckedReport & { input: { evidence: string }; citations: Record<string, v3.Citation>; evidence: Record<string, string>; fetched?: FetchedPosting };
 
 export class GapError extends Error {
   constructor(
@@ -91,18 +91,13 @@ export async function checkGaps(request: GapRequest, deps: GapDeps = defaultDeps
     throw new GapError(`No job posting found${where}. ${checked.report.summary} Paste the posting text instead.`, 422, fetched);
   }
 
-  // The text of each cited Claim, so the page can show the evidence.
+  // Each cited fact and its text, so the page can show the evidence.
   const cited = new Set(checked.report.requirements.flatMap((r) => r.claimIds));
   const evidence: Record<string, string> = {};
-  for (const claim of bank.claims) if (cited.has(claim.id)) evidence[claim.id] = evidenceText(claim);
-
-  if (bank.facts) {
-    const citations: Record<string, v3.Citation> = {};
-    for (const f of bank.facts) if (cited.has(f.label)) {
-      citations[f.label] = f.citation;
-      evidence[f.label] = String(f.external.value);
-    }
-    return { ...checked, evidence, fetched, citations, input: { evidence: digest(bank.facts) } };
+  const citations: Record<string, v3.Citation> = {};
+  for (const f of bank.facts) if (cited.has(f.label)) {
+    citations[f.label] = f.citation;
+    evidence[f.label] = String(f.external.value);
   }
-  return { ...checked, evidence, fetched };
+  return { ...checked, evidence, fetched, citations, input: { evidence: digest(bank.facts) } };
 }

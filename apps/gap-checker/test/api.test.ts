@@ -8,6 +8,7 @@ const RESPONSE: GapResponse = {
   issues: [],
   stats: { requirements: 0, citations: 0, inventedCitations: 0 },
   evidence: {},
+  citations: {},
 };
 
 let server: Server | undefined;

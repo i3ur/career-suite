@@ -5,7 +5,7 @@ description: Mark a job's CV as sent after the user submitted the application, k
 
 # Mark the application as sent
 
-The user submitted the application on the employer's site. Mark the CV as sent: the exact files that went out are kept beside its approved version, and the PDF is copied into the application folder. Marking sent is the user's decision. You only ask, and run the commands after the user's yes in chat.
+The user submitted the application on the employer's site. Mark the CV as sent: the exact files that went out are kept with the approved revision, and the PDF is copied into the application folder. Marking sent is the user's decision. You only ask, and run the commands after the user's yes in chat.
 
 Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
 
@@ -19,7 +19,7 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
    - `done`: this revision was marked sent already (`next.reason` says when). Say so; nothing to do for it.
    - `cv draft show` fails with `status: 404`: the job has no CV draft, so the CV was made elsewhere. Skip to step 7 to record which file went out.
    - Any other step (`review`, `fix`, `approve`, `export`): that revision is not approved and exported, so the file the user sent is not the current revision. Say `next.reason`. Ask which file the user sent. Hand over to `cv-export` only if the user wants to finish it now; never approve or export here.
-3. **Find the application folder.** Run `cv applications --json`. The job description file is in `applications/<folder>/job/` (from `job-create-jd`). Pick the folder that has this job's JD file there; else the one whose name matches the company (lower case, words joined by hyphens). Several fit, or none: show the list and ask. No folder fits at all: ask if the user wants to mark it sent without a folder (the files are still kept beside the version).
+3. **Find the application folder.** Run `cv applications --json`. The job description file is in `applications/<folder>/job/` (from `job-create-jd`). Pick the folder that has this job's JD file there; else the one whose name matches the company (lower case, words joined by hyphens). Several fit, or none: show the list and ask. No folder fits at all: ask if the user wants to mark it sent without a folder (the files are still kept with the revision).
 4. **Ask once.** Show what will happen and ask, for example: "Mark CV revision 4 as sent today, and copy its PDF to `applications/acme/`?"
    - The date is always today. If the user sent it on another day, say that the record will say today.
    - Say that the sent CV also becomes the job's CV in the tracker (step 7).
@@ -27,9 +27,9 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
    - `cv sent <JOB-id> --revision N --application <folder> --confirmed-by-user --json` (N = `draft.revision`)
    - Leave out `--application` when the user chose no folder.
    - Never pass `--confirmed-by-user` without that yes. A yes for some revisions never counts for others: if a revision changed since you asked, ask again.
-   - It fails with `status: 409`: show `error` ("Export revision N first", "already marked sent", "changed since this page loaded it"); run `draft show` again and go back to step 2. `status: 400` "No folder applications/…": back to step 3.
+   - It fails with `status: 409`: show `error` ("Export this approved Revision first", "already marked sent", a file that "differs from the original export"); run `draft show` again and go back to step 2. `status: 400` or `404` about the application folder: back to step 3.
 6. **Say what changed.** In one line each:
-   - The DOCX and PDF of the sent revision are kept in `cvs/versions/`, so later exports do not replace them.
+   - The DOCX and PDF of the sent revision stay with that revision; `cv version-file <JOB-id> N pdf` gives the path.
    - The PDF is copied into `applications/<folder>/`. A different file with the same name stays; the new one gets `_rN` in its name. The CV's `accepted` file there names the sent CV.
 7. **Record the CV in the tracker.** Every application that went out needs its CV in the tracker; the tracker never guesses it. First run `npm run applications:scan`, so a newly saved job has a row. Find the row: its id is `<folder>::<role slug>`, listed by `npm run --silent applications:cv -- --json list <row-id>` (read `applications/tracker.json` to find ids; never edit it).
    - After step 5: the list's newest PDF is the one `cv sent` just copied. Run `npm run --silent applications:cv -- --json set <row-id> <that path> --applied`.

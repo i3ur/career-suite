@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { readSetups, v2, type v3 } from "@career/core";
+import type { v3 } from "@career/core";
 import { GapError } from "@career/gap-checker";
 import { z } from "zod";
 import type { DraftDeps } from "../draft.ts";
@@ -10,20 +10,23 @@ import { calculateExperience, experienceRule } from "./experience.ts";
 const citations = z.array(citationSchema).min(1);
 /** Which CVs a Wording fits. Absent means any. This is a choice about the CV, not part of the approved text. */
 const uses = z.enum(["any", "job", "none"]);
-const original = z.strictObject({
-  claim: z.string().regex(/^CLM-[A-Z0-9-]+$/), statement: z.string(), wordings: z.array(z.string()),
-  stamp: z.string().optional(), visibility: z.string().optional(), checked: z.string().optional(),
-});
+/** The approval a Wording had before the bank's current format. It stays with the Wording as history. */
+type EarlierApproval = {
+  original?: { claim: string; statement: string; wordings: string[]; stamp?: string; visibility?: string; checked?: string };
+  /** The earlier approval was checked against its bank when the Wording moved here. */
+  approvalVerified?: true;
+  /** Which part of the text each citation supports. */
+  complementary?: { citation: v3.Citation; excerpt: string }[];
+};
 const proposalSchema = z.strictObject({
   id: z.string().regex(/^WORDING-[A-Z0-9-]+$/), text: z.string().min(1), citations,
   experience: experienceRule.optional(),
-  complementary: z.array(z.strictObject({ citation: citationSchema, excerpt: z.string().trim().min(1) })).optional(),
   section: z.enum(["experience", "skills", "projects", "summary"]),
   roleTags: z.array(z.string()).default([]), role: z.string().regex(/^ROLE-[A-Z0-9-]+$/).optional(),
-  project: z.string().regex(/^PROJECT-[A-Z0-9-]+$/).optional(), original: original.optional(), use: uses.optional(),
+  project: z.string().regex(/^PROJECT-[A-Z0-9-]+$/).optional(), use: uses.optional(),
 });
 export type WordingProposal = z.infer<typeof proposalSchema>;
-type PreviewWording = WordingProposal & { calculation?: ReturnType<typeof calculateExperience>; approvalVerified?: true };
+type PreviewWording = WordingProposal & EarlierApproval & { calculation?: ReturnType<typeof calculateExperience> };
 export type Wording = PreviewWording & { approved: { date: string; support: string; content: string } };
 const wordingContent = (w: WordingProposal) => {
   const { approved: _approval, use: _use, ...content } = w as Wording;
@@ -59,22 +62,7 @@ export function setWordingUse(id: string, use: unknown, bank: v3.Snapshot, deps:
   return { id, use: choice.data };
 }
 
-// Extraction offers candidates. Only an explicit per-Wording mapping selects a combination.
-function checkCombination(proposal: WordingProposal) {
-  const { complementary, citations, original, text } = proposal;
-  if (!complementary) {
-    if (original && citations.length > 1)
-      throw new GapError("Choose one replacement or identify the part supported by each complementary citation.", 409);
-    return;
-  }
-  const remaining = new Set(citations.map(citationKey));
-  if (!original || citations.length < 2 || complementary.length !== citations.length ||
-      new Set(complementary.map(part => part.excerpt)).size !== citations.length ||
-      complementary.some(part => !remaining.delete(citationKey(part.citation)) || !text.includes(part.excerpt)))
-    throw new GapError("Match each selected citation once to a distinct excerpt of the original Wording.", 409);
-}
-
-export function wordingBatch(input: unknown, bank: v3.Snapshot, deps: DraftDeps, token?: unknown, archive?: v2.BankV2) {
+export function wordingBatch(input: unknown, bank: v3.Snapshot, deps: DraftDeps, token?: unknown) {
   const parsed = z.array(proposalSchema).min(1).safeParse(input);
   if (!parsed.success) throw new GapError("Give a batch of Wordings with IDs, text, sections and citations.", 400);
   const file = locations(deps).wordings;
@@ -86,26 +74,16 @@ export function wordingBatch(input: unknown, bank: v3.Snapshot, deps: DraftDeps,
     ids.add(proposal.id);
     if (plainLine(proposal.text) !== proposal.text) throw new GapError("Wording text must have no outer spaces.", 400);
     if (proposal.experience) {
-      if (proposal.section !== "summary" || proposal.complementary || proposal.experience.asOf > deps.today().slice(0, 7))
+      if (proposal.section !== "summary" || proposal.experience.asOf > deps.today().slice(0, 7))
         throw new GapError("Use a dated experience calculation for a Summary with explicit period citations.", 409);
-    } else checkCombination(proposal);
+    }
     const facts = exactFacts(bank, proposal.citations);
     if (new Set(facts.map(f => citationKey(f.citation))).size !== facts.length)
       throw new GapError("A citation appears twice in this Wording.", 400);
     const proposed: PreviewWording = { ...proposal, citations: facts.map(f => f.citation) };
     if (proposal.experience) proposed.calculation = calculateExperience(proposal.experience, proposal.text, facts);
     const prior = stored.find(w => w.id === proposed.id);
-    if (proposal.original) {
-      const claim = archive?.claims().find(c => c.id === proposal.original!.claim);
-      const index = Number(proposal.id.split("-").at(-1)) - 1;
-      if (!claim || !claim.approved || claim.approved !== v2.approvalHash(claim.statement, claim.wording ?? []) ||
-        digest(originalEvidence(claim)) !== digest(proposal.original) ||
-        proposal.id !== "WORDING-" + claim.id.slice(4) + "-" + (index + 1) || claim.wording?.[index] !== proposal.text ||
-        digest(claim.role_tags ?? []) !== digest(proposal.roleTags))
-        throw new GapError("Verify the original text, tags and approval against the v2 archive with --from.", 409);
-      proposed.original = originalEvidence(claim);
-      proposed.approvalVerified = true;
-    } else if (prior?.original) {
+    if (prior?.original) {
       proposed.original = prior.original;
       proposed.approvalVerified = prior.approvalVerified;
     }
@@ -123,55 +101,6 @@ export function wordingBatch(input: unknown, bank: v3.Snapshot, deps: DraftDeps,
   }));
   write(file, [...approved, ...stored.filter(w => !ids.has(w.id))], { previous });
   return { approved };
-}
-
-function originalEvidence(claim: ReturnType<v2.BankV2["claims"]>[number]) {
-  return { claim: claim.id, statement: claim.statement, wordings: claim.wording ?? [],
-    stamp: claim.approved, visibility: claim.visibility, checked: claim.checked };
-}
-
-/** Rehearsal input for the CV approval queue. The original archive is read-only. */
-export function extractWordings(bank: v2.BankV2, mappings: unknown, target: v3.Snapshot) {
-  const map = z.record(z.string(), z.array(citationSchema)).parse(mappings ?? {});
-  return bank.claims().flatMap(claim => (claim.wording ?? []).map((text, index) => {
-    const choices = map[claim.id] ?? [];
-    const original = originalEvidence(claim);
-    const approvalVerified = !!claim.approved && claim.approved === v2.approvalHash(claim.statement, claim.wording ?? []);
-    const pending = choices.length === 0 ? "Missing replacement evidence" : choices.length > 1 ? "Review split or competing replacements" : undefined;
-    let supportPreview: ReturnType<typeof support> | undefined;
-    if (choices.length) {
-      try { supportPreview = support(target, exactFacts(target, choices)); } catch { /* Missing replacements stay pending. */ }
-    }
-    return {
-      proposal: {
-        id: "WORDING-" + claim.id.slice(4) + "-" + (index + 1), original, text, citations: choices,
-        roleTags: claim.role_tags ?? [], section: claim.type === "skill" ? "skills" : "experience",
-      },
-      status: !approvalVerified ? "Original approval unavailable" : pending ?? (supportPreview ? "Review v3 citations" : "Replacement unavailable"),
-      approvalVerified, support: supportPreview,
-    };
-  }));
-}
-
-export function extractSetups(archive: string, input: unknown, deps: DraftDeps, bank: v3.Snapshot) {
-  const mappings = z.record(z.string(), z.array(z.string())).parse(input ?? {});
-  const available = activeWordings(bank, deps);
-  return readSetups(archive).map(original => {
-    const choices = original.claims.map(id => {
-      const wordings = [...new Set(mappings[id] ?? [])];
-      return { id, wordings, unavailable: wordings.filter(id => !available.some(w => w.id === id)) };
-    });
-    return {
-      original,
-      choices,
-      pending: choices.filter(c => c.wordings.length !== 1 || c.unavailable.length).map(c => c.id),
-      proposed: {
-        id: original.id, title: original.title, headline: original.headline, descriptor: original.descriptor,
-        headlineCitations: [], descriptorCitations: [],
-        wordings: choices.flatMap(c => c.wordings.length === 1 && !c.unavailable.length ? c.wordings : []),
-      },
-    };
-  });
 }
 
 const setupSchema = z.strictObject({

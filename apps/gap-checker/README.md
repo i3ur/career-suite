@@ -99,7 +99,7 @@ After the fix the run-to-run spread (3–4 points) is much smaller than the gap 
 
 ### Results after the move to the service (2026-11-17)
 
-Same 12 postings and labels, one run per model, through the Gap Checker service on the Bank v2 bank (178 public_cv Claims with their Roles, no Guardrails). The judge's guardrail check became a check that work at an ended Role isn't shown as current; it flagged nothing.
+Same 12 postings and labels, one run per model, through the Gap Checker service on the bank as it was then (178 Claims with their Roles, no Guardrails). The judge's guardrail check became a check that work at an ended Role isn't shown as current; it flagged nothing.
 
 | | Sonnet 5.5 | Opus 5.5 |
 |---|---|---|
@@ -115,4 +115,4 @@ Both match or beat the October range. Sonnet failed the CLI's JSON-schema check 
 
 Caveats: the judge is Opus 5.5, which may favour Opus output; recall is near 100% for both, so these labels don't separate the models; 12 postings and 5 labelled ones are a small set.
 
-The service reads a Bank v2 evidence bank (outside this repo): the public_cv Claims with their wordings, and the Roles they belong to with dates (Bank v2 has no Guardrails; a Role's end date says what is current), sent in one cached prompt. Every cited ID is checked against the bank after generation; unknown IDs are removed and reported, and a match left with no valid claim becomes a gap.
+These runs used the bank format of that time. Today the service reads every current fact in the bank, with its context and dates, in one cached prompt. Every cited label is checked after generation: unknown ones are removed and reported, and a match left with no valid evidence becomes a gap.

@@ -17,7 +17,7 @@ const api = readFileSync(join(SRC, "api.ts"), "utf8");
 const routes = [...COMMANDS.flatMap((c) => c.routes.map((r) => ({ command: c.name, route: r }))), ...JOBS_COMMANDS.flatMap((c) => c.routes.map((r) => ({ command: c.name, route: r })))].map(
   ({ command, route }) => {
     const [method, path] = route.split(" ") as [string, string];
-    const sample = path.replace(":job", "JOB-ACME-LEAD").replace(":setup", "SETUP-GENERIC").replace(":n", "1").replace(":learn", "L-abc123").replace(":claim", "CLM-GO-01");
+    const sample = path.replace(":job", "JOB-ACME-LEAD").replace(":setup", "SETUP-GENERIC").replace(":n", "1").replace(":learn", "L-abc123").replace(":claim", "PERSON.name");
     return { command, method, path: sample };
   },
 );

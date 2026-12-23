@@ -13,7 +13,7 @@ const relationships = [
 const internal = new Set(["id", "kind", "confirmed_at", "confirmation_hash",
   "confirmed_sources", "confirmed_field_sources", "field_sources", "sources"]);
 
-// Migration also needs the edges of a partially reviewed graph.
+// Every link a record stores, with the field that holds it.
 export function entityLinks(f: Entity["frontmatter"]) {
   const edges: Link[] = [];
   const link = (field: string, to: string) => edges.push({ from: f.id, field, to });
@@ -89,7 +89,7 @@ export function indexValidated(entities: readonly Entity[]) {
     checkDates(f);
     function link(field: string, to: string) {
       if (to === from) throw new Error(`${from}.${field}: self-link`);
-      // I1 validates each field's target prefix and each record's kind against its ID.
+      // The schemas validate each field's target prefix and each record's kind against its ID.
       if (!records.has(to)) throw new Error(`${from}.${field}: missing target ${to}`);
       const edge = freeze({ from, field, to });
       index(outgoing, from, edge);

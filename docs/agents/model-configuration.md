@@ -1,6 +1,6 @@
 # Handoff for model configuration
 
-The CV app uses Option A, direct task settings. See [Choose models and reasoning effort](../../apps/cv/README.md#choose-models-and-reasoning-effort) for the available settings and commands. The examples below record the layouts considered.
+The CV app uses Option A, direct task settings. See [Choose models and reasoning effort](../../apps/cv/README.md#choose-models-and-reasoning-effort) for the available settings and commands. The examples below record the layouts considered, and the first section names files as they were then: the writer, editor and judge now live in `apps/cv/src/v3/models.ts`.
 
 ## Behaviour before configuration
 
@@ -109,4 +109,4 @@ The file contains model and effort settings. Provider connections and credential
 2. Resolve model and effort independently. Explicit CLI or request settings take precedence, followed by task-specific environment settings, the settings under the task in the file, and the existing fallbacks. Preserve existing behaviour without a file, including the draft model override covering both calls. Validate unknown tasks, unsupported models and effort levels.
 3. Pass resolved settings to each call. Check model and effort in the existing optional call log. Keep prompts, citation validation and review gates intact.
 4. Test precedence, missing and malformed files, mixed providers, separate writer and editor settings, and evaluator isolation with synthetic data. Run `npm run check`. Typecheck the comparison script separately because app scripts are outside the root TypeScript project.
-5. For a live preview see `apps/cv/README.md`. Compare the same jobs and prompts. Inspect which evidence survives, alongside the reader's takeaway. The historical `npm run cv:review-eval` needs the external Career Tracker fixtures, including `evals/verdicts.toml`, missing during this trial. Revalidate the factual judge before changing its default.
+5. For a live preview see `apps/cv/README.md`. Compare the same jobs and prompts. Inspect which evidence survives, alongside the reader's takeaway. `npm run cv:review-eval` checks the factual review on a synthetic CV. Revalidate the factual judge before changing its default.

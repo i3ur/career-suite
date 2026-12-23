@@ -3,20 +3,19 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { GapBank } from "../src/bank.ts";
 import { checkCitations } from "../src/citations.ts";
 import { checkSavedJob, formatJobs, guessTitle, saveJobPosting, setRequirements, showJob, type JobDeps } from "../src/jobs.ts";
 import type { FixedRequirement } from "../src/report.ts";
 import { readFit, readJob } from "@career/core";
 import { createGapServer } from "../src/server.ts";
+import { GO_BANK as bank } from "./helpers.ts";
 
-const bank: GapBank = { claims: [{ id: "CLM-GO-01", statement: "Used Go.", wording: ["Wrote services in Go"] }], roles: [] };
 const POSTING = "Backend Engineer at Acme\n\nYou know Go, Kubernetes and Terraform and like small teams.";
 
 const LINES = [
-  { requirement: "Go", kind: "must", verdict: "strong", reasoning: "You used Go.", claimIds: ["CLM-GO-01"] },
+  { requirement: "Go", kind: "must", verdict: "strong", reasoning: "You used Go.", claimIds: ["E1"] },
   { requirement: "Kubernetes", kind: "must", verdict: "gap", reasoning: "No claim.", claimIds: [] },
-  { requirement: "Terraform", kind: "nice", verdict: "partial", reasoning: "Invented cite drops to gap.", claimIds: ["CLM-NOPE"] },
+  { requirement: "Terraform", kind: "nice", verdict: "partial", reasoning: "Invented cite drops to gap.", claimIds: ["E99"] },
 ] as const;
 
 function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | undefined)[] } {
@@ -27,6 +26,7 @@ function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | un
     postings,
     fixed,
     loadBank: () => bank,
+    currentBank: () => bank,
     generate: async (b, posting, model, list) => {
       postings.push(posting);
       fixed.push(list);
@@ -87,8 +87,8 @@ describe("saved jobs", () => {
 
     // The fit keeps every line, strong ones too; the invented cite is gone.
     expect(readFit(saved.job.id, d.fitsDir())).toEqual(again.fit);
-    expect(again.fit.lines.map((l) => [l.ref, l.verdict, l.claims])).toEqual([
-      ["R1", "strong", ["CLM-GO-01"]],
+    expect(again.fit.lines.map((l) => [l.ref, l.verdict, l.citations])).toEqual([
+      ["R1", "strong", [{ id: "CONTRIBUTION-GO" }]],
       ["R2", "gap", []],
       ["R3", "gap", []],
     ]);

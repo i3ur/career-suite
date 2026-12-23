@@ -1,4 +1,4 @@
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fitId, requirementDigest, v3, writeFit, writeJob, type Job } from "@career/core";
 import { digest, evaluationBank } from "@career/gap-checker";
@@ -6,12 +6,10 @@ import { describe, expect, it } from "vitest";
 import { packForRowId } from "../src/prep.ts";
 import { tempData } from "./helpers.ts";
 
-const BANK = join(import.meta.dirname, "../../../packages/core/test/fixtures/sample-bank-v3");
 const ROLES = { lead: "Lead Example", other: "Other Example" };
 
 function setup() {
-  const { root, apps, bank } = tempData();
-  cpSync(BANK, bank, { recursive: true });
+  const { root, apps, bank } = tempData({ withBank: true });
   const rows = Object.entries(ROLES).map(([key, role]) => ({
     id: `acme::${key}`, company_slug: "acme", company: "Acme", role, status: "interview",
     link: { label: "Acme", url: `https://jobs.acme.example/${key}` },
@@ -37,7 +35,7 @@ function setup() {
 const under = (pack: string, ref: string) => pack.split(/^### /m).find((part) => part.split("\n")[0]!.includes(` ${ref} ·`)) ?? "";
 const section = (pack: string, name: string) => pack.split(`## ${name}\n`)[1]!.split(/^## /m)[0]!;
 
-describe("Bank v3 interview pack", () => {
+describe("interview pack from the bank", () => {
   it("shows the facts for each requirement, and two jobs get different facts", () => {
     const { save, pack } = setup();
     save("lead", [{ id: "R1", requirement: "Prevent duplicate dispatches", need: "must" }]);
@@ -124,8 +122,8 @@ describe("Bank v3 interview pack", () => {
       id: fitId(job.id), job: job.id, checked: "2026-10-02", summary: "Fine",
       input: { requirements: requirementDigest(job), evidence },
       lines: [
-        { ref: "R1", verdict: "strong", claims: [], citations: [{ id: "RESPONSIBILITY-AUDIT" }, { id: "ROLE-ACME-2024", path: "title" }], reasoning: "Owned the review." },
-        { ref: "R2", verdict: "gap", claims: [], citations: [], reasoning: "Nothing shows it." },
+        { ref: "R1", verdict: "strong", citations: [{ id: "RESPONSIBILITY-AUDIT" }, { id: "ROLE-ACME-2024", path: "title" }], reasoning: "Owned the review." },
+        { ref: "R2", verdict: "gap", citations: [], reasoning: "Nothing shows it." },
       ],
     }, join(root, "fits", "v3"));
     const current = pack("lead");
@@ -155,7 +153,7 @@ describe("Bank v3 interview pack", () => {
     writeFit({
       id: fitId(job.id), job: job.id, checked: "2026-10-02", summary: "Fine",
       input: { requirements: requirementDigest(job), evidence: digest(evaluationBank(v3.readBankV3(bank)).facts) },
-      lines: ["R1", "R2"].map((ref) => ({ ref, verdict: "partial" as const, claims: [], citations: [{ id: "RESPONSIBILITY-AUDIT" }], reasoning: `Only a part of ${ref}.` })),
+      lines: ["R1", "R2"].map((ref) => ({ ref, verdict: "partial" as const, citations: [{ id: "RESPONSIBILITY-AUDIT" }], reasoning: `Only a part of ${ref}.` })),
     }, join(root, "fits", "v3"));
     const gaps = section(pack("lead"), "Gaps");
     expect(gaps).toContain("Partly covered, prepare an honest answer:");

@@ -8,15 +8,16 @@ const RESULT: GapResponse = {
     postingFound: true,
     summary: "A good fit on APIs, a gap on Go.",
     requirements: [
-      { requirement: "Built REST APIs", kind: "must", verdict: "strong", reasoning: "Built about 12 internal APIs.", claimIds: ["CLM-ACME-API-01"] },
+      { requirement: "Built REST APIs", kind: "must", verdict: "strong", reasoning: "Built about 12 internal APIs.", claimIds: ["E1"] },
       { requirement: "Go", kind: "nice", verdict: "gap", reasoning: "No Go in the bank.", claimIds: [] },
     ],
   },
-  issues: [{ requirement: "Go", problem: 'verdict "partial" had no valid claim; set to gap' }],
+  issues: [{ requirement: "Go", problem: 'verdict "partial" had no valid evidence; set to gap' }],
   stats: { requirements: 2, citations: 1, inventedCitations: 0 },
   mode: "local",
   model: "claude-sonnet-5-5",
-  evidence: { "CLM-ACME-API-01": "Built about 12 internal APIs" },
+  evidence: { E1: "Built about 12 internal APIs" },
+  citations: { E1: { id: "CONTRIBUTION-API" } },
   fetched: { url: "https://example.com/job", title: "Engineer at Example", text: "We need APIs.", source: "json-ld" },
 };
 
@@ -34,7 +35,7 @@ describe("Gap Checker page", () => {
     expect(html).toContain("A good fit on APIs, a gap on Go.");
     expect(html).toContain("Strong");
     expect(html).toContain("(nice to have)");
-    expect(html).toContain("<code>CLM-ACME-API-01</code> Built about 12 internal APIs");
+    expect(html).toContain("<code>CONTRIBUTION-API</code> Built about 12 internal APIs");
     expect(html).toContain("fixed 1 problem(s)");
     expect(html).toContain("Engineer at Example");
     expect(html).toContain("structured posting data");

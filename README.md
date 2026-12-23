@@ -19,9 +19,9 @@ It is free, open source, and made for anyone who needs to show their own track r
 
 The bank is the product. It holds:
 
-- **Facts you checked.** Each fact (a Claim) is confirmed by you and backed by your own account of what happened (a Note).
+- **Facts you checked.** Each fact (a Claim) is confirmed by you and backed by your own account of what happened (a Source).
 - **Your words.** You approve the exact wordings each fact may appear in.
-- **Your history.** Facts are kept by job and project, with longer Stories for interviews and reviews.
+- **Your history.** Facts are kept by job and project: the problem, your part, the decision and the result.
 
 You build it from what you have: an old CV, or an interview with your AI agent. Nothing goes in without your yes.
 
@@ -33,7 +33,7 @@ Every tool reads from the one bank. None keeps its own copy of your facts.
 | --- | --- | --- |
 | **CV** | A CV for each job, picked from your approved wordings and checked line by line. Export as PDF and DOCX. | Works today |
 | **Gap Checker** | Paste a job. See each requirement rated strong, partial or gap, with the facts behind it. | Works today |
-| **Applications** | Every job by stage, the exact CV you sent, and interview prep from your Stories. | Works today |
+| **Applications** | Every job by stage, the exact CV you sent, and interview prep from your facts. | Works today |
 | **Self Education** | A library of books, courses and projects to close your gaps. | Works today |
 | **Quick capture** | Save a memory in seconds, then review it into a checked fact. | Next |
 | **Brag book** | Your results from a chosen period, for a review or promotion case. | Planned |
@@ -72,7 +72,8 @@ Set up Career Suite for me from https://github.com/i3ur/career-suite.
 3. Run `npm install`.
 4. Make my private data folder at ~/career-data, outside every git repo:
    `npm run bank -- init ~/career-data`, then `echo ~/career-data > .career-data`.
-   Check it with `npm run --silent data-root -- --json`.
+   Check it with `npm run --silent data-root -- --json`. It says `no-bank`
+   until I save my first facts; that is expected.
 5. Ask me if I want PDF and DOCX export. If yes, check for uv, LibreOffice,
    poppler and the IBM Plex Serif font. Tell me what is missing and how to
    install it, and wait for my yes before you install anything.

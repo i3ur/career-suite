@@ -15,7 +15,7 @@ import { checkGaps, defaultDeps, GapError, type GapDeps } from "./service.ts";
  *   POST /jobs    {posting, title?, company?} → {job, created}: saves a posting (text, URL or file) into jobs/
  *   GET  /jobs                       → saved jobs, without their text
  *   GET  /gaps                       → the gap list
- *   GET  /bank                       → {claims, roles, rendered}: the bank as the model reads it (the eval's judge needs it)
+ *   GET  /bank                       → {facts, rendered}: the evidence labels, and the bank as the model reads it (the eval's judge needs it)
  *   GET  /health                     → {ok, mode, models}
  */
 
@@ -58,7 +58,7 @@ export function createGapServer(deps: GapDeps | JobDeps = defaultDeps): Server {
       }
       if (req.method === "GET" && path === "/bank") {
         const bank: GapBank = await deps.loadBank();
-        return send(res, 200, { claims: bank.claims, roles: bank.roles, facts: bank.facts?.map(({ label }) => ({ label })), rendered: renderBank(bank) });
+        return send(res, 200, { facts: bank.facts.map(({ label }) => ({ label })), rendered: renderBank(bank) });
       }
       if (req.method === "POST" && path === "/report") {
         const body = (await readJson(req)) as Record<string, unknown> | null;
@@ -88,7 +88,7 @@ export function startGapServer(port = Number(process.env.GAP_SERVICE_PORT ?? DEF
   // Reports take up to a few minutes.
   server.requestTimeout = 10 * 60 * 1000;
   server.listen(port, "127.0.0.1", () => {
-    console.log(`Gap Checker service on http://127.0.0.1:${port} (mode ${mode()}, ${bank.claims.length} claims)`);
+    console.log(`Gap Checker service on http://127.0.0.1:${port} (mode ${mode()}, ${bank.facts.length} facts)`);
   });
   return server;
 }

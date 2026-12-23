@@ -2,8 +2,9 @@ import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BANK_FILE } from "./bank-v2/kinds.ts";
-import { readVersionedBank } from "./versioned-bank.ts";
+import { BANK_FILE } from "./bank-format.ts";
+import { readBankV3 } from "./bank-v3/bank.ts";
+import { FORMAT } from "./bank-v3/schemas.ts";
 import { dataFolder } from "./data-folder.ts";
 
 /** Root of this repo (career-suite). */
@@ -91,12 +92,12 @@ export function dataStatus(options: DataRootOptions = {}): DataStatus {
     return { state: "folder-missing", ...at, message: `${source} names ${path}, which is not a folder` };
   }
   if (!existsSync(join(bankDir, BANK_FILE))) {
-    const old = existsSync(bankDir) ? ` (${bankDir} has no ${BANK_FILE}; an old bank needs \`bank convert\`)` : "";
-    return { state: "no-bank", ...at, message: `First intake required for v3. No bank in ${path}${old}` };
+    const old = existsSync(bankDir) ? ` (${bankDir} has no ${BANK_FILE})` : "";
+    return { state: "no-bank", ...at, message: `First intake required. No bank in ${path}${old}` };
   }
   try {
-    const { format } = readVersionedBank(applicationBankDir(path, env.BANK_PATH));
-    return { state: "ok", ...at, message: "bank " + format + " in " + path };
+    readBankV3(applicationBankDir(path, env.BANK_PATH));
+    return { state: "ok", ...at, message: "bank " + FORMAT + " in " + path };
   } catch (error) {
     return { state: "bad-bank", ...at, message: String(error) };
   }

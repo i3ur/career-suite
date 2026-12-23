@@ -1,14 +1,10 @@
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { GapBank } from "../src/bank.ts";
 import { checkCitations } from "../src/citations.ts";
 import { createGapServer } from "../src/server.ts";
 import { checkGaps, GapError, type GapDeps } from "../src/service.ts";
+import { GO_BANK as bank } from "./helpers.ts";
 
-const bank: GapBank = {
-  claims: [{ id: "CLM-GO-01", statement: "Used Go.", wording: ["Wrote services in Go"] }],
-  roles: [],
-};
 const POSTING = "We are hiring a backend engineer. You know Go and Kubernetes and like small teams.";
 
 const deps = (found = true): GapDeps => ({
@@ -22,8 +18,8 @@ const deps = (found = true): GapDeps => ({
         summary: found ? "Good fit." : "A job list.",
         requirements: found
           ? [
-              { requirement: "Go", kind: "must", verdict: "strong", reasoning: "You used Go.", claimIds: ["CLM-GO-01"] },
-              { requirement: "Kubernetes", kind: "must", verdict: "partial", reasoning: "", claimIds: ["CLM-NOPE-01"] },
+              { requirement: "Go", kind: "must", verdict: "strong", reasoning: "You used Go.", claimIds: ["E1"] },
+              { requirement: "Kubernetes", kind: "must", verdict: "partial", reasoning: "", claimIds: ["E99"] },
             ]
           : [],
       },
@@ -36,9 +32,10 @@ const deps = (found = true): GapDeps => ({
 });
 
 describe("checkGaps", () => {
-  test("returns the checked report with the text of each cited Claim", async () => {
+  test("returns the checked report with the text of each cited fact", async () => {
     const result = await checkGaps({ posting: POSTING }, deps());
-    expect(result.evidence).toEqual({ "CLM-GO-01": "Wrote services in Go" });
+    expect(result.evidence).toEqual({ E1: "Wrote services in Go" });
+    expect(result.citations).toEqual({ E1: { id: "CONTRIBUTION-GO" } });
     expect(result.report.requirements[1]!.verdict).toBe("gap");
     expect(result.stats.inventedCitations).toBe(1);
     expect(result.model).toBe("claude-opus-5-5");
@@ -79,7 +76,7 @@ describe("HTTP server", () => {
   test("POST /report", async () => {
     const res = await fetch(`${base}/report`, { method: "POST", body: JSON.stringify({ posting: POSTING }) });
     expect(res.status).toBe(200);
-    expect((await res.json()).evidence["CLM-GO-01"]).toBe("Wrote services in Go");
+    expect((await res.json()).evidence["E1"]).toBe("Wrote services in Go");
   });
 
   test("errors keep their status", async () => {
@@ -90,7 +87,9 @@ describe("HTTP server", () => {
 
   test("GET /bank and /health", async () => {
     const bankRes = await (await fetch(`${base}/bank`)).json();
-    expect(bankRes.rendered).toContain("[CLM-GO-01] Used Go.");
+    expect(bankRes.facts).toEqual([{ label: "E1" }]);
+    expect(bankRes.rendered).toContain("[E1] ");
+    expect(bankRes.rendered).not.toContain("CONTRIBUTION-GO");
     const health = await (await fetch(`${base}/health`)).json();
     expect(health.ok).toBe(true);
   });

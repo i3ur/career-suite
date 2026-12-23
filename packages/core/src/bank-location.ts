@@ -1,7 +1,6 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { BANK_FILE } from "./bank-v2/kinds.ts";
-import { BankFormatError } from "./bank-v2/read.ts";
+import { BANK_FILE, BankFormatError } from "./bank-format.ts";
 
 // A link to a bank would give readers and recovery a different sibling lock.
 export function checkBankRoot(dir: string) {
@@ -19,7 +18,7 @@ function checkAncestorLock(parent: string) {
   }
 }
 
-// Setup and conversion can create several missing parents. Check the real
+// Setup can create several missing parents. Check the real
 // ancestors of the destination before any command starts writing.
 export function checkLocation(bankDir: string, { createParents = false } = {}) {
   const dir = resolve(bankDir);

@@ -24,8 +24,8 @@ async function judge<T>(schema: z.ZodType<T>, system: string, prompt: string): P
 }
 
 // Faithfulness: does each line's reasoning say only what its cited records say?
-// Rules adapted from the bank's generation policy (Wording, Blocked). Bank v2
-// has no Guardrails: "don't show this work as current" is now a Role's end date.
+// Rules adapted from the bank's generation policy (Wording, Blocked). The bank
+// has no Guardrails: "don't show this work as current" is a Role's end date.
 
 export const faithfulnessSchema = z.object({
   lines: z.array(

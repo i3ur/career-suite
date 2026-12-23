@@ -74,15 +74,15 @@ export const PRODUCTS: readonly Product[] = [
   {
     id: "evidence-bank",
     name: "Evidence Bank",
-    description: "Your confirmed facts: Claims, Roles, Projects and Stories, and the questions waiting for review.",
+    description: "Your confirmed facts: context, Claims and the Sources behind them.",
     phase: "Phase 3",
-    todayNote: "Now: browse Claims and their links, edit wordings, delete. Other entities: the bank skills in Claude Code",
+    todayNote: "Now: browse, edit and delete records. New facts: the bank skills in Claude Code",
     href: "/bank",
   },
   {
     id: "cv",
     name: "CV",
-    description: "A CV for a job, built only from Claims that match it.",
+    description: "A CV for a job, built only from evidence that matches it.",
     phase: "Phase 1",
     href: "/cv",
   },
@@ -110,17 +110,6 @@ export const PRODUCTS: readonly Product[] = [
   },
 ];
 
-/** Entity counts the Evidence Bank tile shows, in order. */
-export const BANK_COUNTS = [
-  { key: "claim", label: "Claims" },
-  { key: "role", label: "Roles" },
-  { key: "project", label: "Projects" },
-  { key: "story", label: "Stories" },
-  { key: "question", label: "To review" },
-] as const;
-
-export type BankCountKey = (typeof BANK_COUNTS)[number]["key"];
-
 /** What GET /api/summary returns. */
 export interface Summary {
   bank: BankSummary;
@@ -128,8 +117,7 @@ export interface Summary {
 }
 
 export type BankSummary =
-  | { ok: true; dir: string; records: Record<string, number>; issues: number }
-  | { ok: true; dir: string; counts: Record<BankCountKey, number>; issues: number }
+  | { ok: true; dir: string; records: Record<string, number> }
   | { ok: false; dir?: string; error: string };
 
 export interface ToolStatus {

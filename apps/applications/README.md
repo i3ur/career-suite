@@ -40,7 +40,7 @@ When a row has an upcoming interview, the dashboard shows **Prepare for the inte
 
 The pack lists the requirements from the saved job in `jobs/` (the list `job-reqs` makes, must and nice) when there is one for this posting; otherwise it quotes the job description's headings.
 
-With Bank v3 the pack shows the facts for each requirement, the gaps and the stories to tell. The facts come from the job's current fit check, or from shared words when there is none.
+The pack shows the facts for each requirement, the gaps and the stories to tell. The facts come from the job's current fit check, or from shared words when there is none.
 
 ## Layout
 
@@ -51,7 +51,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/cv-link.ts` | List, set and clear a row's CV |
 | `src/report.ts` | Outcome report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |
-| `src/prep-v3.ts` | The Bank v3 pack: facts per requirement, gaps and stories |
+| `src/prep-v3.ts` | The pack's content: facts per requirement, gaps and stories |
 | `src/server.ts`, `web/index.html` | Dashboard server and page |
 | `src/availability.ts` | Whether a posting is still open |
 | `src/cli.ts` | The commands behind the `npm run applications*` scripts |

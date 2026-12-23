@@ -1,22 +1,20 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { dataFolder, detectBankFormat, readVersionedBank, v2, v3 } from "../src/index.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { dataFolder, v3 } from "../src/index.ts";
 import { confirmationHash } from "../src/bank-v3/confirmation.ts";
 
-const sample = join(import.meta.dirname, "fixtures", "sample-bank-v3");
-const old = join(import.meta.dirname, "fixtures", "sample-bank-v2");
+const sample = join(import.meta.dirname, "fixtures", "sample-bank");
 const roots: string[] = [];
-function copy(from = sample) {
+function copy() {
   const root = mkdtempSync(join(tmpdir(), "bank-v3-"));
   roots.push(root);
   const dir = dataFolder(root).bank;
-  cpSync(from, dir, { recursive: true });
+  cpSync(sample, dir, { recursive: true });
   return dir;
 }
 afterEach(() => {
-  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -32,54 +30,31 @@ function stamp(entity: v3.Entity) {
   return entity;
 }
 
-describe("explicit bank selection", () => {
-  it("uses the shared resolver only when given no directory", () => {
-    const dir = copy();
-    vi.stubEnv("CAREER_DATA", dirname(dir));
-    expect(readVersionedBank().format).toBe(v3.FORMAT);
-    const result = readVersionedBank(old);
-    expect(result.format).toBe(v2.FORMAT);
-    expect(result.bank.entities).toEqual(v2.readBankV2(old).entities);
-    expect(() => v2.readBankV2(dir)).toThrow(v2.BankFormatError);
-    expect(() => v3.readBankV3(copy(old))).toThrow(/format/);
-  });
+/** What the bank looked like before this format: a manifest and one of its Claims. */
+const OLD_CLAIM = "---\nid: CLM-ACME-API-01\nkind: claim\ntype: experience\nstatement: Built APIs.\nvisibility: public_cv\n---\n";
 
-  it.each(["", "name: example", "format: evidence-bank/99", "format: evidence-bank/2\nformat: evidence-bank/3"])(
+describe("bank format", () => {
+  it.each(["", "name: example", "format: evidence-bank/2", "format: evidence-bank/99", "format: evidence-bank/2\nformat: evidence-bank/3"])(
     "rejects invalid settings %s", yaml => {
       const dir = copy();
       writeFileSync(join(dir, "bank.md"), `---\n${yaml}\n---\n`);
-      expect(() => readVersionedBank(dir)).toThrow(/bank.md.*format/);
+      expect(() => v3.readBankV3(dir)).toThrow(/bank.md.*format/);
     },
   );
 
   it("rejects a missing manifest and a missing Person", () => {
     const dir = copy();
     rmSync(join(dir, "person.md"));
-    expect(() => readVersionedBank(dir)).toThrow(/person.md.*missing/);
+    expect(() => v3.readBankV3(dir)).toThrow(/person.md.*missing/);
     rmSync(join(dir, "bank.md"));
-    expect(() => detectBankFormat(dir)).toThrow(/bank.md/);
+    expect(() => v3.readBankV3(dir)).toThrow(/bank.md/);
   });
 
-  it.each(["role", "project", "person", "source", "decision"] as const)("detects a v3 %s among v2 files", kind => {
-    const dir = copy(old);
-    const file = v3.entityPath(fixture(kind));
-    mkdirSync(dirname(join(dir, file)), { recursive: true });
-    cpSync(join(sample, file), join(dir, file));
-    expect(() => readVersionedBank(dir)).toThrow(/mixed/);
-  });
-
-  it("allows v2 Markdown attachments with unrelated front matter", () => {
-    const dir = copy(old);
-    writeFileSync(join(dir, "sources", "article.md"), "---\nkind: source\ntitle: An article\n---\nOriginal");
-    expect(readVersionedBank(dir).format).toBe(v2.FORMAT);
-  });
-
-  it("rejects v2 entities in v3, including shared folders", () => {
-    for (const folder of ["roles", "claims"]) {
-      const dir = copy();
-      cpSync(join(old, folder), join(dir, folder), { recursive: true });
-      expect(() => readVersionedBank(dir)).toThrow(new RegExp(folder + "/.*md: frontmatter"));
-    }
+  it.each(["claims", "notes"])("rejects a file of the earlier format in %s/", folder => {
+    const dir = copy();
+    mkdirSync(join(dir, folder), { recursive: true });
+    writeFileSync(join(dir, folder, "CLM-ACME-API-01.md"), OLD_CLAIM);
+    expect(() => v3.readBankV3(dir)).toThrow(new RegExp(folder + "/.*md"));
   });
 });
 
@@ -142,7 +117,7 @@ describe("file contract", () => {
   it("checks paths against the kind and ID", () => {
     const dir = copy();
     cpSync(join(dir, "person.md"), join(dir, "extra.md"));
-    expect(() => readVersionedBank(dir)).toThrow(/extra.md.*expected person.md/);
+    expect(() => v3.readBankV3(dir)).toThrow(/extra.md.*expected person.md/);
   });
 
   it("reports the file, field and reason for malformed input", () => {
@@ -159,7 +134,7 @@ describe("file contract", () => {
       [text.slice(0, -4), /person.md.*frontmatter.*closing/],
     ] as const) {
       writeFileSync(path, invalid);
-      expect(() => readVersionedBank(dir)).toThrow(reason);
+      expect(() => v3.readBankV3(dir)).toThrow(reason);
     }
   });
 

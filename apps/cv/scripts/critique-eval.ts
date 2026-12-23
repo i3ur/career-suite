@@ -4,6 +4,7 @@
  * per CV, and per part when you gave one), critiques each CV against its
  * posting and compares.
  *
+ *   npm run cv:critique-eval -- --synthetic [--model ID]   one critique of a synthetic CV, without your ratings
  *   npm run cv:critique-eval -- [--case TEXT] [--model ID] [--jobs N] [--save FILE] [--career-tracker DIR]
  *
  * Prints per case: your rating, the rule score, the judge's own weighted
@@ -18,6 +19,8 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { isStructuredModel } from "@career/gap-checker";
 import { critiqueCv, PART_WEIGHTS, PARTS, type Critique, type Part } from "../src/critique.ts";
+import { runCritique } from "../src/critique-run.ts";
+import { syntheticCv } from "./synthetic.ts";
 
 const { values } = parseArgs({
   options: {
@@ -32,9 +35,10 @@ const { values } = parseArgs({
 if (!isStructuredModel(values.model)) throw new Error(`--model must be a known model id, got ${values.model}`);
 const model = values.model;
 if (values.synthetic) {
-  const { rehearse } = await import("./rehearse-v3.ts");
-  await rehearse({ phase: "critique", model });
-  process.exit(process.exitCode ?? 0);
+  const { job } = await syntheticCv();
+  const { critique, out } = await runCritique({ target: job, model });
+  console.log(JSON.stringify({ score: critique.score, rules: critique.rules.length, report: out }));
+  process.exit(0);
 }
 const evals = join(values["career-tracker"]!, "evals");
 

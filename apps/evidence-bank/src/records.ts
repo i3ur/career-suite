@@ -1,17 +1,15 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { detectBankFormat, readVersionedBank, v3 } from "@career/core";
+import { v3 } from "@career/core";
 
 function revisionOf(dir: string, fingerprint: string) {
   return createHash("sha256").update(JSON.stringify([resolve(dir), fingerprint])).digest("hex");
 }
 
+/** Every record with its fields, Sources, links and context. */
 export function browse(dir: string) {
-  if (detectBankFormat(dir) !== v3.FORMAT) return { records: undefined };
   const revision = v3.fingerprint(dir);
-  const selected = readVersionedBank(dir);
-  if (selected.format !== v3.FORMAT) return { records: undefined };
-  const { entities, knowledge } = selected.bank;
+  const { entities, knowledge } = v3.readBankV3(dir);
   const records = entities.map(entity => {
     const { id, kind, confirmed_at } = entity.frontmatter;
     const group = kind === "source" ? "Sources" : v3.folders[kind].startsWith("claims/") ? "Claims" : "Context";
@@ -29,6 +27,7 @@ export function browse(dir: string) {
 
 export type BrowserData = ReturnType<typeof browse>;
 
+/** Previews one record's update or deletion; with the preview's token and your confirmation, applies it. */
 export function maintainRecord(dir: string, body: Record<string, unknown>) {
   if (typeof body.id !== "string" || typeof body.revision !== "string") throw new Error("Missing record or revision.");
   const input = body.delete === true ? { delete: [body.id] } : { update: [body.record] };

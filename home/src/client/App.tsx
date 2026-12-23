@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppShell, Badge, Button, Card, Grid, Message, Page, Section, Stat, Stats, StatusDot, Table } from "@career/ui";
 import { cvNav } from "@career/cv/client";
-import { BANK_COUNTS, PRODUCTS, TOOLS, type BankSummary, type Product, type Summary, type Tool, type ToolStatus } from "../products.ts";
+import { PRODUCTS, TOOLS, type BankSummary, type Product, type Summary, type Tool, type ToolStatus } from "../products.ts";
 
 type Load = { state: "loading" } | { state: "ready"; data: Summary } | { state: "failed"; error: string };
 
@@ -28,18 +28,9 @@ function BankBody({ bank }: { bank: BankSummary | undefined }) {
   if (!bank) return <p className="home-desc">Reading the bank…</p>;
   if (!bank.ok) return <Message tone="warn">Can't read the bank: {bank.error}</Message>;
   return (
-    <>
-      <Stats>
-        {"records" in bank ? Object.entries(bank.records).map(([label, count]) => <Stat key={label} label={label} value={count} />) : BANK_COUNTS.map(({ key, label }) => (
-          <Stat key={key} label={label} value={bank.counts[key]} />
-        ))}
-      </Stats>
-      {bank.issues > 0 && (
-        <p>
-          <Badge tone="warn">{bank.issues} files could not be read</Badge> Run <code>npm run bank -- check</code>.
-        </p>
-      )}
-    </>
+    <Stats>
+      {Object.entries(bank.records).map(([label, count]) => <Stat key={label} label={label} value={count} />)}
+    </Stats>
   );
 }
 

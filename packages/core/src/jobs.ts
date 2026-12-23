@@ -2,14 +2,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import { createHash } from "node:crypto";
 import type { Citation } from "./bank-v3/context.ts";
 import { join } from "node:path";
-import { parseEntityFile, serializeEntity, type EntityFile, type Fields } from "./bank-v2/file.ts";
-import { detectBankFormat } from "./bank-format.ts";
-import { applicationBankDir, resolveDataRoot } from "./data-root.ts";
-import { dataFolder, fieldResults, resultFolder } from "./data-folder.ts";
+import { parseEntityFile, serializeEntity, type EntityFile, type Fields } from "./entity-file.ts";
+import { resolveDataRoot } from "./data-root.ts";
+import { dataFolder, resultFolder } from "./data-folder.ts";
 
 /**
- * Saved jobs and the gap list in the data folder (roadmap 1.2). Same file
- * shape as Bank v2: YAML frontmatter, then a Markdown body.
+ * Saved jobs and their checks in the data folder. A job is a Markdown entity
+ * file (entity-file.ts); a check is JSON, because its citations have structure.
  *
  *   jobs/JOB-<slug>.md            a saved posting. The body has two parts: "# Original posting"
  *                                 (the employer's text, word for word: what the check reads) and,
@@ -17,13 +16,10 @@ import { dataFolder, fieldResults, resultFolder } from "./data-folder.ts";
  *                                 (R1, R2 ... under Must-have and Nice-to-have, then the duties and
  *                                 stack, not rated). Older files keep the list in the frontmatter
  *                                 and the bare posting as the body; both are read.
- *   gaps/GAP-<job>-R<n>.md        one requirement of a saved job the bank does not
- *                                 (or only partly) show; the body is Gap Checker's reasoning
- *   fits/FIT-<job>.md             the job's fit matrix from its latest check (roadmap 1.3):
- *                                 every requirement's verdict and the Claims that back it;
- *                                 the body holds each line's reasoning under `## R<n>`
- *
- * readGaps reads only `kind: gap` files.
+ *   gaps/v3/GAP-<job>-R<n>.json   one requirement of a saved job the bank does not
+ *                                 (or only partly) show, with Gap Checker's reasoning
+ *   fits/v3/FIT-<job>.json        the job's fit matrix from its latest check: every
+ *                                 requirement's verdict and the evidence it cites
  */
 
 export type JobRequirement = { id: string; requirement: string; need: "must" | "nice" };
@@ -60,27 +56,19 @@ export type Gap = {
   found: string;
   /** Date of the latest check that still found it. */
   checked: string;
-  /** Claims that partly back a partial gap. */
-  claims?: string[];
-  citations?: Citation[];
+  /** The evidence the check read for this verdict. */
+  citations: Citation[];
   reasoning: string;
 };
 
 const JOB_ORDER = ["title", "company", "url", "saved"] as const;
-const GAP_ORDER = ["job", "ref", "requirement", "need", "verdict", "status", "found", "checked", "claims"] as const;
 
 export function jobsDir(dataRoot: string = resolveDataRoot()): string {
   return dataFolder(dataRoot).jobs;
 }
 
-function selectedResults(kind: "gaps" | "fits", root?: string) {
-  const paths = dataFolder(root ?? resolveDataRoot());
-  const bank = applicationBankDir(paths.root, root === undefined ? process.env.BANK_PATH : undefined);
-  return resultFolder(paths[kind], detectBankFormat(bank) === "evidence-bank/3" ? 3 : 2);
-}
-
-export const gapsDir = (root?: string) => selectedResults("gaps", root);
-export const fitsDir = (root?: string) => selectedResults("fits", root);
+export const gapsDir = (dataRoot: string = resolveDataRoot()) => resultFolder(dataFolder(dataRoot).gaps);
+export const fitsDir = (dataRoot: string = resolveDataRoot()) => resultFolder(dataFolder(dataRoot).fits);
 
 /** Upper-case words joined by hyphens, at most `max` characters, cut at a word end. */
 export function slug(text: string, max = 40): string {
@@ -272,55 +260,15 @@ export function saveJob(
 
 // ---------------------------------------------------------------- gaps
 
-export function gapToEntity(gap: Gap): EntityFile {
-  return {
-    id: gap.id,
-    kind: "gap",
-    fields: {
-      job: gap.job,
-      ref: gap.ref,
-      requirement: gap.requirement,
-      need: gap.need,
-      verdict: gap.verdict,
-      status: gap.status,
-      found: gap.found,
-      checked: gap.checked,
-      claims: gap.claims ?? [],
-    },
-    body: gap.reasoning,
-  };
-}
-
-export function entityToGap(entity: EntityFile): Gap {
-  const { fields } = entity;
-  return {
-    id: entity.id,
-    job: text(fields, "job") ?? "",
-    ref: text(fields, "ref") ?? "",
-    requirement: text(fields, "requirement") ?? "",
-    need: text(fields, "need") === "nice" ? "nice" : "must",
-    verdict: text(fields, "verdict") === "partial" ? "partial" : "gap",
-    status: text(fields, "status") === "closed" ? "closed" : "open",
-    found: text(fields, "found") ?? "",
-    checked: text(fields, "checked") ?? text(fields, "found") ?? "",
-    claims: list(fields, "claims"),
-    reasoning: entity.body,
-  };
-}
-
-/** Every `kind: gap` file. */
 export function readGaps(dir: string = gapsDir()): Gap[] {
-  if (fieldResults(dir)) return readResults<Gap>(dir, "GAP-");
-  return entityFiles(dir)
-    .filter(({ entity }) => entity.kind === "gap")
-    .map(({ entity }) => entityToGap(entity));
+  return readResults<Gap>(dir, "GAP-");
 }
 
 export function gapId(jobId: string, ref: string): string {
   return `GAP-${jobId.replace(/^JOB-/, "")}-${ref}`;
 }
 
-export type FoundGap = Pick<Gap, "ref" | "requirement" | "need" | "verdict" | "reasoning" | "claims" | "citations">;
+export type FoundGap = Pick<Gap, "ref" | "requirement" | "need" | "verdict" | "reasoning" | "citations">;
 
 export type GapWrite = { written: Gap[]; removed: string[]; kept: string[] };
 
@@ -331,7 +279,6 @@ export type GapWrite = { written: Gap[]; removed: string[]; kept: string[] };
  * finds are removed: the bank now shows them. Closed gaps are never touched.
  */
 export function writeJobGaps(jobId: string, found: FoundGap[], today: string, dir: string = gapsDir()): GapWrite {
-  if (found.some(item => !!item.citations !== fieldResults(dir))) throw new Error("Gap format does not match the selected bank");
   const seen = new Set<string>();
 
   for (const item of found) {
@@ -345,7 +292,7 @@ export function writeJobGaps(jobId: string, found: FoundGap[], today: string, di
   for (const item of found) {
     const id = gapId(jobId, item.ref);
     const old = previous.get(id);
-    const before = !item.citations || old?.need === item.need && old.requirement === item.requirement ? old : undefined;
+    const before = old?.need === item.need && old.requirement === item.requirement ? old : undefined;
     if (before?.status === "closed") {
       result.kept.push(id);
       continue;
@@ -360,12 +307,10 @@ export function writeJobGaps(jobId: string, found: FoundGap[], today: string, di
       status: "open",
       found: before?.found || today,
       checked: today,
-      claims: item.verdict === "partial" && item.claims?.length ? item.claims : undefined,
-      ...(item.citations && { citations: item.citations }),
+      citations: item.citations,
       reasoning: item.reasoning,
     };
-    if (item.citations) saveResult(dir, gap);
-    else writeFileSync(join(dir, id + ".md"), serializeEntity(gapToEntity(gap), { fieldOrder: GAP_ORDER }));
+    saveResult(dir, gap);
     result.written.push(gap);
   }
 
@@ -373,7 +318,7 @@ export function writeJobGaps(jobId: string, found: FoundGap[], today: string, di
     if (seen.has(id)) continue;
     if (gap.status === "closed") result.kept.push(id);
     else {
-      unlinkSync(join(dir, id + (gap.citations ? ".json" : ".md")));
+      unlinkSync(join(dir, id + ".json"));
       result.removed.push(id);
     }
   }
@@ -389,16 +334,14 @@ export type FitLine = {
   /** The job's requirement id, R1, R2 ... */
   ref: string;
   verdict: FitVerdict;
-  /** Claims that back a strong or partial line; empty for a gap. */
-  claims: string[];
-  citations?: Citation[];
+  /** The evidence that backs a strong or partial line, or states a gap's limitation. */
+  citations: Citation[];
   reasoning: string;
 };
 
 /**
  * A saved job's fit matrix: the latest check of every requirement, strong
- * lines included (gaps/ keeps only the gap and partial ones). A job CV uses
- * only the Claims it matched (`fitClaims`).
+ * lines included (gaps/ keeps only the gap and partial ones).
  */
 export type Fit = {
   id: string;
@@ -407,67 +350,15 @@ export type Fit = {
   checked: string;
   model?: string;
   summary: string;
-  /** In the job's requirement order. */
-  input?: { requirements: string; evidence: string };
+  /** Digests of the requirement list and the bank facts this check read. */
+  input: { requirements: string; evidence: string };
   staleEvidence?: boolean;
+  /** In the job's requirement order. */
   lines: FitLine[];
 };
 
-const FIT_ORDER = ["job", "checked", "model", "summary", "verdicts", "claims"] as const;
-const VERDICTS: readonly FitVerdict[] = ["strong", "partial", "gap"];
-
 export function fitId(jobId: string): string {
   return `FIT-${jobId.replace(/^JOB-/, "")}`;
-}
-
-export function fitToEntity(fit: Fit): EntityFile {
-  return {
-    id: fit.id,
-    kind: "fit",
-    fields: {
-      job: fit.job,
-      checked: fit.checked,
-      model: fit.model ?? "",
-      summary: fit.summary,
-      // R1: strong, R2: gap ...; claims lists the backing Claim ids of each line that has any, space-separated.
-      verdicts: Object.fromEntries(fit.lines.map((l) => [l.ref, l.verdict])),
-      claims: Object.fromEntries(fit.lines.filter((l) => l.claims.length).map((l) => [l.ref, l.claims.join(" ")])),
-    },
-    body: fit.lines.map((l) => `## ${l.ref}\n\n${l.reasoning.trim()}`).join("\n\n"),
-  };
-}
-
-function map(fields: Fields, key: string): Record<string, string> {
-  const value = fields[key];
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-
-/** The reasoning under each `## R<n>` heading of a fit's body. */
-function reasoningByRef(body: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const parts = body.split(/^## (R\d+)[ \t]*$/m);
-  for (let i = 1; i < parts.length; i += 2) out.set(parts[i]!, parts[i + 1]!.trim());
-  return out;
-}
-
-export function entityToFit(entity: EntityFile): Fit {
-  const { fields } = entity;
-  const verdicts = map(fields, "verdicts");
-  const claims = map(fields, "claims");
-  const reasoning = reasoningByRef(entity.body);
-  return {
-    id: entity.id,
-    job: text(fields, "job") ?? "",
-    checked: text(fields, "checked") ?? "",
-    model: text(fields, "model"),
-    summary: text(fields, "summary") ?? "",
-    lines: Object.entries(verdicts).map(([ref, verdict]) => ({
-      ref,
-      verdict: VERDICTS.includes(verdict as FitVerdict) ? (verdict as FitVerdict) : "gap",
-      claims: (claims[ref] ?? "").split(/\s+/).filter(Boolean),
-      reasoning: reasoning.get(ref) ?? "",
-    })),
-  };
 }
 
 function readResults<T>(dir: string, prefix: string): T[] {
@@ -486,37 +377,14 @@ export function requirementDigest(job: Pick<Job, "requirements">) {
 }
 
 export function readFit(jobId: string, dir: string = fitsDir()): Fit | undefined {
-  if (fieldResults(dir)) {
-    const file = join(dir, fitId(jobId) + ".json");
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
-  }
-  const path = join(dir, fitId(jobId) + ".md");
-  if (!existsSync(path)) return undefined;
-  const entity = parseEntityFile(readFileSync(path, "utf8"));
-  return entity.kind === "fit" ? entityToFit(entity) : undefined;
-}
-
-/** Every `kind: fit` file. */
-export function readFits(dir: string = fitsDir()): Fit[] {
-  if (fieldResults(dir)) return readResults<Fit>(dir, "FIT-");
-  return entityFiles(dir)
-    .filter(({ entity }) => entity.kind === "fit")
-    .map(({ entity }) => entityToFit(entity));
+  const path = join(dir, fitId(jobId) + ".json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
 }
 
 /** Replaces the job's fit with this check's. */
 export function writeFit(fit: Fit, dir: string = fitsDir()): string {
-  if (!!fit.input !== fieldResults(dir)) throw new Error("Fit format does not match the selected bank");
   mkdirSync(dir, { recursive: true });
-  if (fit.input) return saveResult(dir, fit);
-  const path = join(dir, fit.id + ".md");
-  writeFileSync(path, serializeEntity(fitToEntity(fit), { fieldOrder: FIT_ORDER }));
-  return path;
-}
-
-/** The Claims a job CV may use: every Claim a strong or partial line cites, first-cited first. */
-export function fitClaims(fit: Fit): string[] {
-  return [...new Set(fit.lines.filter((l) => l.verdict !== "gap").flatMap((l) => l.claims))];
+  return saveResult(dir, fit);
 }
 
 // ---------------------------------------------------------------- a job's fit, line by line
@@ -528,8 +396,7 @@ export type JobFitRow = {
   need: "must" | "nice";
   /** Undefined when the latest check did not rate this line (the list changed since). */
   verdict?: FitVerdict;
-  claims: string[];
-  citations?: Citation[];
+  citations: Citation[];
   reasoning: string;
   /** The gap file of a gap or partial line, if any. */
   gap?: { id: string; status: GapStatus };
@@ -581,13 +448,12 @@ export function jobFit(job: Pick<Job, "id" | "requirements">, fit: Fit, gaps: Ga
       requirement: r.requirement,
       need: r.need,
       ...(line ? { verdict: line.verdict } : {}),
-      claims: line?.claims ?? [],
-      ...(line?.citations && { citations: line.citations }),
+      citations: line?.citations ?? [],
       reasoning: line?.reasoning ?? "",
       ...(gap ? { gap: { id: gap.id, status: gap.status } } : {}),
     };
   });
   const refs = new Set(requirements.map((r) => r.id));
-  const stale = !!fit.staleEvidence || (!!fit.input && requirementDigest(job) !== fit.input.requirements) || rows.some((r) => !r.verdict) || fit.lines.some((l) => !refs.has(l.ref));
+  const stale = !!fit.staleEvidence || requirementDigest(job) !== fit.input.requirements || rows.some((r) => !r.verdict) || fit.lines.some((l) => !refs.has(l.ref));
   return { checked: fit.checked, ...(fit.model ? { model: fit.model } : {}), summary: fit.summary, stale, rows, counts: fitCounts(rows) };
 }

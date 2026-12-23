@@ -30,9 +30,9 @@ One step at a time. The user checks each result before the next step starts.
 - [x] 6. A new private copy of the bank uses the new format. The Wordings that do not suit a CV are marked, and “never done” and “not known” sentences are gone from its facts.
 - [x] 7. Make one generic CV and one job CV from that copy, and check them with the user.
 
-The switch from v2 to v3 is a separate decision after step 7.
+The switch from v2 to v3 was a separate decision, made after step 7. The earlier formats and the migration tools are gone from the code.
 
 ## Consequences
 
 - This replaced the disclosure sections of the Bank v3 docs. The current code cannot read a v3 bank that still has `disclosure`. Step 6 converts it.
-- Every v3 record needs a new confirmation stamp, because the stamp covers `disclosure`. V3 is not live, so no live data changes.
+- Every v3 record needs a new confirmation stamp, because the stamp covers `disclosure`. V3 was not live then, so no live data changed.

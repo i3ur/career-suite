@@ -1,12 +1,12 @@
 /**
  * Versioned interview prep packs: applications/<slug>/interview-packs/<role>/vN.md
  * from a tracker row, its job description and the Evidence Bank. The pack
- * cites bank ids and reuses bank wording; it invents none. `init` leaves an
+ * cites bank ids and quotes bank facts; it invents none. `init` leaves an
  * existing version in place; `newVersion` writes the next vN from the bank again.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { readVersionedBank, requireV2, v3, cvFolder, dataFolder, dataRootOf, jobFit, readJobs, resultFolder, v2, type Job } from "@career/core";
+import { dataFolder, dataRootOf, jobFit, readJobs, resultFolder, v3, type Job } from "@career/core";
 import { currentFit, evaluationBank } from "@career/gap-checker";
 import { renderPackV3, type Topic } from "./prep-v3.ts";
 import { cleanUrl, listJobFiles, roleFromJobFile } from "./scan.ts";
@@ -25,7 +25,7 @@ export class PrepError extends Error {
 export interface PrepPaths {
   /** applications/ in the data folder. */
   applications: string;
-  /** The Evidence Bank; positioning profiles are read from ../cv/positioning beside it. */
+  /** The Evidence Bank. */
   bank: string;
   /** Saved jobs (`jobs save`); default: jobs/ beside applications/. */
   jobs?: string;
@@ -42,70 +42,8 @@ export interface PackResult {
   command: string;
 }
 
-/** A bank entity reduced to text lists, the way the pack reads it. */
-interface BankRecord {
-  id: string;
-  kind: string;
-  fields: Record<string, string[]>;
-}
-
 const QUOTE_SECTIONS = new Set(["tasks", "our stack", "requirements", "preferred", "how we work with ai"]);
-const SHORT_TOKENS = new Set(["c++", "lua", "sql", "ios", "stl", "mcp", "gpu", "cpu", "fps", "api", "sdk", "ai", "vr", "ui"]);
-const STOPWORDS = new Set(
-  (
-    "about ability able across advanced after also and any are both can commercial complex constantly developing " +
-    "development each etc experience for from game games have including into its least level modern more most not one " +
-    "our people plus process processes project projects quality responsible review reviews role roles similar single " +
-    "software such task tasks team teams technical than that the their them then they this tools using what when which " +
-    "will with within work working works year years you your"
-  ).split(" "),
-);
-const SITUATION_FIELDS = ["employer", "employment_status", "end_date", "earliest_start", "notice", "location", "relocation", "compensation"];
-const BUCKETS = ["lead", "company", "weakness", "compress", "jd", "linked"] as const;
-type Bucket = (typeof BUCKETS)[number];
 type Bullet = [section: string, text: string];
-
-const first = (record: BankRecord, name: string) => record.fields[name]?.[0] ?? "";
-/** Every value of a field, split at commas (a positioning line holds several ids). */
-const tokens = (record: BankRecord, name: string) =>
-  (record.fields[name] ?? []).flatMap((value) => value.split(",")).map((t) => t.trim()).filter(Boolean);
-
-function toRecord(entity: v2.EntityFile): BankRecord {
-  const fields: Record<string, string[]> = {};
-  for (const [name, value] of Object.entries(entity.fields)) {
-    if (typeof value === "string") fields[name] = [value];
-    else if (Array.isArray(value)) fields[name] = [...value];
-    else for (const [key, text] of Object.entries(value)) fields[key] = [text];
-  }
-  return { id: entity.id, kind: entity.kind, fields };
-}
-
-/** The bank's entities and the positioning profiles beside it, by id. */
-export function loadRecords(bankDir: string): Map<string, BankRecord> {
-  if (!existsSync(bankDir) || !statSync(bankDir).isDirectory()) throw new PrepError(`bank path is not a directory: ${resolve(bankDir)}`, 2);
-  let bank: v2.BankV2;
-  try {
-    bank = requireV2(bankDir);
-  } catch (error) {
-    throw new PrepError((error as Error).message, 2);
-  }
-  const issue = bank.issues[0];
-  if (issue) throw new PrepError(`${issue.file}: ${issue.message} (npm run bank -- check lists every problem)`, 2);
-  const records = new Map<string, BankRecord>();
-  for (const entity of bank.entities) if (!records.has(entity.id)) records.set(entity.id, toRecord(entity));
-  const positioning = cvFolder(dataFolder(dataRootOf(bankDir)).cv).positioning;
-  if (existsSync(positioning)) {
-    for (const name of readdirSync(positioning).filter((n) => n.endsWith(".md")).sort()) {
-      try {
-        const entity = v2.parseEntityFile(readFileSync(join(positioning, name), "utf8"));
-        if (!records.has(entity.id)) records.set(entity.id, toRecord(entity));
-      } catch (error) {
-        throw new PrepError(`cv/positioning/${name}: ${(error as Error).message}`, 2);
-      }
-    }
-  }
-  return records;
-}
 
 function packDirFor(dir: string, row: TrackerRow): string {
   const rolePart = row.id?.includes("::") ? row.id.split("::").slice(1).join("::") : "role";
@@ -206,93 +144,6 @@ export function savedJobFor(jobsDir: string, row: TrackerRow, jdFiles: (string |
   return matches[0];
 }
 
-function requirementBullets(job: Job): Bullet[] {
-  const requirements = job.requirements ?? [];
-  return [
-    ...requirements.filter((r) => r.need === "must").map((r): Bullet => ["Must-have", r.requirement]),
-    ...requirements.filter((r) => r.need !== "must").map((r): Bullet => ["Nice-to-have", r.requirement]),
-  ];
-}
-
-function quotedBulletLines(bullets: Bullet[]): string[] {
-  const lines: string[] = [];
-  let current = "";
-  for (const [section, bullet] of bullets) {
-    if (section !== current) {
-      if (current) lines.push("");
-      lines.push(`### ${section}`, "");
-      current = section;
-    }
-    lines.push(`- ${bullet}`);
-  }
-  return lines;
-}
-
-function jdTokens(bullets: Bullet[]): string[] {
-  const seen: string[] = [];
-  for (const [, text] of bullets) {
-    for (const raw of text.toLowerCase().match(/[a-z0-9+#]+/g) ?? []) {
-      if (STOPWORDS.has(raw) || (raw.length < 4 && !SHORT_TOKENS.has(raw))) continue;
-      if (!seen.includes(raw)) seen.push(raw);
-    }
-  }
-  return seen;
-}
-
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const hasToken = (text: string, token: string) =>
-  new RegExp(`(?<![a-z0-9+#])${escapeRegExp(token)}(?![a-z0-9+#])`).test(text.toLowerCase());
-
-const claimText = (record: BankRecord) => [first(record, "statement"), first(record, "wording"), record.id].join(" ");
-
-/** An application Claim about this company: it carries the company's tag. */
-function isCompanyClaim(record: BankRecord, slug: string): boolean {
-  return !!slug && first(record, "type") === "application" && tokens(record, "role_tags").includes(slug.replaceAll("-", "_"));
-}
-
-/** Every Claim in claims/ is confirmed; visibility decides. A company's application_only Claims count for it alone. */
-function interviewEligible(record: BankRecord, slug: string, prioritized: boolean): boolean {
-  if (record.kind !== "claim") return false;
-  const visibility = first(record, "visibility");
-  if (["public_cv", "interview_only", "private"].includes(visibility)) return true;
-  if (visibility === "application_only") {
-    return (!!slug && tokens(record, "role_tags").includes(slug)) || isCompanyClaim(record, slug) || prioritized;
-  }
-  return false;
-}
-
-const wording = (record: BankRecord) => first(record, "wording") || first(record, "statement") || first(record, "summary");
-
-function profileAliases(id: string): Set<string> {
-  const suffix = id.replace(/^POS-/, "").toLowerCase();
-  return new Set([id.toLowerCase(), suffix, suffix.replaceAll("-", "_")].map((a) => a.replaceAll("-", "_")));
-}
-
-function resolveProfile(profiles: BankRecord[], query: string): string | undefined {
-  const needle = query.trim().toLowerCase().replaceAll("-", "_");
-  return profiles.find((profile) => profileAliases(profile.id).has(needle))?.id;
-}
-
-function selectProfiles(records: Map<string, BankRecord>, bullets: Bullet[]): string[] {
-  const profiles = [...records.values()].filter((r) => r.kind === "positioning");
-  const selected: string[] = [];
-  const fallback = [...profiles].sort((a, b) => (a.id < b.id ? -1 : 1)).find((p) => first(p, "default") === "true");
-  if (fallback) selected.push(fallback.id);
-  const blob = bullets.map(([, text]) => text).join("\n").toLowerCase();
-  const add = (id: string | undefined) => {
-    if (id && !selected.includes(id)) selected.push(id);
-  };
-  if (/(?<![a-z0-9])ai(?![a-z0-9])/.test(blob)) add(resolveProfile(profiles, "ai_dx"));
-  if (blob.includes("people management") || blob.includes("managing a team")) add(resolveProfile(profiles, "em_track"));
-  return selected;
-}
-
-const oneLine = (text: string) => text.replaceAll("\n", " ");
-const citeClaim = (record: BankRecord, bucket: Bucket) =>
-  `- \`${record.id}\` — ${bucket} — ${oneLine(wording(record))} — ${first(record, "visibility") || "visibility-missing"}`;
-const citeBlocked = (record: BankRecord) =>
-  `- \`${record.id}\` — ${first(record, "visibility") || "visibility-missing"} — not eligible for this company`;
-
 interface HeadInput {
   row: TrackerRow;
   version: number;
@@ -301,13 +152,8 @@ interface HeadInput {
   companyDir: string;
 }
 
-interface PackInput extends HeadInput {
-  records: Map<string, BankRecord>;
-  job?: Job;
-}
-
 /** The pack's title, tracker lines and interview date. */
-function packHead({ row, version, jobFile, jdText, companyDir }: HeadInput, extra: string[] = []): string[] {
+function packHead({ row, version, jobFile, jdText, companyDir }: HeadInput): string[] {
   const slug = row.company_slug ?? "";
   const company = row.company ?? "";
   const role = row.role ?? "";
@@ -330,168 +176,12 @@ function packHead({ row, version, jobFile, jdText, companyDir }: HeadInput, extr
     `- **jd_text:** ${jdTextRel}`,
     `- **cv:** ${cvPath}`,
     `- **accepted_cv:** ${acceptedCv(companyDir)}`,
-    ...extra,
     "",
     "## When",
     "",
     when,
     "",
   ];
-}
-
-export function renderPack({ row, version, jobFile, jdText, companyDir, records, job }: PackInput): string {
-  const slug = row.company_slug ?? "";
-  const bullets = job ? requirementBullets(job) : quoteSections(jdText);
-  const jdWords = jdTokens(bullets);
-  const profileIds = selectProfiles(records, bullets);
-
-  const leadIds: string[] = [];
-  const compressIds: string[] = [];
-  for (const id of profileIds) {
-    const profile = records.get(id);
-    if (!profile) continue;
-    for (const target of tokens(profile, "prioritize")) if (!leadIds.includes(target)) leadIds.push(target);
-    for (const target of tokens(profile, "compress")) if (!compressIds.includes(target)) compressIds.push(target);
-  }
-
-  const buckets: Record<Bucket, BankRecord[]> = { lead: [], company: [], weakness: [], compress: [], jd: [], linked: [] };
-  const blocked: BankRecord[] = [];
-  const seen = new Set<string>();
-  const claims = [...records.values()].filter((r) => r.kind === "claim");
-  const addClaim = (record: BankRecord, bucket: Bucket, prioritized: boolean) => {
-    if (seen.has(record.id)) return;
-    if (interviewEligible(record, slug, prioritized)) {
-      buckets[bucket].push(record);
-      seen.add(record.id);
-    } else if ((bucket === "lead" || bucket === "compress") && !blocked.some((b) => b.id === record.id)) {
-      blocked.push(record);
-    }
-  };
-
-  for (const id of leadIds) {
-    const record = records.get(id);
-    if (record?.kind === "claim") addClaim(record, "lead", true);
-  }
-  for (const id of compressIds) {
-    const record = records.get(id);
-    if (record?.kind === "claim") addClaim(record, "compress", true);
-  }
-  for (const record of claims) {
-    if (isCompanyClaim(record, slug)) addClaim(record, "company", false);
-    else if (tokens(record, "role_tags").includes("weakness")) addClaim(record, "weakness", false);
-  }
-  for (const record of claims) {
-    if (seen.has(record.id)) continue;
-    const blob = claimText(record);
-    if (jdWords.some((token) => hasToken(blob, token)) && interviewEligible(record, slug, false)) addClaim(record, "jd", false);
-  }
-  const linkedIds = (["lead", "company", "weakness", "compress", "jd"] as const).flatMap((bucket) =>
-    buckets[bucket].flatMap((record) => tokens(record, "links")),
-  );
-  for (const id of linkedIds) {
-    const record = records.get(id);
-    if (!record || record.kind !== "claim" || seen.has(id)) continue;
-    if (!["interview_only", "private"].includes(first(record, "visibility"))) continue;
-    addClaim(record, "linked", false);
-  }
-
-  const storyIds: string[] = [];
-  const addStory = (id: string) => {
-    if (records.get(id)?.kind === "story" && !storyIds.includes(id)) storyIds.push(id);
-  };
-  for (const id of [...leadIds, ...compressIds]) addStory(id);
-  for (const record of BUCKETS.flatMap((bucket) => buckets[bucket])) for (const id of tokens(record, "links")) addStory(id);
-
-  const company = row.company ?? "";
-  const role = row.role ?? "";
-  const questionLines = [...records.values()]
-    .filter((r) => r.kind === "question")
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .filter((record) => {
-      const target = first(record, "target_role").toLowerCase();
-      return target.includes(company.toLowerCase()) || target.includes(slug.replaceAll("-", " ")) || target.includes(role.toLowerCase());
-    })
-    .map((record) => `- \`${record.id}\` — ${first(record, "missing_competency")} — ${first(record, "question")}`);
-
-  const jdRel = jobFile ? posix(relative(resolve(companyDir), resolve(jobFile))) : "";
-  const jdTextRel = jdText ? posix(relative(resolve(companyDir), resolve(jdText))) : "";
-  const profileLine = profileIds.map((id) => `\`${id}\``).join(", ") || "none";
-
-  const lines: string[] = [
-    ...packHead({ row, version, jobFile, jdText, companyDir }, [
-      `- **positioning:** ${profileLine}`,
-      "- **iur:** IUR-41 pack. IUR-23 (interview preparation page) may consume this file later. This file is not that page.",
-    ]),
-    "## Sources",
-    "",
-    "Facts below are bank IDs. The accepted CV and JD are context. The CV is not a wording source.",
-    "",
-    "## JD requirements",
-    "",
-  ];
-  if (job) {
-    lines.push(
-      `From the saved job \`jobs/${job.id}.md\` (its requirement list, from \`job-reqs\`), grouped by need. ` +
-        "Only Must-have items can be a GAP; Nice-to-have items are talking points.",
-      "",
-      ...quotedBulletLines(bullets),
-      "",
-    );
-  } else if (!jdText) {
-    lines.push("No markdown JD text for this row. Requirements stay unquoted.", "");
-  } else {
-    if (jobFile && jdText !== jobFile) {
-      lines.push(`Quoted from \`${jdTextRel}\` because its title starts with this row's role. Row job file: \`${jdRel}\`.`, "");
-    }
-    lines.push(...quotedBulletLines(bullets));
-    if (!bullets.length) lines.push("No requirement bullets in the markdown JD.");
-    lines.push("");
-  }
-
-  lines.push("## Mapping", "", "<!-- mapping:unfilled -->", "");
-  if (!bullets.length) lines.push("- [ ] JD — unfilled");
-  for (const [section, bullet] of bullets) lines.push(`- [ ] ${section} / ${bullet} — unfilled`);
-  lines.push("", "<!-- /mapping -->", "");
-
-  lines.push("## Claims", "");
-  const cited = BUCKETS.flatMap((bucket) => buckets[bucket].map((record) => citeClaim(record, bucket)));
-  lines.push(...(cited.length ? cited : ["- none"]), "");
-
-  lines.push("## Blocked", "");
-  lines.push(...(blocked.length ? blocked.map(citeBlocked) : ["- none"]), "");
-
-  const situations = [...records.values()].filter((r) => r.kind === "situation");
-  if (situations.length) {
-    lines.push("## Current situation", "");
-    for (const record of situations) {
-      lines.push(`- \`${record.id}\` as of ${first(record, "as_of") || "?"}, review after ${first(record, "review_after") || "?"}`);
-      for (const field of SITUATION_FIELDS) {
-        const value = first(record, field);
-        if (value) lines.push(`  - ${field}: ${value}`);
-      }
-    }
-    lines.push("");
-  }
-
-  lines.push("## Stories", "");
-  if (storyIds.length) {
-    for (const id of storyIds) {
-      const record = records.get(id)!;
-      lines.push(`- \`${id}\` — ${first(record, "summary") || "(no summary field)"} — ${first(record, "visibility") || "visibility-missing"}`);
-    }
-  } else lines.push("- none");
-  lines.push("");
-
-  lines.push("## Open questions", "", ...(questionLines.length ? questionLines : ["- none"]), "");
-
-  lines.push(
-    "## Gaps",
-    "",
-    "A Mapping line that stays `unfilled` is not done. A JD bullet with no eligible Claim is a GAP.",
-    "Otherwise add a question to the bank's review/questions/ and cite its ID here.",
-    "",
-  );
-  return lines.join("\n");
 }
 
 function writePointer(packDir: string, version: number, rowId: string): void {
@@ -536,15 +226,13 @@ export function initPack(paths: PrepPaths, row: TrackerRow, options: { newVersio
     if (pointerVersion(packDir) === undefined) writePointer(packDir, version, row.id ?? "");
   } else {
     version = current !== undefined ? current + 1 : 1;
-    let selected;
-    try { selected = readVersionedBank(paths.bank); }
+    let bank;
+    try { bank = v3.readBankV3(paths.bank); }
     catch (error) { throw new PrepError(String(error), 2); }
     const jobFile = jobFileForRow(dir, row);
     const jdText = readableMarkdownJd(jobFile, row.role ?? "");
     const job = savedJobFor(paths.jobs ?? dataFolder(dataRootOf(dir)).jobs, row, [jdText, jobFile]);
-    const text = selected.format === v3.FORMAT
-      ? interviewPack(selected.bank, { row, version, jobFile, jdText, companyDir }, dataRootOf(dir), job)
-      : renderPack({ row, version, jobFile, jdText, companyDir, records: loadRecords(paths.bank), job });
+    const text = interviewPack(bank, { row, version, jobFile, jdText, companyDir }, dataRootOf(dir), job);
     mkdirSync(packDir, { recursive: true });
     writeFileSync(join(packDir, "v" + version + ".md"), text, { flag: "wx", mode: 0o600 });
     writePointer(packDir, version, row.id ?? "");
@@ -606,7 +294,7 @@ export function prepareRow(paths: PrepPaths, row: TrackerRow): PackResult & { re
   };
 }
 
-/** A v3 pack: the job's requirements with the facts for each one. A current fit check chooses them, else shared words. */
+/** The pack's text: the job's requirements with the facts for each one. A current fit check chooses them, else shared words. */
 function interviewPack(bank: v3.Snapshot, input: HeadInput, dataRoot: string, job?: Job): string {
   const topics: Topic[] = job
     ? (job.requirements ?? [])
@@ -618,7 +306,7 @@ function interviewPack(bank: v3.Snapshot, input: HeadInput, dataRoot: string, jo
     : topics.length
       ? "Requirements quoted from the job description. There is no saved job with a requirement list."
       : "There is no saved job with a requirement list, and no requirements to quote from the job description.";
-  const fits = resultFolder(dataFolder(dataRoot).fits, 3);
+  const fits = resultFolder(dataFolder(dataRoot).fits);
   const fit = job && currentFit(job.id, { fitsDir: () => fits }, evaluationBank(bank));
   return renderPackV3({ head: packHead(input), bank, topics, source, duties: job?.duties, fit: job && fit && jobFit(job, fit, []) });
 }

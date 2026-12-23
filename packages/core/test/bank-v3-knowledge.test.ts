@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { v3 } from "../src/index.ts";
 import { confirmationHash } from "../src/bank-v3/confirmation.ts";
 
-const { knowledge: bank, entities } = v3.readBankV3(join(import.meta.dirname, "fixtures/sample-bank-v3"));
+const { knowledge: bank, entities } = v3.readBankV3(join(import.meta.dirname, "fixtures/sample-bank"));
 const role = "ROLE-ACME-2024", project = "PROJECT-RETRY-AUDIT", engagement = "ENGAGEMENT-DISPATCH";
 const product = "PRODUCT-PARCEL-QUEUE", skill = "SKILL-DISTRIBUTED-SYSTEMS";
 const contribution = "CONTRIBUTION-RETRY-REVIEW", outcome = "OUTCOME-DUPLICATE-DISPATCHES";
@@ -170,7 +170,7 @@ describe("explicit validity dates", () => {
 
 describe("facts for a consumer", () => {
   const contacts = { work: { channel: "email", value: "alex@example.test" } };
-  const checked = v3.readBankV3(join(import.meta.dirname, "fixtures/sample-bank-v3"));
+  const checked = v3.readBankV3(join(import.meta.dirname, "fixtures/sample-bank"));
 
   it("returns every current fact, without Sources, links and the person's identity", () => {
     const facts = v3.usableFacts(checked);

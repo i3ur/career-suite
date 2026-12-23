@@ -21,7 +21,7 @@ export function validTarget(target: string) {
 }
 
 export function locations(deps: DraftDeps) {
-  const root = resultFolder(deps.cvsDir(), 3);
+  const root = resultFolder(deps.cvsDir());
   return {
     root,
     data: dataRootOf(deps.cvsDir()),
@@ -36,11 +36,6 @@ export function locations(deps: DraftDeps) {
     },
     revisions: (target: string) => join(root, validTarget(target), "revisions"),
   };
-}
-
-export function bankV3(deps: DraftDeps): v3.Snapshot | undefined {
-  const selected = deps.readSelectedBank?.();
-  return selected?.format === "evidence-bank/3" ? selected.bank : undefined;
 }
 
 export function read<T>(path: string): T | undefined {

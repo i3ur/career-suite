@@ -1,74 +1,214 @@
 {
-  "$id": "project.schema.json",
+  "$id": "schemas/project.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^PROJ-[A-Z0-9]+(-[A-Z0-9]+)*$"
-    },
-    "kind": {
-      "type": "string",
-      "const": "project"
-    },
-    "name": {
-      "type": "string",
-      "pattern": "\\S"
-    },
-    "role": {
-      "type": "string",
-      "pattern": "^ROLE-[A-Z0-9]+-[0-9]{4}$"
-    },
-    "personal": {
-      "type": "string",
-      "enum": [
-        "true",
-        "false"
-      ]
-    },
-    "when": {
-      "type": "string",
-      "pattern": "^\\d{4}(-\\d{2})?(\\/(\\d{4}(-\\d{2})?|present))?$"
-    },
-    "stack": {
-      "description": "Skill Claims the project used",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+    "frontmatter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^PROJECT(-[A-Z0-9]+)+$"
+        },
+        "kind": {
+          "type": "string",
+          "const": "project"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+                    }
+                  ]
+                },
+                "to": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "const": "present"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "from"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "valid_from": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+            }
+          ]
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "roles": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^ROLE(-[A-Z0-9]+)+$"
+          },
+          "uniqueItems": true
+        },
+        "products": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^PRODUCT(-[A-Z0-9]+)+$"
+          },
+          "uniqueItems": true
+        },
+        "engagements": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^ENGAGEMENT(-[A-Z0-9]+)+$"
+          },
+          "uniqueItems": true
+        },
+        "sources": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^SOURCE(-[A-Z0-9]+)+$"
+          },
+          "uniqueItems": true
+        },
+        "field_sources": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+          },
+          "additionalProperties": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^SOURCE(-[A-Z0-9]+)+$"
+            },
+            "uniqueItems": true
+          }
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "confirmation_hash": {
+          "type": "string",
+          "pattern": "^v1:[a-f0-9]{64}$"
+        },
+        "confirmed_sources": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^SOURCE(-[A-Z0-9]+)+$"
+          },
+          "uniqueItems": true
+        },
+        "confirmed_field_sources": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+          },
+          "additionalProperties": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^SOURCE(-[A-Z0-9]+)+$"
+            },
+            "uniqueItems": true
+          }
+        }
       },
-      "uniqueItems": true
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "sources",
+        "confirmed_at",
+        "confirmation_hash",
+        "confirmed_sources"
+      ],
+      "additionalProperties": false
     },
-    "outcome": {
-      "type": "string",
-      "pattern": "\\S"
-    },
-    "links": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^(CLM|ROLE|PROJ|STORY|SIT|Q|LOG)-[A-Z0-9]+(-[A-Z0-9]+)*$|^UCN-\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
-      },
-      "uniqueItems": true
-    },
-    "sources": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^sources\\/[^\\s/][^/]*(\\/[^/]+)*$"
-      },
-      "uniqueItems": true
-    },
-    "checked": {
-      "type": "string",
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    "body": {
+      "type": "string"
     }
   },
   "required": [
-    "id",
-    "kind",
-    "name"
+    "frontmatter",
+    "body"
   ],
-  "additionalProperties": false,
-  "description": "Project: a product or project, at a job or personal. Claims about it link to it"
+  "additionalProperties": false
 }

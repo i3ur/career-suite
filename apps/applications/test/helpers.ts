@@ -6,22 +6,23 @@ import { afterEach } from "vitest";
 import { updateTracker } from "../src/scan.ts";
 import type { Tracker, TrackerRow } from "../src/tracker.ts";
 
-/** A synthetic data folder: bank/ and cv/positioning/. */
-export const FIXTURE_DATA = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "data");
+/** The synthetic sample bank. */
+const SAMPLE_BANK = join(dirname(fileURLToPath(import.meta.url)), "../../../packages/core/test/fixtures/sample-bank");
 
 const made: string[] = [];
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A fresh data folder in the temp dir; `withBank` copies the fixture bank into it. */
+/** A fresh data folder in the temp dir; `withBank` copies the sample bank into it. */
 export function tempData(options: { withBank?: boolean } = {}): { root: string; apps: string; bank: string } {
   const root = mkdtempSync(join(tmpdir(), "applications-"));
   made.push(root);
   const apps = join(root, "applications");
   mkdirSync(apps, { recursive: true });
-  if (options.withBank) cpSync(FIXTURE_DATA, root, { recursive: true });
-  return { root, apps, bank: join(root, "bank") };
+  const bank = join(root, "bank");
+  if (options.withBank) cpSync(SAMPLE_BANK, bank, { recursive: true });
+  return { root, apps, bank };
 }
 
 export function write(path: string, text: string | Buffer): string {

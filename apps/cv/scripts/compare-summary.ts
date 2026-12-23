@@ -1,13 +1,18 @@
-import { readDraft, readFit, readJob, summaryCitable } from "@career/core";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { defaultCvDeps as deps } from "../src/api.ts";
-import { judgeDraft } from "../src/judge.ts";
+import { dataRootOf, readJob } from "@career/core";
+import { generateStructured } from "@career/gap-checker";
+import { defaultCvDeps } from "../src/api.ts";
+import { loadDraft, rewriteSummary } from "../src/draft.ts";
 import { loadCvModelSettings, summarySettings } from "../src/model-settings.ts";
 import { evaluateSummary } from "../src/summary-evaluation.ts";
-import { draftSummaryText, editSummaryText } from "../src/summary.ts";
+import { reviewSavedDraft } from "../src/v3/models.ts";
+import { syntheticCv } from "./synthetic.ts";
 
-// Preview a prompt change without writing revisions or replacing user edits.
-const { positionals: ids, values } = parseArgs({
+// Preview a prompt change on a temporary copy of the drafts, so no revision or user edit changes.
+const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     model: { type: "string" },
@@ -18,49 +23,55 @@ const { positionals: ids, values } = parseArgs({
     synthetic: { type: "boolean" },
   },
 });
-if (values.synthetic) {
-  const { rehearse } = await import("./rehearse-v3.ts");
-  await rehearse({ phase: "summary", model: values.model ?? "claude-sonnet-5-5" });
-  process.exit(process.exitCode ?? 0);
-}
-if (!ids.length) throw new Error("Pass one or more JOB ids.");
-const { resolve, hasFile } = loadCvModelSettings();
+const synthetic = values.synthetic ? await syntheticCv() : undefined;
+const ids = synthetic ? [synthetic.job] : positionals;
+if (!ids.length) throw new Error("Pass one or more JOB ids, or --synthetic.");
+const source = synthetic?.deps ?? defaultCvDeps;
+const sourceRoot = dataRootOf(source.cvsDir());
+const { resolve } = loadCvModelSettings(sourceRoot);
 const { writer, editor } = summarySettings(resolve, values);
 const evaluator = values.evaluate || values.evaluator !== undefined
   ? resolve("cv.summary.evaluator", { model: values.evaluator })
   : undefined;
-const judge = values.judge
-  ? hasFile ? resolve("cv.review") : { model: writer.model, effort: "medium" as const }
-  : undefined;
-const bank = deps.readBank();
-const allowed = summaryCitable(bank);
-for (const id of ids) {
-  const draft = readDraft(id, deps.cvsDir());
-  const fit = readFit(id, deps.fitsDir());
-  const job = readJob(id, deps.jobsDir());
-  if (!draft || !fit || !job) throw new Error(`Missing draft, fit or job for ${id}`);
-  const input = { draft, fit, job };
-  const first = await draftSummaryText(input, bank, writer);
-  const result = await editSummaryText(input, bank, editor, first);
-  const saved = draft.summary.map(line => line.text).join(" ");
-  const generated = result.summary.map(line => line.text).join(" ");
+
+const copy = mkdtempSync(join(tmpdir(), "career-cv-compare-"));
+try {
+  const cvs = join(copy, "cvs");
+  mkdirSync(cvs);
+  cpSync(join(source.cvsDir(), "v3"), join(cvs, "v3"), { recursive: true });
+  const settings = join(sourceRoot, "models.toml");
+  if (existsSync(settings)) cpSync(settings, join(copy, "models.toml"));
+  // The writer's text, before the editor's pass.
+  const outputs: { summary?: { text: string }[] }[] = [];
+  const callModel: typeof generateStructured = async (options) => {
+    const result = await generateStructured(options);
+    outputs.push(result.output as (typeof outputs)[number]);
+    return result;
+  };
+  const deps = { ...source, cvsDir: () => cvs, callModel };
+  const joined = (lines: { text: string }[]) => lines.map((line) => line.text).join(" ");
   const words = (text: string) => text.match(/\S+/g)?.length ?? 0;
-  const citationIssues = result.summary.flatMap(({ cites }, index) =>
-    cites.length && cites.every(id => allowed.has(id)) ? [] : [index + 1],
-  );
-  const before = first.summary.map(line => line.text).join(" ");
-  const evaluation = evaluator ? {
-    model: evaluator.model,
-    before: await evaluateSummary(job.posting, before, evaluator),
-    after: await evaluateSummary(job.posting, generated, evaluator),
-  } : undefined;
-  const review = judge ? await judgeDraft({
-    ...draft, header: [], skills: [], education: [], languages: [], roles: [], projects: [],
-    summary: result.summary.map(({ text, cites }) => ({ text, claims: cites })),
-  }, bank, judge.model, judge.effort) : undefined;
-  console.log(JSON.stringify({
-    id, model: result.model ?? editor.model, settings: { writer, editor, judge, evaluator }, saved, savedWords: words(saved),
-    beforeEditing: first.summary, supporting: first.supporting_cites,
-    summary: result.summary, generatedWords: words(generated), citationIssues, review, evaluation,
-  }));
+  for (const id of ids) {
+    const before = loadDraft(id, deps);
+    const job = readJob(id, deps.jobsDir());
+    if (!before || !job) throw new Error(`Missing draft or job for ${id}`);
+    outputs.length = 0;
+    const after = await rewriteSummary(id, { model: values.model, effort: values.effort, revision: before.draft.revision }, deps);
+    const written = joined(outputs[0]?.summary ?? []);
+    const saved = joined(before.draft.summary);
+    const generated = joined(after.draft.summary);
+    const review = values.judge ? await reviewSavedDraft(id, { revision: after.draft.revision }, deps) : undefined;
+    const evaluation = evaluator ? {
+      model: evaluator.model,
+      before: await evaluateSummary(job.posting, written, evaluator),
+      after: await evaluateSummary(job.posting, generated, evaluator),
+    } : undefined;
+    console.log(JSON.stringify({
+      id, settings: { writer, editor, evaluator }, saved, savedWords: words(saved), beforeEditing: written,
+      headline: after.draft.headline, descriptor: after.draft.descriptor, summary: after.draft.summary,
+      generatedWords: words(generated), review, evaluation,
+    }));
+  }
+} finally {
+  rmSync(copy, { recursive: true, force: true });
 }

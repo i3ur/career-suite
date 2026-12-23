@@ -1,21 +1,14 @@
-import { resolveBankDir, readVersionedBank, v3 } from "@career/core";
-import { BANK_COUNTS, type BankCountKey, type BankSummary, type Summary } from "../products.ts";
+import { resolveBankDir, v3 } from "@career/core";
+import type { BankSummary, Summary } from "../products.ts";
 import type { ProcessManager } from "./processes.ts";
 
-/** Counts from the selected bank. Never throws: a problem comes back as `ok: false` with a message for the page. */
+/** Counts from the bank. Never throws: a problem comes back as `ok: false` with a message for the page. */
 export function bankSummary(bankDir: string): BankSummary {
   try {
-    const selected = readVersionedBank(bankDir);
-    if (selected.format === v3.FORMAT) {
-      const counts = { Context: 0, Claims: 0, Sources: 0 };
-      for (const { frontmatter: { kind } } of selected.bank.entities)
-        counts[kind === "source" ? "Sources" : v3.folders[kind].startsWith("claims/") ? "Claims" : "Context"]++;
-      return { ok: true, dir: bankDir, records: counts, issues: 0 };
-    }
-    const bank = selected.bank;
-    const all = bank.counts();
-    const counts = Object.fromEntries(BANK_COUNTS.map(({ key }) => [key, all[key]])) as Record<BankCountKey, number>;
-    return { ok: true, dir: bank.dir, counts, issues: bank.issues.length };
+    const records = { Context: 0, Claims: 0, Sources: 0 };
+    for (const { frontmatter: { kind } } of v3.readBankV3(bankDir).entities)
+      records[kind === "source" ? "Sources" : v3.folders[kind].startsWith("claims/") ? "Claims" : "Context"]++;
+    return { ok: true, dir: bankDir, records };
   } catch (error) {
     return { ok: false, dir: bankDir, error: (error as Error).message };
   }
