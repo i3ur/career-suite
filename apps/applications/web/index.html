@@ -63,6 +63,21 @@
     </section>
   </main>
 
+  <dialog id="reminder-modal" class="modal" aria-labelledby="reminder-title">
+    <form class="modal-box max-w-sm" onsubmit="event.preventDefault(); saveReminderDate()">
+      <h2 class="text-lg font-bold" id="reminder-title"></h2>
+      <p class="text-sm my-2" id="reminder-row"></p>
+      <label class="text-sm">Follow-up date
+        <input id="reminder-date" type="date" required class="input input-bordered w-full" aria-describedby="reminder-error">
+      </label>
+      <p class="mt-2 text-sm text-error" role="alert" id="reminder-error"></p>
+      <div class="modal-action">
+        <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="move-modal" class="modal">
     <div class="modal-box min-w-0 max-w-sm">
       <h3 class="text-lg font-bold" id="move-title"></h3>
@@ -183,6 +198,57 @@
       document.getElementById("column-backlog").scrollIntoView({ block: "nearest", inline: "start" });
     }
 
+    function reminderControls(row) {
+      if (!row.reminder) return "";
+      const { date, done } = row.reminder;
+      const label = done ? "Follow-up completed" : date ? "Follow-up · " + date : "Follow-up";
+      return `<div class="w-full flex flex-wrap items-center gap-2 text-sm" data-reminder="${esc(row.id)}">
+        <span class="mr-auto font-medium">${esc(label)}</span>
+        <div class="flex flex-wrap gap-1">
+          <button class="btn btn-sm" onclick="editReminder(this, 'set')">Set date</button>
+          ${date ? `<button class="btn btn-sm" onclick="editReminder(this, 'snooze')">Snooze</button>
+            <button class="btn btn-sm btn-neutral" onclick="editReminder(this, 'done')">Done</button>` : ""}
+        </div>
+      </div>`;
+    }
+
+    function editReminder(button, action) {
+      const id = button.closest("[data-reminder]").dataset.reminder;
+      if (action === "done") return saveReminder(id, action);
+      const row = STATE.rows.find(r => r.id === id);
+      const dialog = document.getElementById("reminder-modal");
+      dialog.dataset.row = id;
+      dialog.dataset.action = action;
+      document.getElementById("reminder-title").textContent = action === "snooze" ? "Snooze follow-up" : "Set follow-up date";
+      document.getElementById("reminder-row").textContent = row.company + " · " + row.role;
+      document.getElementById("reminder-error").textContent = "";
+      const input = document.getElementById("reminder-date");
+      input.value = action === "set" ? row.reminder.date || STATE.today : "";
+      dialog.showModal();
+      input.focus();
+    }
+
+    function saveReminderDate() {
+      const { row, action } = document.getElementById("reminder-modal").dataset;
+      return saveReminder(row, action, document.getElementById("reminder-date").value);
+    }
+
+    async function saveReminder(id, action, date) {
+      const dialog = document.getElementById("reminder-modal");
+      try {
+        const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/reminder", {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, date })
+        });
+        if (!res.ok) throw new Error((await res.json()).error || "Could not save reminder");
+        if (dialog.open) dialog.close();
+        await load();
+        toast(action === "done" ? "Follow-up completed" : "Follow-up set for " + date);
+      } catch (error) {
+        if (dialog.open) document.getElementById("reminder-error").textContent = error.message;
+        else toast(error.message);
+      }
+    }
+
     function renderToday() {
       const byId = new Map(STATE.rows.map(row => [row.id, row]));
       const { upcoming, past, feedback, followUps } = STATE.sections;
@@ -204,6 +270,7 @@
               <button class="btn btn-sm" onclick="openDetail(this.closest('li').dataset.id)">Details</button>
               ${canPrepare ? `<button class="btn btn-sm btn-primary" onclick="prepare(this.closest('li').dataset.id)">Prepare</button>` : ""}
             </div>
+            ${reminderControls(row)}
           </li>`;
         }).join("");
         return `<section><h2>${title} <span class="badge badge-sm">${items.length}</span></h2>
@@ -217,7 +284,7 @@
         ${empty ? '<p class="bg-base-100 rounded-box mt-5 p-5">No interviews or follow-ups need attention today.</p>' : ""}
         ${section("Upcoming interviews", upcoming, row => round(row) + " · " + countdown(nextAt(row)), true)}
         ${section("Update interview outcome", past, round)}
-        ${section("Follow-ups due", followUps, () => "No reply · Follow-up due")}
+        ${section("Follow-ups due", followUps, row => colOf(row) === "waiting" ? round(row) + " follow-up" : "No reply")}
         ${section("Waiting for feedback", feedback, round)}
         <div class="mt-6 border-t border-base-content/15">
           ${section("Starred saved JDs", starred, () => "★ Saved in backlog")}
@@ -227,9 +294,12 @@
 
     function colOf(r) { return r.classification.column; }
 
-    function statusHint(r) {
+    function statusHint(r, detail = false) {
       const { action, conflict } = r.classification;
+      const label = r.reminder?.done ? "Follow-up completed" :
+        r.reminder?.date && action !== "Follow-up due" ? "Follow-up · " + r.reminder.date : "";
       return (action ? `<div class="text-xs font-medium mt-1">${esc(action)}</div>` : "") +
+        (label && !detail ? `<div class="text-xs mt-1">${esc(label)}</div>` : "") +
         (conflict ? '<div class="text-xs text-warning">Review conflicting application details</div>' : "");
     }
 
@@ -457,7 +527,8 @@
           <button type="button" class="btn btn-ghost btn-sm text-lg ${r.favorite ? "text-warning" : "opacity-40"}" onclick="patch('${id}', {favorite: ${!r.favorite}})">${r.favorite ? "★" : "☆"}</button>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox checkbox-sm" ${r.applied ? "checked" : ""} onchange="patch('${id}', {applied: this.checked})"> Applied</label>
         </div>
-        ${statusHint(r)}
+        ${statusHint(r, true)}
+        ${reminderControls(r)}
         ${cvSection(r)}
         ${lab("Applied date", `<input type="date" class="input input-bordered input-sm w-full" value="${esc(r.applied_date)}" onchange="patch('${id}', {applied_date: this.value})">`)}
         ${lab("Status", `<select class="select select-bordered select-sm w-full" onchange="patch('${id}', {status: this.value})">${statusOpts}</select>`)}

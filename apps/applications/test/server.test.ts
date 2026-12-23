@@ -34,10 +34,12 @@ async function start(apps: string, bank: string, checkUrl?: (url: string) => Pro
 async function dashboard(base: string) {
   const page = await (await fetch(base)).text();
   const script = page.split("<script>").at(-1)!.split("</script>")[0]!;
-  const elements: Record<string, { value: string; innerHTML: string; textContent: string; hidden: boolean; setAttribute(): void; scrollIntoView(): void }> = {};
-  const get = (id: string) => elements[id] ??= {
+  const element = () => ({
     value: "", innerHTML: "", textContent: "", hidden: false, setAttribute() {}, scrollIntoView() {},
-  };
+    dataset: {}, open: false, focus() {}, showModal() { this.open = true; }, close() { this.open = false; },
+  });
+  const elements: Record<string, ReturnType<typeof element>> = {};
+  const get = (id: string) => elements[id] ??= element();
   const schedule = vi.fn((_callback: () => Promise<void>, _delay: number) => 1);
   const context = createContext({
     document: { getElementById: get }, Date, setTimeout: schedule, clearTimeout: vi.fn(),
@@ -254,6 +256,37 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
       });
     },
   );
+
+  it("sets a reminder in details, validates Snooze on Today and refreshes both views", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 16, 12));
+    const { apps, bank } = setup();
+    const { base, call } = await start(apps, bank);
+    await call("PATCH", ROW, { applied: true, stage: "recruiter_call" });
+    const { run, get } = await dashboard(base);
+    run("toast = () => {}; showView('today')");
+    await run("openDetail('acme::staff-engineer')");
+    expect(get("detail").innerHTML).toContain("Set date");
+    const click = (action: string) => run(`editReminder({ closest: () => ({ dataset: { reminder: 'acme::staff-engineer' } }) }, '${action}')`);
+    click("set");
+    get("reminder-date").value = "2026-03-16";
+    await run("saveReminderDate()");
+    expect(get("today-view").innerHTML).toContain("Snooze");
+    run("closeDetail()");
+    click("snooze");
+    get("reminder-date").value = "2026-03-15";
+    await run("saveReminderDate()");
+    expect(get("reminder-modal").open).toBe(true);
+    expect(get("reminder-error").textContent).toContain("after today");
+    get("reminder-date").value = "2026-03-20";
+    await run("saveReminderDate()");
+    expect(get("reminder-modal").open).toBe(false);
+    expect(get("today-view").innerHTML).not.toContain("Follow-ups due");
+    await run("openDetail('acme::staff-engineer')");
+    for (const id of ["today-view", "detail", "board"]) expect(get(id).innerHTML).toContain("Follow-up · 2026-03-20");
+    await click("done");
+    for (const id of ["today-view", "detail", "board"]) expect(get(id).innerHTML).toContain("Follow-up completed");
+  });
 
   it("refreshes the open Today view at midnight, on rescan and after closing an item", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
