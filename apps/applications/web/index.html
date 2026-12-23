@@ -193,7 +193,7 @@
         if (!items.length) return "";
         const entries = items.map(({ id, date }) => {
           const row = byId.get(id);
-          const info = reason(row) + (date === undefined ? "" : date ? " · " + date : " · Date unknown");
+          const info = date === undefined ? reason(row) : reason(row) + " · " + (date || "Date unknown");
           return `<li data-id="${esc(id)}">
             <div class="summary">
               <strong>${esc(row.company)}</strong>
@@ -210,9 +210,11 @@
           <ul class="agenda">${entries}</ul></section>`;
       }
       const round = row => INTERVIEW_TYPES[row.stage] || "Interview";
+      const empty = !upcoming.length && !past.length && !feedback.length && !followUps.length;
       document.getElementById("today-view").innerHTML = `
         <h1 class="text-2xl font-bold">Today</h1>
         <p class="text-sm opacity-75">${esc(STATE.today)}</p>
+        ${empty ? '<p class="bg-base-100 rounded-box mt-5 p-5">No interviews or follow-ups need attention today.</p>' : ""}
         ${section("Upcoming interviews", upcoming, row => round(row) + " · " + countdown(nextAt(row)), true)}
         ${section("Update interview outcome", past, round)}
         ${section("Follow-ups due", followUps, () => "No reply · Follow-up due")}
@@ -468,12 +470,33 @@
         ${r.status === "draft" && !r.applied ? `<button type="button" class="btn btn-outline btn-error btn-sm" onclick="deleteDraft('${id}')">Delete draft</button>` : ""}`;
     }
 
+    let midnightTimer;
+    let latestLoad = 0;
     async function load() {
+      const request = ++latestLoad;
       const res = await fetch("/api/tracker");
-      STATE = await res.json();
+      if (!res.ok) throw new Error("Could not load applications");
+      const data = await res.json();
+      if (request !== latestLoad) return;
+      STATE = data;
+      // Use the next local midnight, including on 23- and 25-hour days.
+      const midnight = new Date();
+      midnight.setHours(24, 0, 0, 0);
+      clearTimeout(midnightTimer);
+      midnightTimer = setTimeout(refreshDay, Math.max(0, midnight.getTime() - Date.now()));
       renderBanner();
       renderToday();
       render();
+    }
+
+    async function refreshDay() {
+      try {
+        await load();
+      } catch {
+        clearTimeout(midnightTimer);
+        midnightTimer = setTimeout(refreshDay, 60_000);
+        toast("Could not refresh today. Retrying in a minute.");
+      }
     }
 
     function patchStageDate(id, value) {
@@ -502,7 +525,8 @@
     }
 
     async function rescan() {
-      await fetch("/api/rescan", { method: "POST" });
+      const res = await fetch("/api/rescan", { method: "POST" });
+      if (!res.ok) return toast("Rescan failed");
       await load();
       toast("Rescanned applications/");
     }

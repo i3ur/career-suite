@@ -16,6 +16,12 @@ npm run applications:cv -- missing         # applied rows with no CV
 
 The home screen (`npm start`) can start the dashboard too. The data folder is found like every other app: `CAREER_DATA`, else the `.career-data` file in the career-suite root. Jobs live in `<data>/applications/<company>/job/`, which the CV app's `job-create-jd` skill writes.
 
+## Board and Today
+
+The dashboard opens on **Board**. Choose **Today** above the board to see interviews from today through the next seven days and follow-ups due, oldest first. Past appointments appear under **Update interview outcome** until you clear or change the event. An interview with no next date appears under **Waiting for feedback**.
+
+Choose **Details** to edit the application or **Prepare** for an upcoming interview. Today refreshes after edits, rescans and local midnight. Up to three starred saved JDs appear separately. **View full backlog** clears the search and jumps to the backlog. **Board** returns to the full tracker.
+
 ## Tracker
 
 Each row records the furthest **stage** reached, with a date per stage: `no_response`, `screen_reject`, `assessment`, `recruiter_call`, `technical_interview`, `final_round`, `offer`. Set it from the dashboard dropdown when something happens. `tracker.json` is the source; `tracker.md` is an export.

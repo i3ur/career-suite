@@ -38,10 +38,14 @@ async function dashboard(base: string) {
   const get = (id: string) => elements[id] ??= {
     value: "", innerHTML: "", textContent: "", hidden: false, setAttribute() {}, scrollIntoView() {},
   };
-  const context = createContext({ document: { getElementById: get }, fetch: (path: string, init?: RequestInit) => fetch(base + path, init) });
+  const schedule = vi.fn((_callback: () => Promise<void>, _delay: number) => 1);
+  const context = createContext({
+    document: { getElementById: get }, Date, setTimeout: schedule, clearTimeout: vi.fn(),
+    fetch: (path: string, init?: RequestInit) => fetch(base + path, init),
+  });
   const run = (code: string) => runInContext(code, context);
   await run(script);
-  return { get, run };
+  return { get, run, schedule };
 }
 
 function savedRow(apps: string): TrackerRow {
@@ -196,6 +200,32 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     scan(data.apps);
     return data;
   }
+
+  it("refreshes the open Today view at midnight, on rescan and after closing an item", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 15, 23, 59, 59));
+    const { apps, bank } = setup();
+    const { base, call } = await start(apps, bank);
+    await call("PATCH", ROW, { applied: true, applied_date: "2026-03-01" });
+    const { run, get, schedule } = await dashboard(base);
+    run("showView('today'); toast = () => {}");
+    const view = get("today-view");
+    expect(view.innerHTML).toContain("No interviews or follow-ups");
+    const [refresh, delay] = schedule.mock.calls[0]!;
+    expect(delay).toBe(1000);
+    vi.setSystemTime(new Date(2026, 2, 16, 0, 0, 0));
+    await refresh();
+    expect(view.innerHTML).toContain("Follow-ups due");
+    expect(schedule.mock.calls).toHaveLength(2);
+    await run("rescan()");
+    expect(view.innerHTML.match(/data-id=/g)).toHaveLength(1);
+    expect(view.hidden).toBe(false);
+    await run(`patch('${ROW.slice("/api/rows/".length)}', { status: 'withdrawn' })`);
+    expect(view.innerHTML).toContain("No interviews or follow-ups");
+    expect(view.innerHTML).not.toContain("Follow-ups due");
+    expect(get("stat-play").textContent).toBe("0");
+    expect(get("interview-banner").innerHTML).toBe("");
+  });
 
   it("keeps the March 1 application consistent in the API and CLI across rescans", async () => {
     const { apps, bank, root } = setup();
