@@ -30,6 +30,8 @@ test("claim add: only on the user's say-so, only backed evidence, kept in the dr
   const drafted = (await cv(d, "draft", "new", job.id, "--json")).json() as DraftView;
   // A Summary line could cite it already; an experience line can't.
   expect(drafted.claims[outcome]).toMatchObject({ allowed: false, summary: true });
+  // So the page offers to add it; the fit's own evidence is not in that list.
+  expect(drafted.addable).toEqual([{ id: outcome, text: expect.any(String) }]);
   const add = (id: string, ...rest: string[]) => cv(d, "claim", "add", job.id, id, ...rest);
 
   const asked = await add(outcome, "--revision", "1");
@@ -43,6 +45,7 @@ test("claim add: only on the user's say-so, only backed evidence, kept in the dr
   expect(view.draft).toMatchObject({ revision: 2, added: [outcome] });
   expect(view.claims[outcome]).toMatchObject({ allowed: true, added: true });
   expect(view.unused).toContain(outcome);
+  expect(view.addable).toEqual([]);
   expect(readFit(job.id, d.fitsDir())).toEqual(fitBefore);
 
   // Drafting again keeps it and picks its Wording.
@@ -52,7 +55,8 @@ test("claim add: only on the user's say-so, only backed evidence, kept in the dr
 
   // Taking it back: the line stays, flagged until it is deleted.
   const back = (await cv(d, "claim", "remove", job.id, outcome, "--revision", "3", "--json")).json() as DraftView;
-  expect(back.claims[outcome]).toMatchObject({ allowed: false });
+  expect(back.claims[outcome]).toMatchObject({ allowed: false, kept: true });
+  expect(back.addable).toEqual([]);
   expect(back.issues).toContainEqual(expect.objectContaining({ code: "not-in-fit", claims: [outcome] }));
   expect((await save(await edit())).code).toBe(0);
 });

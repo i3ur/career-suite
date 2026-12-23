@@ -133,9 +133,14 @@ export function exactWording(line: DraftLine, wordings: Wording[]) {
   return wordings.find(w => w.text === line.text && digest(w.citations.map(citationKey).sort()) === digest(keys));
 }
 
-export function allowedLine(line: Line, p: Plan) {
+/** The citations of a line that its section does not allow. The Summary may use more facts than the other lines. */
+function notAllowed(line: Line, p: Plan) {
   const allowed = ["summary", "headline", "descriptor"].includes(line.section) ? p.summary : p.allowed;
-  return line.claims.every(key => allowed.has(key));
+  return line.claims.filter(key => !allowed.has(key));
+}
+
+export function allowedLine(line: Line, p: Plan) {
+  return !notAllowed(line, p).length;
 }
 
 function matches(line: Line, facts: Fact[]) {
@@ -359,20 +364,21 @@ export function changeCitation(target: string, key: unknown, body: { revision?: 
 
 export function viewBase(target: string, draft: CvDraft, bank: Bank, deps: DraftDeps) {
   const p = plan(target, draft, bank, deps);
-  const used = new Set(allLines(draft).flatMap(l => l.claims));
+  const lines = allLines(draft);
+  const used = new Set(lines.flatMap(l => l.claims));
+  const kept = new Set(lines.flatMap(l => notAllowed(l, p)));
   const claims: Record<string, DraftClaim> = {};
   const addable: DraftView["addable"] = [];
   for (const [id, fact] of p.facts) {
     const wordings = p.wordings.filter(w => w.citations.some(c => citationKey(c) === id));
     const allowed = p.allowed.has(id);
     const summary = p.summary.has(id);
-    if (!allowed && !used.has(id) && !summary) {
-      if (wordings.length) addable.push({ id, text: String(fact.value) });
-      continue;
-    }
+    // Facts the Summary may use still have to be added before another line can cite them.
+    if (!allowed && !kept.has(id) && wordings.length) addable.push({ id, text: String(fact.value) });
+    if (!allowed && !used.has(id) && !summary) continue;
     claims[id] = { id, citation: fact.citation, text: String(fact.value), allowed, wordings: wordings.map(w => w.text),
       approved: !!wordings.length, ...(summary && { summary: true }),
-      ...(draft.added?.includes(id) && { added: true }), ...(!allowed && !summary && { kept: true }) };
+      ...(draft.added?.includes(id) && { added: true }), ...(!allowed && kept.has(id) && { kept: true }) };
   }
   for (const id of used) if (!claims[id]) claims[id] = { id, text: "", wordings: [], approved: false, allowed: false, missing: true };
   const issues: DraftIssue[] = check(draft, p, bank).map(f => ({ ...f, code: f.code === "not-in-fit" ? "not-in-fit" : "not-allowed", level: "warning" }));
