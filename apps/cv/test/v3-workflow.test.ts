@@ -3,13 +3,14 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { v2, writeFit, readVersionedBank, requireV2, v3, writeJob, writeSetup } from "@career/core";
+import { v2, readFits, writeFit, readVersionedBank, requireV2, v3, writeJob, writeSetup } from "@career/core";
 import { checkSavedJob, checkCitations, defaultJobDeps, evaluationBank, loadGapBank, showJob } from "@career/gap-checker";
 import { approveRevision, markSent, versionDownload } from "../src/lifecycle.ts";
 import { createDraft, loadDraft, rewriteSummary, saveDraft } from "../src/draft.ts";
 import { reviewSavedDraft } from "../src/review.ts";
 import { exportedFile, exportSavedDraft } from "../src/export.ts";
 import { draftEdit, runCv } from "../src/cli.ts";
+import { fitView } from "../src/fit.ts";
 import { locations, write } from "../src/v3/store.ts";
 import { historicalV3, listHistory } from "../src/v3/history.ts";
 import { activeWordings, extractSetups, extractWordings, setupPreview, setWordingUse, wordingBatch } from "../src/v3/material.ts";
@@ -70,6 +71,22 @@ function rehearsal() {
   return { root, bank, bankDir, change, captured, d, wording, approveWordings };
 }
 afterEach(() => vi.unstubAllEnvs());
+
+test("a stale v3 fit shows the facts still in the bank and marks only the removed ones", async () => {
+  const { root, d } = rehearsal();
+  await checkSavedJob({ job: job.id }, d);
+  const saved = readFits(join(root, "fits/v3")).find((f) => f.job === job.id)!;
+  const changed = { ...saved, staleEvidence: true, lines: saved.lines.map((l) => ({ ...l, citations:
+    [contribution, { id: "CONTRIBUTION-GONE" }, { id: "PERSON", path: "education.gone.course" }] })) };
+  const view = fitView(job, changed, [], d.loadBank());
+  expect(view.stale).toBe(true);
+  expect(view.rows[0]!.claims).toEqual([
+    { id: contribution.id, text: expect.stringContaining("recommended") },
+    { id: "CONTRIBUTION-GONE", missing: true },
+    { id: "PERSON.education.gone.course", missing: true },
+  ]);
+  expect(view.cvClaims.map((c) => c.id)).toEqual([contribution.id]);
+});
 
 test("agent Draft, Summary, Review, approval, immutable export and sent history use the v3 data root", async () => {
   const { root, d, bank, bankDir, change, captured } = rehearsal();
