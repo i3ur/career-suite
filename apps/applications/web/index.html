@@ -584,9 +584,7 @@
 
     function card(r, col) {
       const at = nextAt(r);
-      const star = col === "backlog"
-        ? `<button type="button" class="${r.favorite ? "text-warning" : "opacity-40"}" aria-label="${r.favorite ? "Remove star" : "Add star"}" onclick="event.stopPropagation(); patch('${esc(r.id)}', {favorite: ${!r.favorite}})">${r.favorite ? "★" : "☆"}</button> `
-        : r.favorite ? `<span class="text-warning">★</span> ` : "";
+      const star = `<button type="button" class="${r.favorite ? "text-warning" : "opacity-40"}" aria-label="${r.favorite ? "Remove star" : "Add star"}" onclick="event.stopPropagation(); patch('${esc(r.id)}', {favorite: ${!r.favorite}})">${r.favorite ? "★" : "☆"}</button> `;
       const badge = (col === "scheduled" || col === "waiting")
         ? `<span class="badge badge-info badge-sm">${esc(INTERVIEW_TYPES[r.stage] || "Interview")}</span>` : "";
       let meta = col === "backlog" ? (r.cv_date ? "CV " + r.cv_date : "") : (r.applied_date ? "Applied " + r.applied_date : "");
@@ -610,7 +608,7 @@
         rows.map((r) => card(r, col)).join("") || '<div class="text-xs opacity-40 text-center py-3">empty</div>'}</div>`;
     }
 
-    const DEFAULT_ORDER = ["backlog", "applied", "interview", "offer", "noresponse", "closed"];
+    const DEFAULT_ORDER = ["backlog", "applied", "interview", "offer", "closed"];
     function colOrder() {
       try {
         const saved = JSON.parse(localStorage.getItem("colOrder") || "[]");
@@ -636,8 +634,8 @@
     function colDragOver(ev) { if (ev.dataTransfer.types.includes("application/x-col")) ev.preventDefault(); }
     function hdrAttrs(key) { return `draggable="true" data-colkey="${key}" title="Drag to reorder" ondragstart="colDragStart(event)" ondragover="colDragOver(event)" ondrop="colDrop(event)"`; }
 
-    function colBox(title, count, inner, key) {
-      return `<div class="col" id="column-${key}"><div class="bg-base-300/60 rounded-box p-2">
+    function colBox(title, count, inner, key, folded = false) {
+      return `<div class="col ${folded ? "folded" : ""}" id="column-${key}"><div class="bg-base-300/60 rounded-box p-2">
         <div class="flex items-center justify-between px-1 pb-2 cursor-grab" ${hdrAttrs(key)}><span class="font-semibold">${title}</span><span class="badge badge-sm">${count}</span></div>${inner}</div></div>`;
     }
 
@@ -669,16 +667,17 @@
       const interviewCount = buckets.scheduled.length + buckets.waiting.length;
       const sub = (label, col) => `<div class="mb-2"><div class="text-xs uppercase tracking-wide opacity-60 px-1">${label} (${buckets[col].length})</div>${zone(col, buckets[col])}</div>`;
       const closedInner = closedOpen
-        ? `<div class="flex justify-between px-1 pb-1 text-xs"><span class="text-error">${rejected} rejected</span><span class="opacity-70">${withdrawn} withdrawn · ${expired} expired</span></div>` + zone("closed", buckets.closed)
-        : `<div class="dropzone p-1" data-col="closed" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)"><div class="text-sm"><span class="text-error">${rejected} rejected</span><br><span class="opacity-70">${withdrawn} withdrawn · ${expired} expired</span></div><div class="text-xs opacity-50 mt-1">click to open</div></div>`;
+        ? `<div class="flex justify-between px-1 pb-1 text-xs"><span class="text-error">${rejected} rejected</span><span class="opacity-70">${withdrawn} withdrawn · ${expired} expired</span></div>` + zone("closed", buckets.closed) + sub("No response", "noresponse")
+        : `<div class="dropzone p-1" data-col="closed" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)"><div class="text-sm"><span class="text-error">${rejected} rejected</span><br><span class="opacity-70">${withdrawn} withdrawn · ${expired} expired</span></div></div>
+          <div class="dropzone p-1 mt-1" data-col="noresponse" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)"><div class="text-sm opacity-70">${buckets.noresponse.length} no response</div></div>
+          <div class="text-xs opacity-50 mt-1 px-1">click the title to open</div>`;
       const parts = {
         backlog: colBox("Backlog", backlogCount, noBacklog + zone("backlog", buckets.backlog), "backlog"),
         applied: colBox("Applied", buckets.applied.length, zone("applied", buckets.applied), "applied"),
         interview: colBox("Interview", interviewCount, sub("Scheduled", "scheduled") + sub("Waiting for feedback", "waiting"), "interview"),
-        offer: colBox("Offer", buckets.offer.length, zone("offer", buckets.offer), "offer"),
-        noresponse: colBox("No response", buckets.noresponse.length, zone("noresponse", buckets.noresponse), "noresponse"),
+        offer: colBox("Offer", buckets.offer.length, zone("offer", buckets.offer), "offer", !buckets.offer.length),
         closed: `<div class="col ${closedOpen ? "" : "folded"}"><div class="bg-base-300/60 rounded-box p-2">
-          <div class="flex items-center justify-between px-1 pb-2 cursor-pointer" ${hdrAttrs("closed")} onclick="toggleClosed()"><span class="font-semibold">${closedOpen ? "▾" : "▸"} Closed</span><span class="badge badge-sm">${buckets.closed.length}</span></div>${closedInner}</div></div>`,
+          <div class="flex items-center justify-between px-1 pb-2 cursor-pointer" ${hdrAttrs("closed")} onclick="toggleClosed()"><span class="font-semibold">${closedOpen ? "▾" : "▸"} Closed</span><span class="badge badge-sm">${buckets.closed.length + buckets.noresponse.length}</span></div>${closedInner}</div></div>`,
       };
       document.getElementById("board").innerHTML = colOrder().map((k) => parts[k]).join("");
       const c = (st) => STATE.rows.filter((r) => r.status === st).length;

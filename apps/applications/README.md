@@ -48,6 +48,13 @@ The response rate is responded divided by known outcomes (responded plus confirm
 
 Filter by applied date (both ends included), positioning and role family. A date filter leaves out applications with no applied date. `(none recorded)` finds applications without a positioning. Select a count to list its applications, then **Details** to edit one. Your filters stay, and the counts update. Viewing the report changes no files.
 
+## Board columns
+
+Drag a card to record a change. Every card has a star: starred cards come first in their column.
+
+- **Offer** holds recorded offers. They still count as **In play**. The column is narrow while it is empty.
+- **Closed** holds rejected, withdrawn and expired applications, and **No response** as its own group. Select the title to open it. You can drop a card on either group while it is folded.
+
 ## Follow-up reminders
 
 Use **Set date** in Today or the detail panel to choose a follow-up after applying or interviewing. Your date replaces the automatic day 15 reminder. For a scheduled interview, pick a date after the interview. A due follow-up appears once, even if the interview still needs an outcome.
@@ -72,7 +79,7 @@ Each row records the furthest **stage** reached, with a date per stage: `no_resp
 
 A submitted application stays in **Applied** and **In play** while you wait. For an application sent on March 1, the card shows **Waiting** through March 15 and **Follow-up due** on March 16. A missing application date shows **Check date**. A scan preserves the recorded date, status and stage, even when they conflict. Review flagged cards in the detail panel.
 
-Use **No response** only if you have received no reply. This removes the row from **In play**. A late recruiter call replaces that outcome and returns the application to **Interview**. If feedback stops after an interview, keep the furthest stage. Closing an application preserves that stage.
+Use **No response**, in the **Closed** column, only if you have received no reply. This removes the row from **In play**. A late recruiter call replaces that outcome and returns the application to **Interview**. If feedback stops after an interview, keep the furthest stage. Closing an application preserves that stage.
 
 The report counts only rows marked applied. The response rate divides replies (including screening rejections) by replies plus confirmed no responses. Missing or invalid stages and a no-response record that contradicts a recorded reply appear under **unknown**. They do not affect the rate. Use `--missing` to find them.
 

@@ -81,7 +81,12 @@ describe("dashboard API: stages and board moves", () => {
     write(join(apps, "tracker.json"), JSON.stringify({ version: 2, rows }));
     const { base } = await start(apps, bank);
     for (let reload = 0; reload < 2; reload++) {
-      const { get } = await dashboard(base);
+      const { get, run } = await dashboard(base);
+      expect(get("board").innerHTML).toContain("1 no response");
+      expect(get("board").innerHTML).toContain('data-col="noresponse"');
+      expect(get("board").innerHTML).not.toContain('id="column-noresponse"');
+      expect(get("board").innerHTML.match(/aria-label="Add star"/g)).toHaveLength(6);
+      run("toggleClosed()");
       expect(get("stat-play").textContent).toBe("4");
       const board = get("board").innerHTML;
       expect(board).toContain("Follow-up due");
