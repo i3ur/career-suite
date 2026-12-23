@@ -32,6 +32,14 @@ Use **Set date** in Today or the detail panel to choose a follow-up after applyi
 
 The app saves dates and dismissals in `applications/reminders.json` in your data folder. Reminders survive restarts and rescans. They never send messages, change calendar events or edit interview dates.
 
+## Application timeline
+
+Open an application from **Board** or **Today** and scroll to **Timeline**. Entries run from oldest to newest. Older applications show known tracker dates, with missing dates listed last as **Date unknown**. A scheduled interview stays a schedule even after its date passes.
+
+Dashboard edits and CLI CV assignments record what changed and when. A reschedule shows both dates. Use **Add note** to record a conversation or decision. The date defaults to today and can be changed to an earlier day. Notes are plain text and leave comments, reminders, interview dates and reports unchanged.
+
+History and notes are stored per application in `applications/.timeline/` in your data folder. Include this folder in backups. Restarting, opening an application and rescanning add no entries. The tracker and reminders still determine the current state.
+
 ## Tracker
 
 Each row records the furthest **stage** reached, with a date per stage: `no_response`, `screen_reject`, `assessment`, `recruiter_call`, `technical_interview`, `final_round`, `offer`. Set it from the dashboard dropdown when something happens. `tracker.json` is the source; `tracker.md` is an export.
@@ -71,6 +79,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/tracker.ts` | tracker.json: rows, CV rules, CV candidates |
 | `src/scan.ts` | The scan: rows from job folders, preserved user state, tracker.md |
 | `src/cv-link.ts` | List, set and clear a row's CV |
+| `src/history.ts`, `src/timeline.ts` | Local event storage and timeline display order |
 | `src/reminders.ts` | Local follow-up dates and dismissals by tracker row ID |
 | `src/report.ts` | Outcome report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |

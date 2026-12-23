@@ -263,6 +263,45 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     expect(get("detail").innerHTML).not.toContain("Acme");
   });
 
+  it("keeps the full CLI and dashboard timeline across a restart and two rescans", async () => {
+    const { apps, bank, root } = setup();
+    write(join(apps, "northwind/job/Lead at Northwind.md"), "Lead\n");
+    scan(apps);
+    const first = await start(apps, bank);
+    const other = "/api/rows/northwind::lead/timeline";
+    const untouched = await first.call("GET", other);
+    expect(untouched.status).toBe(200);
+    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+    execFileSync(process.execPath, ["--import", "tsx", cli, "cv", "set", "acme::staff-engineer", "1",
+      "--applied", "--date", "2020-03-01"], { env: { ...process.env, CAREER_DATA: root } });
+    const cv_file = savedRow(apps).cv_file;
+    expect(cv_file).toContain("Staff_Engineer_CV.pdf");
+    await first.call("PATCH", ROW, { stage: "recruiter_call", next_event: { at: "2020-03-08" } });
+    await first.call("PATCH", ROW, { next_event: { at: "2020-03-12" } });
+    await first.call("POST", ROW + "/notes", { date: "2020-03-06", note: "Recruiter emailed" });
+    await first.call("PATCH", ROW + "/reminder", { action: "set", date: "2020-03-14" });
+    await first.call("PATCH", ROW + "/reminder", { action: "done" });
+    await first.call("PATCH", ROW, { status: "rejected" });
+    const boardHistory = async (base: string) => {
+      const { run, get } = await dashboard(base);
+      await run("openDetail('acme::staff-engineer')");
+      return get("timeline-entries").innerHTML;
+    };
+    const html = await boardHistory(first.base);
+    expect(html.match(/<li>/g)).toHaveLength(7);
+    expect(html).toMatch(/Recruiter emailed.*Assigned CV.*Interview schedule · 2020-03-08.*2020-03-08 → 2020-03-12.*Reminder · 2020-03-14.*Reminder dismissed.*rejected/s);
+    expect(html).not.toMatch(/attended|completed/i);
+    first.stop();
+    const second = await start(apps, bank);
+    expect(await boardHistory(second.base)).toBe(html);
+    for (let i = 0; i < 2; i++) {
+      expect((await second.call("POST", "/api/rescan")).status).toBe(200);
+      expect(await boardHistory(second.base)).toBe(html);
+      expect(await second.call("GET", other)).toEqual(untouched);
+      expect(savedRow(apps)).toMatchObject({ status: "rejected", stage: "recruiter_call", cv_file });
+    }
+  });
+
   it("records only saved dashboard changes, including reschedules and reminder actions", async () => {
     const { apps, bank } = setup();
     const { call } = await start(apps, bank);
