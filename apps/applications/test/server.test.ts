@@ -204,6 +204,38 @@ describe("dashboard API: CVs, files, rescan and availability", () => {
     return data;
   }
 
+  it("saves a backdated plain text note without changing the tracker or report", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 16, 12));
+    const { apps, bank, root } = setup();
+    const { call, base } = await start(apps, bank);
+    await call("PATCH", ROW, { comments: "Keep me", stage: "recruiter_call", next_event: { at: "2026-03-20" } });
+    const before = savedRow(apps);
+    expect(before.comments).toBe("Keep me");
+    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+    const report = () => execFileSync(process.execPath, ["--import", "tsx", cli, "report"], {
+      env: { ...process.env, CAREER_DATA: root }, encoding: "utf8",
+    });
+    const baseline = report();
+    expect((await call("POST", ROW + "/notes", { date: "2026-02-29", note: "Bad date" })).status).toBe(400);
+    const { run, get } = await dashboard(base);
+    await run("openDetail('acme::staff-engineer')");
+    run("openNote()");
+    expect(get("note-date").value).toBe("2026-03-16");
+    get("note-body").value = "   ";
+    await run("saveNote()");
+    expect(get("note-error").textContent).toBe("Enter a note.");
+    expect(get("note-modal").open).toBe(true);
+    get("note-date").value = "2026-03-01";
+    get("note-body").value = "<b>First contact</b>";
+    await run("saveNote()");
+    expect(get("note-modal").open).toBe(false);
+    expect(get("timeline-entries").innerHTML).toMatch(/2026-03-01 · Note.*&lt;b&gt;First contact&lt;\/b&gt;.*Interview schedule/s);
+    expect(readHistory(apps, before.id)).toHaveLength(2);
+    expect(savedRow(apps)).toEqual(before);
+    expect(report()).toBe(baseline);
+  });
+
   it("loads the same timeline from both views and ignores a late response from another row", async () => {
     const { apps, bank } = setup();
     write(join(apps, "northwind/job/Lead at Northwind.md"), "Lead\n");

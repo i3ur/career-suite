@@ -8,6 +8,7 @@
  *   PATCH /api/rows/<id>/reminder       set, snooze or dismiss a local reminder
  *   PATCH /api/rows/<id>                  set fields the user owns (status, stage, cv_file ...)
  *   DELETE /api/rows/<id>                delete a draft: its job file moves to .deleted/
+ *   POST  /api/rows/<id>/notes           append a dated note
  *   POST  /api/rescan                     scan, then the same answer as GET /api/tracker
  *   POST  /api/rows/<id>/check-availability   {result, row}; a closed posting marks an unsent row expired
  *   POST  /api/rows/<id>/prepare          interview prep pack (see prep.ts)
@@ -20,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { checkUrl, type Availability } from "./availability.ts";
 import { dashboardRow, hasReply, reminderStage, todaySections } from "./classify.ts";
 import { timeline } from "./timeline.ts";
-import { recordChanges, type Change } from "./history.ts";
+import { appendEvent, newEvent, recordChanges, type Change } from "./history.ts";
 import { readReminders, removeReminder, setReminder, validReminderDate } from "./reminders.ts";
 import { PrepError, prepareRow } from "./prep.ts";
 import { deleteDraft, updateTracker, type Log } from "./scan.ts";
@@ -305,6 +306,17 @@ export function createTrackerServer(options: ServerOptions): Server {
       if (path === "/api/rescan") {
         updateTracker(dir, { log });
         return sendJson(res, 200, dashboard(readTracker(dir)));
+      }
+      const noteId = rowIdOf(path, "/notes");
+      if (noteId !== undefined) {
+        const { date = today(), note } = await readJson(req);
+        const row = findRow(load(), noteId);
+        if (!row) return sendJson(res, 404, { error: "Unknown application" });
+        if (!validReminderDate(date)) return sendJson(res, 400, { error: "Choose a valid calendar date." });
+        if (typeof note !== "string" || !note.trim()) return sendJson(res, 400, { error: "Enter a note." });
+        const event = { ...newEvent(row.id, "dashboard"), date, note: note.trim() };
+        appendEvent(dir, event);
+        return sendJson(res, 201, { id: event.id });
       }
       const checkId = rowIdOf(path, "/check-availability");
       if (checkId !== undefined) {

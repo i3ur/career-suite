@@ -68,6 +68,23 @@
     </section>
   </main>
 
+  <dialog id="note-modal" class="modal" aria-labelledby="note-title">
+    <form class="modal-box max-w-sm" onsubmit="event.preventDefault(); saveNote()">
+      <h2 id="note-title" class="text-lg font-bold mb-3">Add timeline note</h2>
+      <label class="text-sm">Date
+        <input id="note-date" type="date" required class="input input-bordered w-full mb-3">
+      </label>
+      <label class="text-sm">Note
+        <textarea id="note-body" required rows="4" class="textarea textarea-bordered w-full"></textarea>
+      </label>
+      <p class="mt-2 text-sm text-error" role="alert" id="note-error"></p>
+      <div class="modal-action">
+        <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+        <button id="note-save" type="submit" class="btn btn-primary">Save note</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="reminder-modal" class="modal" aria-labelledby="reminder-title">
     <form class="modal-box max-w-sm" onsubmit="event.preventDefault(); saveReminderDate()">
       <h2 class="text-lg font-bold" id="reminder-title"></h2>
@@ -482,6 +499,41 @@
       await patch(m.id, body);
     }
 
+    function openNote() {
+      const modal = document.getElementById("note-modal");
+      modal.dataset.row = selectedId;
+      document.getElementById("note-date").value = STATE.today;
+      document.getElementById("note-body").value = "";
+      document.getElementById("note-error").textContent = "";
+      modal.showModal();
+      document.getElementById("note-body").focus();
+    }
+
+    async function saveNote() {
+      const modal = document.getElementById("note-modal");
+      const id = modal.dataset.row;
+      const button = document.getElementById("note-save");
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const date = document.getElementById("note-date").value;
+        const note = document.getElementById("note-body").value;
+        const res = await fetch("/api/rows/" + encodeURIComponent(id) + "/notes", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, note }),
+        });
+        if (!res.ok) {
+          document.getElementById("note-error").textContent = (await res.json()).error;
+          return;
+        }
+        modal.close();
+        if (selectedId === id) await refreshTimeline(id);
+      } catch {
+        document.getElementById("note-error").textContent = "Could not save the note.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     let timelineRequest = 0;
     let timelineHtml = "";
 
@@ -575,7 +627,10 @@
         ${(r.status === "interview" || at) ? `<button type="button" class="btn btn-primary btn-sm" onclick="prepare('${id}')">Prepare for the interview</button>` : ""}
         ${r.status === "draft" && !r.applied ? `<button type="button" class="btn btn-outline btn-error btn-sm" onclick="deleteDraft('${id}')">Delete draft</button>` : ""}
         <section class="border-t border-base-content/15 pt-4 text-sm">
-          <h3 class="font-semibold text-base mb-3">Timeline</h3>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold text-base">Timeline</h3>
+            <button type="button" class="btn btn-sm" onclick="openNote()">Add note</button>
+          </div>
           <div id="timeline-entries" aria-live="polite">${timelineHtml}</div>
         </section>`;
     }
