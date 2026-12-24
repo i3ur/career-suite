@@ -48,11 +48,11 @@ This repo is public. Your data lives in a data folder outside it: keep that fold
 
 `npm install` turns on git hooks that keep personal data out of commits. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run `npm run check` before every commit. Tests use a synthetic bank, never your data.
 
-GitHub issues are public too: write them without data from your bank or job search.
+GitHub issues are public: write them without data from your bank or job search.
 
 ## Docs
 
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses.
 - [docs/adr/](docs/adr/): design decisions and why.
 - [AGENTS.md](AGENTS.md): rules for AI agents that change this repo.
-- Issues and the roadmap: [GitHub issues](../../issues), map in [#29](../../issues/29).
+- Issues and the roadmap: Linear, for the maintainer. What comes next is in the [README](README.md#whats-next). To report a problem or suggest something, [open a GitHub issue](../../issues).

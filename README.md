@@ -145,8 +145,6 @@ npm start                          # http://127.0.0.1:5170
 - **Next: early access, bank first.** Quick capture, a review queue, a bank health view, a first-session CV import, and any AI provider with your own key.
 - **Later: any professional.** A brag book, reflections, an AI assistant connector, per-tool access, a fully local model mode, and a desktop installer.
 
-The full roadmap is in [issue #29](../../issues/29).
-
 ## Try it and tell me
 
 Early access is open. Build your bank from your last CV, add to it as you go, and [open an issue](../../issues) about where you got stuck or what made you stop.
