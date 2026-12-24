@@ -14,7 +14,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues (`i3ur/career-suite`). Before you create, read or close one, read `docs/agents/issue-tracker.md`.
+Issues live in Linear (team Career Suite, key `CS`), not in GitHub Issues. Before you create, read or close one, read `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
