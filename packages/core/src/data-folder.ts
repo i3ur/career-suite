@@ -1,4 +1,4 @@
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 /**
  * The layout of the data folder: the one place that knows its folder and file
@@ -12,7 +12,6 @@ const TOP = {
   fits: "fits",
   cvs: "cvs",
   applications: "applications",
-  cv: "cv",
   library: "library",
 } as const;
 
@@ -32,34 +31,16 @@ export const DATA_FOLDERS = Object.values(TOP)
 /** The library folder's name, also used by Self Education without a data folder. */
 export const LIBRARY_FOLDER = TOP.library;
 
-/** Disposable checks are separate during the compatibility window. */
-export function resultFolder(base: string, version: 2 | 3) {
-  return version === 3 ? join(base, "v3") : base;
-}
-export function fieldResults(dir: string) {
-  return basename(dir) === "v3";
-}
-
-/** Inside cvs/. */
-export function cvsFolder(cvs: string): { setups: string; versions: string } {
-  return { setups: join(cvs, "setups"), versions: join(cvs, "versions") };
+/** Where checks and CVs that cite the bank are saved: gaps/v3/, fits/v3/ and cvs/v3/. */
+export function resultFolder(base: string): string {
+  return join(base, "v3");
 }
 
 /** Inside applications/. */
-export function applicationsFolder(applications: string): { tracker: string; trackerExport: string; learnDecisions: string } {
+export function applicationsFolder(applications: string): { tracker: string; trackerExport: string } {
   return {
     tracker: join(applications, "tracker.json"),
     trackerExport: join(applications, "tracker.md"),
-    learnDecisions: join(applications, "learn-decisions.toml"),
-  };
-}
-
-/** Inside cv/. */
-export function cvFolder(dir: string): { positioning: string; notes: string; generationPolicy: string } {
-  return {
-    positioning: join(dir, "positioning"),
-    notes: join(dir, "notes"),
-    generationPolicy: join(dir, "generation-policy.md"),
   };
 }
 

@@ -14,7 +14,7 @@ npm run applications:report -- --missing   # sent rows with unknown outcomes
 npm run applications:cv -- missing         # applied rows with no CV
 ```
 
-The home screen (`npm start`) can start the dashboard too. The data folder is found like every other app: `CAREER_DATA`, else the `.career-data` file in the career-suite root. Jobs live in `<data>/applications/<company>/job/`, which the CV app's `job-create-jd` skill writes.
+The home screen (`npm start`) can start the dashboard too. The data folder is found like every other app: `CAREER_DATA`, else the `.career-data` file in the career-suite root. Jobs live in `<data>/applications/<company>/job/`, which the `job-create-jd` skill writes.
 
 ## Board and Today
 
@@ -113,13 +113,13 @@ After the interview:
 - **Record offer** and **Close application** record the outcome. A past date alone never does.
 - **Follow-up** has the same reminder controls as Today.
 
-Stories and Gaps come from the same rules as the pack. With Bank v3 they use the job's current fit check, or shared words when there is none. With Bank v2 the Stories are those a new pack would list, and the Gaps come from the job's current fit check.
+Stories and Gaps come from the same rules as the pack. They use the job's current fit check, or shared words when there is none.
 
 From the command line: `npm run --silent applications:prep -- init --row-id <id>`. The [`interview-prep`](skills/interview-prep/SKILL.md) skill fills the pack.
 
 The pack lists the requirements from the saved job in `jobs/` (the list `job-reqs` makes, must and nice) when there is one for this posting; otherwise it quotes the job description's headings.
 
-With Bank v3 the pack shows the facts for each requirement, the gaps and the stories to tell. The facts come from the job's current fit check, or from shared words when there is none.
+The pack shows the facts for each requirement, the gaps and the stories to tell. The facts come from the job's current fit check, or from shared words when there is none.
 
 ## Layout
 
@@ -133,7 +133,7 @@ With Bank v3 the pack shows the facts for each requirement, the gaps and the sto
 | `src/backlog.ts` | Fit, posting date and availability of saved JDs; backlog filters and order |
 | `src/report.ts` | Outcome counts, filters and the CLI report |
 | `src/prep.ts` | Interview prep packs, from `@career/core`'s bank reader and saved jobs |
-| `src/prep-v3.ts` | The Bank v3 pack: facts per requirement, gaps and stories |
+| `src/prep-v3.ts` | The pack's content: facts per requirement, gaps and stories |
 | `src/interview.ts` | What the interview preparation page shows for one application |
 | `src/server.ts`, `web/index.html` | Dashboard server and page |
 | `src/availability.ts` | Whether a posting is still open |

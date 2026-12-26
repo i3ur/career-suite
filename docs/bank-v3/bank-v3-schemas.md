@@ -1,10 +1,10 @@
 # Bank v3 data schemas and examples
 
-The [design](bank-v3.md) defines the domain. The [Zod schemas](../../packages/core/src/bank-v3/schemas.ts) define the I1 file contract and TypeScript types. [Generated JSON Schemas](../../packages/core/schemas-v3) describe the input structure. Use the core validator for the remaining checks. The bank CLI supports both versions. Applications still use v2.
+The [design](bank-v3.md) defines the domain. The [Zod schemas](../../packages/core/src/bank-v3/schemas.ts) define the file contract and TypeScript types. [Generated JSON Schemas](../../packages/core/schemas) describe the input structure. Use the core validator for the remaining checks.
 
 ## File conventions
 
-Select the format in `bank.md`. This is the entire v3 settings file.
+`bank.md` names the format. This is the whole file.
 
 ```markdown
 ---
@@ -12,7 +12,7 @@ format: evidence-bank/3
 ---
 ```
 
-Use `readVersionedBank(bankDir)` from `@career/core` to dispatch by that file. Omit the argument to use the shared data folder resolver. The result has `format` and `bank`. The new path rejects missing, unsupported and mixed formats. The existing v2 entry point remains available. The v3 reader requires one `person.md` and checks each other Markdown file against its kind folder and ID. See the [synthetic bank](../../packages/core/test/fixtures/sample-bank-v3).
+Use `v3.readBankV3(bankDir)` from `@career/core`. It rejects a missing or unsupported format and files of another one. It requires one `person.md` and checks each other Markdown file against its kind folder and ID. See the [synthetic bank](../../packages/core/test/fixtures/sample-bank).
 
 - Each record is `{ frontmatter, body }`. Use a YAML map between two lines containing only `---`. Read scalars as strings with the failsafe schema. Duplicate keys, aliases and unknown fields are invalid.
 - Use `v3.Entity<"role">` for one kind or `v3.Entity` for their union. `v3.parseEntityFile` and `v3.validate` check a single record including its confirmation. `v3.serializeEntity` returns canonical text for a valid stamped record. Use CLI preview and apply for all record changes. The public API has no single-record writer.

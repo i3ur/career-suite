@@ -54,7 +54,7 @@ export async function generateStructured<S extends z.ZodType>(options: {
       );
       return { output: options.schema.parse(result.output), mode: "local", model: result.model, usage: result.usage };
     }
-    if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see .env.example)");
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see services/gap-checker/README.md)");
     const log = { kind, mode: "remote" as const, model: options.model, effort, system: options.system, prompt: options.prompt, schema: z.toJSONSchema(options.schema) };
     const result = await withModelLog(log, async () => {
       const r = await generateText({

@@ -205,7 +205,7 @@ describe("interview preparation page", () => {
     const data = tempData({ withBank: true });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 2, 10, 12));
-    for (const role of ["Lead", "Other"]) write(join(data.apps, `acme/job/${role} at Acme.md`), `${role}\n\n## Requirements\n\n- Led the team\n`);
+    for (const role of ["Lead", "Other"]) write(join(data.apps, `acme/job/${role} at Acme.md`), `${role}\n\n## Requirements\n\n- Prevent duplicate dispatches\n`);
     write(join(data.apps, "acme/Ada_CV.pdf"), "%PDF");
     scan(data.apps, { date: "2026-03-10" });
     const tracker = JSON.parse(readFileSync(join(data.apps, "tracker.json"), "utf8"));
@@ -235,7 +235,7 @@ describe("interview preparation page", () => {
     expect(get("today-view").hidden).toBe(true);
     expect(html()).toContain("Lead at Acme.md");
     expect(html()).toContain("No CV assigned");
-    expect(html()).toContain("Stakeholder kickoff");
+    expect(html()).toContain("dispatched a parcel twice");
     expect(html()).toContain("Back to Today");
     run("showView(currentView)");
     expect(get("today-view").hidden).toBe(false);

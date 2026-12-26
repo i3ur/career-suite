@@ -1,22 +1,27 @@
 import { learnNorm, learnProposalId, type LearnProposal, type v3 } from "@career/core";
 import { GapError } from "@career/gap-checker";
-import type { LearnDeps } from "../learn.ts";
+import type { DraftDeps } from "../draft.ts";
+import type { LearnResponse } from "../view.ts";
 import { allLines } from "./draft.ts";
 import { resolves, supportDigest } from "./evidence.ts";
-import { historicalV3, versionsV3 } from "./history.ts";
+import { approvedRevision, savedVersions } from "./history.ts";
 import { activeWordings, wordingBatch, type WordingProposal } from "./material.ts";
 import { children, citationKey, digest, keyCitation, locations, read, write } from "./store.ts";
 
-function proposals(bank: v3.Snapshot, deps: LearnDeps) {
+/**
+ * Learn from sent CVs: a line you reworded the same way on two sent CVs,
+ * proposed as an approved Wording for later CVs. The bank never changes.
+ */
+function proposals(bank: v3.Snapshot, deps: DraftDeps) {
   const loc = locations(deps);
   const declined = new Set(read<string[]>(loc.declines) ?? []);
   const wordings = activeWordings(bank, deps);
   const suggestions = new Map<string, { proposal: LearnProposal; wording: WordingProposal }>();
   for (const entry of children(loc.root)) {
     if (!entry.isDirectory() || !/^(JOB|SETUP)-[A-Z0-9-]+$/.test(entry.name)) continue;
-    for (const version of versionsV3(entry.name, deps)) {
+    for (const version of savedVersions(entry.name, deps)) {
       if (!version.sent) continue;
-      const historical = historicalV3(entry.name, version.revision, deps);
+      const historical = approvedRevision(entry.name, version.revision, deps);
       for (const line of allLines(version.draft)) {
         const section = ({ role: "experience", skills: "skills", project: "projects" } as const)[line.section as "role" | "skills" | "project"];
         if (!section || !line.claims.length || version.accepted.some(f => f.at === line.at)) continue;
@@ -31,7 +36,7 @@ function proposals(bank: v3.Snapshot, deps: LearnDeps) {
         const snapshot = keys.flatMap(key => historical.historical.evidence.find(f => citationKey(f.citation) === key) ?? []);
         if (digest(snapshot) !== support) continue;
         const claim = keys.join(" ");
-        const id = learnProposalId("cv-app", claim, line.text);
+        const id = learnProposalId(claim, line.text);
         if (declined.has(id)) continue;
         const prior = suggestions.get(id);
         if (prior) {
@@ -39,8 +44,8 @@ function proposals(bank: v3.Snapshot, deps: LearnDeps) {
           continue;
         }
         suggestions.set(id, {
-          proposal: { id, group: "cv-app", claim, current: existing[0]?.text ?? "", value: line.text,
-            sources: [entry.name], option: false, alsoUsedBy: [] },
+          proposal: { id, claim, current: existing[0]?.text ?? "", value: line.text,
+            sources: [entry.name] },
           wording: { id: "WORDING-" + id.toUpperCase(), text: line.text, citations: keys.map(keyCitation),
             roleTags: existing[0]?.roleTags ?? [], section, project, ...(section === "experience" && { role: line.at.split(".")[1] }) },
         });
@@ -50,11 +55,13 @@ function proposals(bank: v3.Snapshot, deps: LearnDeps) {
   return [...suggestions.values()].filter(r => r.proposal.sources.length >= 2);
 }
 
-export function listLearnV3(bank: v3.Snapshot, deps: LearnDeps) {
-  return { v3: true as const, proposals: proposals(bank, deps).map(r => r.proposal) };
+export function listLearn(deps: DraftDeps): LearnResponse {
+  return { proposals: proposals(deps.readBank(), deps).map(r => r.proposal) };
 }
 
-export function decideLearnV3(id: string, decision: "accept" | "decline", bank: v3.Snapshot, deps: LearnDeps) {
+/** Accepts or declines one open proposal; returns the proposals left and what changed. */
+export function decideLearn(id: string, decision: "accept" | "decline", deps: DraftDeps): LearnResponse {
+  const bank = deps.readBank();
   const found = proposals(bank, deps).find(r => r.proposal.id === id);
   if (!found) throw new GapError("The Learn proposal or its evidence changed. Reload the proposals.", 409);
   if (decision === "decline") {
@@ -66,5 +73,5 @@ export function decideLearnV3(id: string, decision: "accept" | "decline", bank: 
     if (!("token" in preview)) throw new Error("Missing Wording preview");
     wordingBatch([found.wording], bank, deps, preview.token);
   }
-  return { ...listLearnV3(bank, deps), done: decision === "decline" ? "Declined " + id : "Approved Wording " + id };
+  return { ...listLearn(deps), done: decision === "decline" ? "Declined " + id : "Approved Wording " + id };
 }

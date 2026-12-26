@@ -4,7 +4,7 @@ Imagine a CV writer proposes this line for Alex, a software consultant.
 
 > Implemented request keys and cut duplicate dispatches from 18 to 3 per week.
 
-Would you publish it? Here is the relevant part of Alex's [original interview](../../packages/core/test/fixtures/sample-bank-v3/sources/SOURCE-DISPATCH-INTERVIEW.md), paraphrased from the synthetic example.
+Would you publish it? Here is the relevant part of Alex's [original interview](../../packages/core/test/fixtures/sample-bank/sources/SOURCE-DISPATCH-INTERVIEW.md), paraphrased from the synthetic example.
 
 > I recommended a unique key for each request. The customer added the keys and changed the retry schedule. Over the next month, duplicate dispatches fell from 18 to 3 per week. We never measured the effects separately.
 
@@ -12,7 +12,7 @@ The proposed line gets the numbers right and makes two mistakes. It gives Alex c
 
 **The bank should answer the questions a careful interviewer would ask before writing that line.** A CV writer, a brag book and a digital twin can then use the same answers. Each application chooses what matters to its audience and stays within the evidence.
 
-This lesson follows the [v3 sample bank](../../packages/core/test/fixtures/sample-bank-v3). It explains the design. The [schema reference](bank-v3-schemas.md) gives complete files, and the [implementation plan](bank-v3-implementation.md) tracks adoption by the applications.
+This lesson follows the [sample bank](../../packages/core/test/fixtures/sample-bank). It explains the design. The [schema reference](bank-v3-schemas.md) gives complete files.
 
 ## 1. Start with the questions another reader might ask
 
@@ -53,7 +53,7 @@ A Source answers a different question again. It tells us where an assertion came
 
 ## 3. Store the link once and follow it in either direction
 
-Here is part of the [Contribution](../../packages/core/test/fixtures/sample-bank-v3/claims/contributions/CONTRIBUTION-RETRY-REVIEW.md). This excerpt leaves out administrative fields.
+Here is part of the [Contribution](../../packages/core/test/fixtures/sample-bank/claims/contributions/CONTRIBUTION-RETRY-REVIEW.md). This excerpt leaves out administrative fields.
 
 ```yaml
 project: PROJECT-RETRY-AUDIT
@@ -83,7 +83,7 @@ flowchart LR
 
 **Which job should receive this CV bullet?** Follow the Project to its Engagement and then to the Role. Only one Role fits. Repeating it on the Contribution would create another place to update. If two Roles fit, record the specific Role when known. Ask before placing the bullet if it remains ambiguous. A conflicting explicit Role needs correction.
 
-**Where did Alex use distributed systems knowledge?** Read the Skill link backwards. The bank computes that connection. The [Skill record](../../packages/core/test/fixtures/sample-bank-v3/skills/SKILL-DISTRIBUTED-SYSTEMS.md) also stores workshop usage because no separate Claim describes those workshops. Copying the audit into that list would count the same evidence twice.
+**Where did Alex use distributed systems knowledge?** Read the Skill link backwards. The bank computes that connection. The [Skill record](../../packages/core/test/fixtures/sample-bank/skills/SKILL-DISTRIBUTED-SYSTEMS.md) also stores workshop usage because no separate Claim describes those workshops. Copying the audit into that list would count the same evidence twice.
 
 This is why a Skill has knowledge, usage and limitations. Alex understood retry policies and taught workshops. Alex also confirmed that they did not operate the customer's production service. An application evaluating an operations role can weigh those details. A permanent proficiency rating would hide the distinction. Consumers also choose their own skill categories.
 
@@ -99,7 +99,7 @@ Compare the same two fields on three records.
 
 This distinction determines which verbs a writer can defend. Alex **owned** the review, **recommended** keys and **advised** the customer. The customer **decided** and **implemented**. Multiple involvement values can describe someone who both led and implemented work. Use `unknown` when the account is silent and `none` only when the person confirms no involvement.
 
-The [Outcome](../../packages/core/test/fixtures/sample-bank-v3/claims/outcomes/OUTCOME-DUPLICATE-DISPATCHES.md) links to the Contribution and Decision. Those links help a reader find related work. The Statement explains how much causality the evidence supports.
+The [Outcome](../../packages/core/test/fixtures/sample-bank/claims/outcomes/OUTCOME-DUPLICATE-DISPATCHES.md) links to the Contribution and Decision. Those links help a reader find related work. The Statement explains how much causality the evidence supports.
 
 Keep quantities in the same prose as their units, time window and limitations. If Alex remembers “a big drop,” ask for the baseline, final rate and observation period. Preserve an estimate if that's all Alex knows. The bank avoids a second numerical representation that could drift from the account.
 
@@ -107,7 +107,7 @@ The same rule applies to totals. Suppose Alex later confirms nine audits and des
 
 ## 5. Let each application choose what suits it
 
-**The bank says what is true. The application decides what to use** ([ADR 0002](../adr/0002-bank-stores-facts-not-use.md)). The customer name on the [Engagement](../../packages/core/test/fixtures/sample-bank-v3/engagements/ENGAGEMENT-DISPATCH.md), the recommendation and the figures are all plain facts. The CV app decides which of them read well on a CV. No record names an application or an audience.
+**The bank says what is true. The application decides what to use** ([ADR 0002](../adr/0002-bank-stores-facts-not-use.md)). The customer name on the [Engagement](../../packages/core/test/fixtures/sample-bank/engagements/ENGAGEMENT-DISPATCH.md), the recommendation and the figures are all plain facts. The CV app decides which of them read well on a CV. No record names an application or an audience.
 
 Now rewrite the opening line for two uses.
 

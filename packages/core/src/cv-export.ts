@@ -1,21 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { parseEntityFile, serializeEntity, type EntityFile } from "./bank-v2/file.ts";
-import { cvsDir, draftToMarkdown, targetSlug, type CvDraft } from "./cv-draft.ts";
-import { fieldText } from "./fields.ts";
+import { draftToMarkdown, targetSlug, type CvDraft } from "./cv-draft.ts";
 
 /**
- * Exported CVs (roadmap 1.6). The CV app renders a job's draft through the
- * Python renderer in tools/cv-render (Career Tracker's ATS layout) and keeps
- * the latest export beside the draft:
- *
- *   cvs/CV-<job>.docx, cvs/CV-<job>.pdf   the files
- *   cvs/EXPORT-<job>.md                   kind cv-export: cv, revision (of the
- *                                         draft it rendered), template, exported,
- *                                         and the copies it put in the job's
- *                                         application folder (application, copied)
- *
- * An export of an older revision is out of date.
+ * Exported CVs. The CV app renders an approved revision through the Python
+ * renderer in tools/cv-render and keeps the files with that revision
+ * (apps/cv/src/v3/history.ts).
  */
 
 export type CvExport = {
@@ -24,10 +12,6 @@ export type CvExport = {
   revision: number;
   template: string;
   exported: string;
-  /** The applications/ folder the export copied its files into, if any. */
-  application?: string;
-  /** The file names it wrote there. */
-  copied?: string[];
 };
 
 export type ExportFormat = "docx" | "pdf";
@@ -35,11 +19,6 @@ export const EXPORT_FORMATS: readonly ExportFormat[] = ["docx", "pdf"];
 
 export function cvExportId(target: string): string {
   return `EXPORT-${targetSlug(target)}`;
-}
-
-/** Where a job's exported file sits: cvs/CV-<job>.docx or .pdf. */
-export function exportPath(draft: Pick<CvDraft, "id">, format: ExportFormat, dir: string = cvsDir()): string {
-  return join(dir, `${draft.id}.${format}`);
 }
 
 /**
@@ -84,48 +63,4 @@ export function exportFileName(
   const name = draft.header[0]?.text ?? "";
   const parts = [name, job.company ?? "", job.title].map(words).filter(Boolean);
   return `${[...parts, "CV"].join("_")}.${format}`;
-}
-
-const ORDER = ["cv", "revision", "template", "exported", "application", "copied"] as const;
-
-
-export function exportToEntity(e: CvExport): EntityFile {
-  return {
-    id: e.id,
-    kind: "cv-export",
-    fields: {
-      cv: e.cv,
-      revision: String(e.revision),
-      template: e.template,
-      exported: e.exported,
-      ...(e.application ? { application: e.application, copied: e.copied ?? [] } : {}),
-    },
-    body: `${e.cv} revision ${e.revision}, exported ${e.exported} with the ${e.template} template as ${e.cv}.docx and ${e.cv}.pdf.`,
-  };
-}
-
-export function entityToExport(entity: EntityFile): CvExport {
-  const f = entity.fields;
-  return {
-    id: entity.id,
-    cv: fieldText(f.cv),
-    revision: Number(fieldText(f.revision)) || 0,
-    template: fieldText(f.template),
-    exported: fieldText(f.exported),
-    ...(fieldText(f.application) ? { application: fieldText(f.application), copied: Array.isArray(f.copied) ? f.copied : [] } : {}),
-  };
-}
-
-export function readExport(jobId: string, dir: string = cvsDir()): CvExport | undefined {
-  const path = join(dir, `${cvExportId(jobId)}.md`);
-  if (!existsSync(path)) return undefined;
-  const entity = parseEntityFile(readFileSync(path, "utf8"));
-  return entity.kind === "cv-export" ? entityToExport(entity) : undefined;
-}
-
-export function writeExport(e: CvExport, dir: string = cvsDir()): string {
-  mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${e.id}.md`);
-  writeFileSync(path, serializeEntity(exportToEntity(e), { fieldOrder: ORDER }));
-  return path;
 }

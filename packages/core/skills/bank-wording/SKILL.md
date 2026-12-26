@@ -1,37 +1,34 @@
 ---
 name: bank-wording
-description: Write and approve Claim wordings in the Evidence Bank. Use when the career-data pre-commit hook blocks on wording-missing or wording-changed, when bank check reports those codes, or when the user asks to add, change or approve a Claim's wording.
+description: Write and approve the texts (Wordings) a CV may print for facts in the Evidence Bank. Use when new or changed facts have no approved Wording, when a changed fact ended an approval, or when the user asks to add, change or approve a Wording.
 ---
 
-# Bank wording
+# CV Wordings
 
-Check `npm run --silent bank -- stats --json` first. For v3, use the [CV Wording workflow](../../../../apps/cv/README.md#bank-v3) and `cv wording preview`. Ask the user to approve the exact text and citations before using `cv wording approve`. The steps below apply to v2.
-
-Turn a Claim's `statement` into `wording` lines the user approves, then stamp the Claim with `bank approve`. The pre-commit hook in career-data blocks a commit while a printed Claim has no wording (`wording-missing`) or its statement or wordings changed since the last approval (`wording-changed`). Code never judges the words: the user's approval is the check.
+A Wording is one line a CV may print, with every fact it rests on. Wordings belong to the CV app, not to the bank: writing one never changes a fact. The user approves the exact text and its facts together.
 
 Explain each choice of word to the user. Ask them about facts, and choose the English verb yourself.
 
-Run commands from career-suite: `npm run --silent bank -- <command>`; with no command, it prints its usage. Read and edit the bank files in `<data folder>/bank`, where `<data folder>` is the path `npm run --silent data-root` prints.
-
-First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
+Run commands from career-suite: `npm run --silent cv|bank -- <command> --json`. First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow "First, find the data folder" in the `apply` skill.
 
 ## Steps
 
-Go one Claim at a time, all steps for one Claim before the next.
-
-1. **List the Claims.** Take the ids from the hook's message, from the user, or from `bank check --strict --json` (issues with code `wording-missing` or `wording-changed`). Done when you have the list and have told the user how many Claims there are.
-2. **Show the Claim.** Print the `statement`, the notes it cites under `evidence` (their body, briefly), and the current wordings. For `wording-changed`, show what changed since the last approval with `git -C <data folder> diff` / `git -C <data folder> log -p` on the Claim's file.
-3. **Pick the verb** (see *Picking the verb*). If the statement and its notes already settle it, skip the questions. Otherwise ask one or two yes/no questions, never more than three per Claim.
-4. **Record the answers.** When the user's answers add a fact the statement lacks ("did the upgrades himself; nobody else was responsible"), add it to the `statement` in plain words, and write a confirmed note `<data folder>/bank/notes/UCN-<today>-<claim-slug>-wording.md` (`kind: note`, `date`, `title`, `source: conversation`, the user's answers in the body) and add its id to the Claim's `evidence`. Then later wordings of this Claim need no questions. Show the user the new statement.
-5. **Propose wordings.** One to three lines, each with a one-line reason for its verb, for example: *"Owned": you decided when to upgrade, did the upgrades yourself, and nobody else was responsible.* Follow the Wording rules below.
-6. **Get approval for each wording.** The user approves, edits or rejects each line separately. Write only approved lines (and the user's own edits) into `wording`. If they reject all, go back to step 3 or skip the Claim and say it still blocks the commit.
-7. **Stamp.** When every wording on the Claim is approved and the file is saved, run `bank approve <id>`. Never write the `approved` field by hand: it is a hash only the command computes. Done when the command prints `approved <id>` (or `already current`).
-
-After the last Claim, run `bank check --strict` and show the result. Do not commit unless the user asks.
+1. **List the facts.** Take the records the user names, or the ones just added with `bank-claim` or `bank-intake`. `cv wordings` lists the saved texts. A text whose facts changed no longer counts as approved: `cv draft show` leaves it out of `availableWordings`.
+   Done: you have the list, and the user knows how many there are.
+2. **Read the fact.** `bank show <ID>`: its text, `attribution`, and the Sources behind it.
+3. **Pick the verb** (below). Ask one or two yes/no questions only when the fact does not settle it. An answer that adds a fact goes into the bank first (`bank-claim`).
+4. **Write the proposal** in your scratch folder: `{"wordings": [{"id": "WORDING-…", "text": "…", "section": "experience", "role": "ROLE-…", "citations": [{"id": "CONTRIBUTION-…"}]}]}`.
+   - `section`: `experience`, `skills`, `projects` (with `project`) or `summary`.
+   - `citations`: every fact the text uses. A field takes a `path`: `{"id": "ROLE-…", "path": "title"}`.
+   - Keep the `id` when you change a text. A years-of-experience line needs an `experience` rule: see [Experience in a Summary](../../../../apps/cv/README.md#experience-in-a-summary).
+5. **Preview and ask.** `cv wording preview --file FILE` prints the exact texts, their facts and a `token`. Show each text beside its facts, with a one-line reason for its verb. The user approves, edits or rejects each one. After an edit or a rejection, change the file and preview again.
+6. **Approve.** Only after the user's yes to that exact preview: `cv wording approve --file FILE --token TOKEN --confirmed-by-user`.
+   Done: the output lists each approved text.
+7. **Where it fits.** When the user says a text suits only job CVs, or no CV: `cv wording use <WORDING-id> job|none --confirmed-by-user`.
 
 ## Picking the verb
 
-The verb says how much of the work was the user's. Choose it from facts, by asking these questions in this order and stopping at the first yes that the statement or notes don't already answer:
+The verb says how much of the work was the user's. Go down this list and stop at the first yes the fact already gives or the user tells you:
 
 | Question about what you did | If yes |
 | --- | --- |
@@ -42,15 +39,17 @@ The verb says how much of the work was the user's. Choose it from facts, by aski
 | Did you do the hands-on work yourself? | built, implemented, wrote |
 | Were you one of several people working on it? | contributed to, worked on |
 
-Ask in simple words, one question per line, so the user can answer "yes" or "no". Example: "Did you decide when the upgrade happened, or did someone else decide?"
+Ask in simple words the user can answer with "yes" or "no". A lower verb is always safe. A customer's or a team's work is never the user's: "Recommended …", not "Implemented …".
 
-Use this ladder only for yourself, never show it: *helped / contributed / used* < *built / implemented / delivered / introduced* < *led / owned / drove / managed*. A draft verb higher on the ladder than any verb or fact in the statement is your cue to ask a question before you use it. A lower verb is always safe.
+## Text rules
 
-## Wording rules
+- It prints as it is on a CV: short, one line.
+- It says nothing its facts don't: no new tool, employer, title or scope word (flagship, end-to-end, daily), and no cause the facts leave open.
+- Keep every limit the fact has (about, prototype, partial, helped, personal). Rewording a limit is fine ("approximately" to "about").
+- Copy numbers exactly. Do not round, convert or comment on them: the user checks numbers.
 
-Follow `<data folder>/cv/generation-policy.md` (section Wording). In short:
+## Rules
 
-- A wording prints as is on a CV: short, no full stop at the end.
-- It says nothing the statement doesn't: no new tool, employer, title or scope word (flagship, end-to-end, daily).
-- Keep every qualifier the statement has (approximately, prototype, partial, helping, personal). Rewording a qualifier is fine ("approximately" to "about").
-- Copy numbers exactly as the statement has them. Do not check, round, convert or comment on numbers: the user checks numbers.
+- Approval is the user's. Pass `--confirmed-by-user` only after their yes to that preview.
+- Never edit files in the data folder's `cvs/` by hand.
+- Do not commit in the data folder unless the user asks.

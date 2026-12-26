@@ -1,24 +1,23 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readVersionedBank } from "./versioned-bank.ts";
-import { checkBank } from "./bank-v2/check.ts";
+import { readBankV3 } from "./bank-v3/bank.ts";
 import { DataRootError, resolveDataRoot } from "./data-root.ts";
 import { dataFolder } from "./data-folder.ts";
+import { isFreshDataFolder } from "./data-init.ts";
 
 /**
  * Public guard: this repo is public, so commits must not carry personal data.
  *
  * The personal terms are never written in this repo. They come from the data
  * folder at run time:
- *  - v3 identity, contact and profile fields, issuers, employers, customers and product organisations;
- *  - v2: every Role's employer, the name Claim (`CLM-…-NAME-…`, tagged
- *    `identity`) and each word of it, and the emails, profile links and phone
- *    numbers in Claims tagged `contact`;
+ *  - the bank's identity, contact and profile fields, issuers, employers,
+ *    customers and product organisations;
  *  - `<data>/public-guard.txt`: one extra term per line (companies you applied
  *    to, nicknames, places). A line `!term` allows a term again, for a word
  *    that is also an ordinary word here (an engine, a library). `#` starts a
  *    comment.
- * Without a data folder only the generic checks run: secrets, private paths,
+ * Without a data folder, or with a new one before first intake, only the guard
+ * file and the generic checks run: secrets, private paths,
  * real-looking emails, binary documents and the commit identity.
  */
 
@@ -103,13 +102,6 @@ export function contactPieces(text: string): string[] {
   return [...emails, ...links.filter((link) => !link.includes("@")), ...phones];
 }
 
-/** The name from an identity Claim: its first line part, when it looks like a name. */
-export function namePieces(text: string): string[] {
-  const name = text.split(/\s*[|·•,]\s*/)[0]!.trim().replace(/[.]$/, "");
-  if (!/^[\p{Lu}][\p{L}'-]+(?: [\p{Lu}][\p{L}'-]+){1,3}$/u.test(name)) return [];
-  return [name, ...name.split(" ").filter((word) => word.length >= 4)];
-}
-
 /** The personal terms from the data folder; empty when there is none. */
 export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms {
   let root: string;
@@ -123,10 +115,10 @@ export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms 
   const allow = new Set<string>();
   const sources: string[] = [];
   const bankDir = dataFolder(root).bank;
-  try {
-    const selected = readVersionedBank(bankDir);
-    if (selected.format === "evidence-bank/3") {
-      for (const { frontmatter: f } of selected.bank.entities) {
+  // A folder that holds work but no bank still blocks: its bank is missing, not new.
+  if (!isFreshDataFolder(root)) {
+    try {
+      for (const { frontmatter: f } of readBankV3(bankDir).entities) {
         if (f.kind === "person") {
           deny.add(f.name);
           f.name.split(/\s+/).filter(word => word.length >= 4).forEach(word => deny.add(word));
@@ -145,22 +137,10 @@ export function loadGuardTerms(options: { dataRoot?: string } = {}): GuardTerms 
         if (f.kind === "engagement" && f.customer) deny.add(f.customer);
         if (f.kind === "product" && f.organisation) deny.add(f.organisation);
       }
-    } else {
-      const bank = selected.bank;
-      if (bank.issues.length || checkBank(bankDir).issues.some(i => i.level === "error")) throw new Error("Invalid bank");
-      for (const role of bank.roles()) if (role.employer) deny.add(role.employer);
-      for (const claim of bank.claims()) {
-        const tags = claim.role_tags ?? [];
-        const texts = [...(claim.wording ?? []), claim.statement].filter(Boolean) as string[];
-        // The name Claim (CLM-…-NAME-…) prints the CV header's first line; other identity
-        // Claims (location, citizenship) are sentences, so only their links and contacts count.
-        if (tags.includes("identity") && claim.id.includes("-NAME-")) for (const text of texts) namePieces(text).forEach((t) => deny.add(t));
-        if (tags.includes("contact")) for (const text of texts) for (const piece of contactPieces(text)) deny.add(piece);
-      }
+      sources.push("bank");
+    } catch {
+      throw new Error("Public guard blocked. The configured bank is missing, invalid or unreadable. Run bank check.");
     }
-    sources.push("bank");
-  } catch {
-    throw new Error("Public guard blocked. The configured bank is missing, invalid or unreadable. Run bank check.");
   }
   const file = join(root, GUARD_FILE);
   if (lstatSync(file, { throwIfNoEntry: false })) {

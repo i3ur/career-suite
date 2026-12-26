@@ -204,13 +204,6 @@ export const RULES: readonly Rule[] = [
   },
 ];
 
-/** Not judged here: faithfulness and numbers (the review, roadmap 1.5), layout (one ATS template), brand names. */
-export const OUT_OF_SCOPE = [
-  "Faithfulness to the bank and the numbers: the review on the draft page checks them",
-  "Layout and fonts: every export uses the same ATS template",
-  "Brand names: a rule scores what the CV shows, not where the candidate worked",
-];
-
 // ------------------------------------------------------------------ facts
 
 export type RoleFacts = { heading: string; dates: string; lines: string[] };

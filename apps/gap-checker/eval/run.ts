@@ -66,7 +66,7 @@ async function main() {
   const concurrency = Number(values.concurrency);
   const bank = await requestBank();
   const health = (await (await fetch(`${serviceUrl()}/health`)).json()) as { mode: string };
-  console.log(`service ${serviceUrl()} (mode ${health.mode}), ${postings.length} postings, bank ${bank.facts?.length ?? bank.claims.length} evidence items / ${bank.roles.length} roles, judge ${values["no-judge"] ? "off" : JUDGE_MODEL}`);
+  console.log(`service ${serviceUrl()} (mode ${health.mode}), ${postings.length} postings, bank ${bank.facts.length} facts, judge ${values["no-judge"] ? "off" : JUDGE_MODEL}`);
 
   for (const requested of models) {
     const runDir = values.resume

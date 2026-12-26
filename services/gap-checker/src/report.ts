@@ -42,7 +42,6 @@ export const reportSchema = z.object({
 });
 
 export type Report = z.infer<typeof reportSchema>;
-export type ContextItem = Report["context"][number];
 
 /**
  * A saved job's requirement list (roadmap 1.2). When a check gets one, the
@@ -101,17 +100,17 @@ export function fixedPrompt(fixed: FixedRequirement[]): string {
 
 // The prompt text lives in job-fit's rules.md, so the step can be tuned there
 // (see that file for the eval to run after a change). Read once, on first use.
-let rules: Record<"System prompt" | "Fixed requirement list", string> | undefined;
+let rules: Record<"System prompt" | "Field evidence" | "Fixed requirement list", string> | undefined;
 
 function fitRules() {
-  rules ??= readSkillRules("job-fit", ["System prompt", "Fixed requirement list"]);
+  rules ??= readSkillRules("job-fit", ["System prompt", "Field evidence", "Fixed requirement list"]);
   return rules;
 }
 
 /** The system prompt, before the bank. */
-export function instructions(bank?: GapBank): string {
-  const rules = fitRules()["System prompt"];
-  return bank?.facts ? rules + "\n\n" + readSkillRules("job-fit", ["Field evidence"])["Field evidence"] : rules;
+export function instructions(): string {
+  const rules = fitRules();
+  return rules["System prompt"] + "\n\n" + rules["Field evidence"];
 }
 
 export type Mode = "local" | "remote";
@@ -201,7 +200,7 @@ function postingPrompt(posting: string): string {
 }
 
 async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
-  const system = `${instructions(bank)}\n\n${renderBank(bank)}`;
+  const system = `${instructions()}\n\n${renderBank(bank)}`;
   // The CLI's validator does not know zod's draft 2020-12 $schema URI.
   const jsonSchema = { ...z.toJSONSchema(schema), $schema: undefined };
   const result = await withModelLog({ kind: "fit", mode: "local", model, effort: EFFORT, system, prompt, schema: jsonSchema }, () =>
@@ -211,15 +210,15 @@ async function generateLocal(bank: GapBank, prompt: string, schema: z.ZodType, m
 }
 
 async function generateRemote(bank: GapBank, prompt: string, schema: z.ZodType, model: ModelId): Promise<{ output: unknown; meta: Meta }> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see .env.example)");
-  const request = { kind: "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions(bank)}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Remote mode needs ANTHROPIC_API_KEY (see services/gap-checker/README.md)");
+  const request = { kind: "fit", mode: "remote" as const, model, effort: EFFORT, system: `${instructions()}\n\n${renderBank(bank)}`, prompt, schema: z.toJSONSchema(schema) };
   const result = await withModelLog(request, async () => {
     const r = await generateText({
     model: anthropic(model),
     maxOutputTokens: 16000,
     output: Output.object({ schema }),
     messages: [
-      { role: "system", content: instructions(bank) },
+      { role: "system", content: instructions() },
       {
         // The bank changes rarely, so it is cached across requests.
         role: "system",

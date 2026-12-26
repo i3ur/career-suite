@@ -1,6 +1,7 @@
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fitId, saveJob, v2, writeFit, writeJob } from "@career/core";
+import { fitId, requirementDigest, saveJob, v3, writeFit, writeJob } from "@career/core";
+import { digest, evaluationBank } from "@career/gap-checker";
 import { describe, expect, it } from "vitest";
 import { interviewMaterials } from "../src/interview.ts";
 import { prepareRow } from "../src/prep.ts";
@@ -52,31 +53,41 @@ describe("interview materials", () => {
     expect(show(row("data"))).toMatchObject({ jd: { status: "ready" }, material: { status: "unavailable" } });
   });
 
-  it("shows only the Stories this company may see, and the current fit's gaps", () => {
-    const { root, bank, row, show } = setup();
-    const story = (id: string, visibility: string) => v2.writeEntity(bank, { id, kind: "story", fields: { summary: id, visibility, links: ["CLM-EXAM-LEAD-01"] }, body: "" });
-    story("STORY-SECRET", "application_only");
-    story("STORY-UNRELATED", "interview_only");
-    const claim = v2.parseEntityFile(["---", "id: CLM-EXAM-LEAD-02", "kind: claim", "type: experience", "statement: Led the data team.", "visibility: public_cv",
-      "links:", "  - STORY-SECRET", "evidence:", "  - UCN-2026-01-01-fixture", "---", ""].join("\n"));
-    v2.writeEntity(bank, claim);
-    const text = (r: TrackerRow) => JSON.stringify(show(r).material);
-    expect(text(row("data"))).toContain("Stakeholder kickoff");
-    expect(text(row("data"))).not.toMatch(/STORY-SECRET|STORY-UNRELATED/);
-    expect(show(row("data")).material).toMatchObject({ gaps: [], gapsUnavailable: expect.stringContaining("no requirement list") });
+  it("shows the Stories and Gaps of this row's job, from its current fit check or from shared words", () => {
+    const { root, apps, bank, row, show } = setup();
+    write(join(apps, "acme/job/plain at Acme.md"), "plain\n\nNo list here.\n");
+    expect(show(row("plain")).material).toMatchObject({ stories: [], gaps: [], gapsUnavailable: expect.stringContaining("no requirement list") });
 
-    const { job } = saveJob({ title: "data", company: "Acme", posting: "data\n\n## Requirements\n\n- Led the data team", saved: "2026-10-01" }, join(root, "jobs"));
-    const requirements = [{ id: "R1", requirement: "Lead", need: "must" as const }, { id: "R2", requirement: "Kubernetes", need: "must" as const }];
-    writeJob({ ...job, requirements }, join(root, "jobs"));
-    expect(show(row("data")).material).toMatchObject({ gapsUnavailable: expect.stringContaining("no fit check") });
+    const posting = "data\n\n## Requirements\n\n- Led the data team";
+    const saved = saveJob({ title: "data", company: "Acme", posting, saved: "2026-10-01" }, join(root, "jobs")).job;
+    const job = { ...saved, requirements: [
+      { id: "R1", requirement: "Prevent duplicate dispatches", need: "must" as const },
+      { id: "R2", requirement: "Kubernetes", need: "must" as const },
+    ] };
+    writeJob(job, join(root, "jobs"));
+    const unchecked = show(row("data")).material;
+    expect(unchecked).toMatchObject({ note: expect.stringContaining("no fit check"), gaps: [{ requirement: "Kubernetes", need: "must", status: "no match" }] });
+    expect(JSON.stringify(unchecked)).toContain("dispatched a parcel twice");
+
     writeFit({
       id: fitId(job.id), job: job.id, checked: "2026-10-02", summary: "Fine",
-      lines: [{ ref: "R1", verdict: "strong", claims: ["CLM-EXAM-LEAD-01"], reasoning: "Led." }, { ref: "R2", verdict: "gap", claims: [], reasoning: "Nothing shows it." }],
-    }, join(root, "fits"));
+      input: { requirements: requirementDigest(job), evidence: digest(evaluationBank(v3.readBankV3(bank)).facts) },
+      lines: [
+        { ref: "R1", verdict: "strong", citations: [{ id: "RESPONSIBILITY-AUDIT" }], reasoning: "Owned the review." },
+        { ref: "R2", verdict: "gap", citations: [], reasoning: "Nothing shows it." },
+      ],
+    }, join(root, "fits", "v3"));
     const { material } = show(row("data"));
-    expect(material).toMatchObject({ gaps: [{ requirement: "Kubernetes", need: "must", status: "gap", reasoning: "Nothing shows it." }] });
+    expect(material).toMatchObject({
+      stories: [{ requirements: ["Prevent duplicate dispatches"] }],
+      gaps: [{ requirement: "Kubernetes", need: "must", status: "gap", reasoning: "Nothing shows it." }],
+    });
     expect(material).not.toHaveProperty("gapsUnavailable");
+    expect(material).not.toHaveProperty("note");
     // The other role at Acme gets none of it.
-    expect(text(row("lead"))).not.toContain("Kubernetes");
+    expect(JSON.stringify(show(row("lead")).material)).not.toContain("Kubernetes");
+
+    writeJob({ ...job, requirements: job.requirements.slice(0, 1) }, join(root, "jobs"));
+    expect(show(row("data")).material).toMatchObject({ note: expect.stringContaining("out of date") });
   });
 });

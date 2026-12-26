@@ -1,4 +1,4 @@
-import type { v3, FitCounts, FitVerdict, CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal, ReviewFinding } from "@career/core";
+import type { v3, FitCounts, FitVerdict, CvDraft, CvExport, CvReview, CvVersion, DraftIssue, DraftLine, DraftProject, LearnProposal } from "@career/core";
 
 /**
  * What the CV app's page shows, built on the server from the data folder.
@@ -10,9 +10,9 @@ export type { FitCounts };
 
 export type CitedClaim = {
   id: string;
-  /** Its first wording, else its statement, as Gap Checker shows it. */
+  /** The cited value, as Gap Checker shows it. */
   text?: string;
-  /** Cited by the check but no longer a public_cv Claim in the bank. */
+  /** Cited by the check but no longer in the bank. */
   missing?: boolean;
 };
 
@@ -36,7 +36,7 @@ export type FitView = {
   stale: boolean;
   counts: FitCounts;
   rows: FitRow[];
-  /** The Claims a job CV may use (strong and partial lines), in first-cited order. */
+  /** The evidence strong and partial lines cite, in first-cited order. */
   cvClaims: CitedClaim[];
 };
 
@@ -51,27 +51,26 @@ export type JobSummary = {
 };
 
 export type JobView = {
-  v3?: true;
   job: JobSummary & { posting: string };
   fit?: FitView;
   /** The job's CV draft, if there is one. */
   draft?: { revision: number; edited: string; fit: string };
 };
 
-/** A Claim as the draft editor shows it. */
+/** A citation as the draft editor shows it. */
 export type DraftClaim = {
   id: string;
   citation?: v3.Citation;
-  /** Its first wording, else its statement: what a new line from it says. */
+  /** The cited value: what a new line from it says. */
   text: string;
   wordings: string[];
-  /** Its wordings carry a current approval stamp. */
+  /** An approved Wording cites it. */
   approved: boolean;
   /** The job's fit (or the fixed CV parts) allows it. */
   allowed: boolean;
-  /** A Summary line may cite it whatever the fit picks (approved and CV-eligible). */
+  /** A Summary line may cite it whatever the fit picks. */
   summary?: true;
-  /** Cited by the draft but no longer an eligible Claim in the bank. */
+  /** Cited by the draft but no longer usable evidence in the bank. */
   missing?: boolean;
   /** The user added it to this draft on purpose (beyond the fit). */
   added?: true;
@@ -80,21 +79,23 @@ export type DraftClaim = {
 };
 
 export type DraftView = {
-  v3?: true;
+  /** The evidence changed since the review. */
   reviewStale?: true;
   reviewDigest?: string;
+  /** Why the approved revision can't be exported now. */
   exportBlocked?: string;
-  revisionToken?: string;
-  availableWordings?: { id: string; text: string; claims: string[]; section: string; role?: string; project?: string }[];
+  /** Sent back with each change, so an outdated page can't overwrite the draft. */
+  revisionToken: string;
+  availableWordings: { id: string; text: string; claims: string[]; section: string; role?: string; project?: string }[];
   draft: CvDraft;
   issues: DraftIssue[];
-  /** Every Claim the draft cites or may cite, by id. */
+  /** Everything the draft cites or may cite, by citation. */
   claims: Record<string, DraftClaim>;
   /** The "Earlier roles" line the condensed Roles print as; left out when none are condensed. */
   earlier?: string;
-  /** Allowed Claims no line cites yet. */
+  /** Allowed evidence no line cites yet. */
   unused: string[];
-  /** Approved, CV-eligible bank Claims outside the allowed list: what the user may add to this draft. */
+  /** Evidence of approved Wordings outside the allowed list: what the user may add to this draft. */
   addable: { id: string; text: string }[];
   /** Date of the job's latest fit check; newer than draft.fit means the fit changed. "" for a generic CV. */
   fitChecked: string;
@@ -109,7 +110,12 @@ export type DraftView = {
 };
 
 /** An approved revision as the page lists it (its draft copy stays on the server). */
-export type VersionSummary = Omit<CvVersion, "draft"> & { v3?: true; legacy?: true; exported?: boolean; damaged?: boolean };
+export type VersionSummary = Omit<CvVersion, "draft"> & {
+  /** Sent before the current bank format; its files stay in cvs/versions/. */
+  legacy?: true;
+  exported?: boolean;
+  damaged?: boolean;
+};
 
 /** A generic CV setup and its draft, if any (roadmap 1.7). */
 export type SetupSummary = {
@@ -117,12 +123,12 @@ export type SetupSummary = {
   title: string;
   headline: string;
   descriptor: string;
-  default: boolean;
-  claims: number;
+  /** How many Wordings it selects. */
+  wordings: number;
   draft?: { revision: number; edited: string };
 };
 
-export type SetupsResponse = { setups: SetupSummary[]; v3?: true };
+export type SetupsResponse = { setups: SetupSummary[] };
 
 /** A CV template the renderer offers (tools/cv-render). */
 export type CvTemplate = { id: string; name: string; description: string };
@@ -143,9 +149,9 @@ export type DraftEdit = Pick<CvDraft, "header" | "summary" | "skills" | "educati
   descriptorCitations?: string[];
 };
 
-export type JobsResponse = { v3?: true; jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
+export type JobsResponse = { jobs: JobSummary[]; models: readonly { id: string; label: string }[]; defaultModel: string };
 
 export type ApiError = { error: string };
 
 /** Learn from sent CVs (roadmap 1.9): open proposals, and what the last decision changed. */
-export type LearnResponse = { v3?: true; proposals: LearnProposal[]; done?: string };
+export type LearnResponse = { proposals: LearnProposal[]; done?: string };

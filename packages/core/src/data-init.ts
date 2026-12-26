@@ -2,10 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { checkLocation } from "./bank-location.ts";
-import { KIND_INFO, KINDS, SOURCES_FOLDER } from "./bank-v2/kinds.ts";
-import { writeBankFile } from "./bank-v2/write.ts";
 import { DATA_FOLDERS, dataFolder } from "./data-folder.ts";
-
 
 export class DataInitError extends Error {}
 
@@ -51,17 +48,17 @@ export interface InitResult {
 }
 
 /**
- * Makes a new data folder. V3 starts without a bank until first intake. V2 creates an empty bank (`bank/bank.md` and the kind
- * folders), the folders the apps write into, a README, and `git init`.
+ * Makes a new data folder: the folders the apps write into, a README, and
+ * `git init`. There is no bank yet: first intake creates `bank/`, because a
+ * valid bank needs a confirmed Person and Source.
  * Two checks: the folder is outside every git repo (or is the top of its own
  * repo), and it is empty (or does not exist yet). Inside career-suite fails the
  * first check; a folder around it, such as ~/work, fails the second.
  */
-export function initDataFolder(target: string, format: "v2" | "v3" = "v2"): InitResult {
+export function initDataFolder(target: string): InitResult {
   const dir = real(resolve(target));
   if (existsSync(dir) && !statSync(dir).isDirectory()) throw new DataInitError(`${dir} is a file, not a folder`);
-  const bank = dataFolder(dir).bank;
-  checkLocation(bank, { createParents: true });
+  checkLocation(dataFolder(dir).bank, { createParents: true });
   const top = gitTop(dir);
   if (top && top !== dir) throw new DataInitError(`${dir} is inside the git repo ${top}; choose a folder outside every repo`);
   const entries = existsSync(dir) ? readdirSync(dir).filter((name) => !IGNORED.has(name)) : [];
@@ -73,11 +70,6 @@ export function initDataFolder(target: string, format: "v2" | "v3" = "v2"): Init
     writeFileSync(join(dir, folder, ".gitkeep"), "");
     created.push(`${folder}/`);
   };
-  if (format === "v2") {
-    writeBankFile(bank);
-    created.push("bank/bank.md");
-    for (const folder of [...new Set(KINDS.map((kind) => KIND_INFO[kind].folder)), SOURCES_FOLDER].sort()) keep(join(relative(dir, bank), folder));
-  }
   for (const folder of DATA_FOLDERS) keep(folder);
   for (const [file, text] of [["README.md", README], [".gitignore", GITIGNORE]] as const) {
     writeFileSync(join(dir, file), text);
@@ -86,4 +78,15 @@ export function initDataFolder(target: string, format: "v2" | "v3" = "v2"): Init
   const gitInit = !top;
   if (gitInit) execFileSync("git", ["init", "--quiet", dir], { stdio: "ignore" });
   return { dir, created, gitInit };
+}
+
+/**
+ * True while `dir` is still as `initDataFolder` left it, before first intake:
+ * no bank and no saved work. Private settings files don't count as work.
+ */
+export function isFreshDataFolder(dir: string): boolean {
+  const known = new Set<string>([...IGNORED, ...DATA_FOLDERS, "README.md", ".gitignore", "public-guard.txt", "models.toml"]);
+  return existsSync(dir) && readdirSync(dir).every((name) => known.has(name)) &&
+    DATA_FOLDERS.every((folder) => existsSync(join(dir, folder)) &&
+      readdirSync(join(dir, folder)).every((name) => name === ".gitkeep" || name === ".DS_Store"));
 }

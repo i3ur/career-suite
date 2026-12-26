@@ -3,10 +3,9 @@ import { readSkillRules, renderInput, v3, type CvDraft, type CvReview, type Draf
 import { z } from "zod";
 import type { DraftDeps } from "../draft.ts";
 import { loadCvModelSettings, summarySettings, type ModelOverride, type ModelSettings } from "../model-settings.ts";
-import { judgeSchema } from "../judge.ts";
 import { allLines, assertRevision, check, exactWording, modelLines, plan, requireDraft, type Line } from "./draft.ts";
 import { modelEvidence, support } from "./evidence.ts";
-import { bankV3, digest, locations, plainLine, write } from "./store.ts";
+import { digest, locations, plainLine, write } from "./store.ts";
 
 type Bank = v3.Snapshot;
 type CvCall = "summary" | "review";
@@ -17,10 +16,19 @@ export type CallBody = ModelOverride & {
 const summaryLine = z.object({ text: z.string(), cites: z.array(z.string()) });
 const editorSchema = z.object({ summary: z.array(summaryLine) });
 const writerSchema = editorSchema.extend({ headline: summaryLine, descriptor: summaryLine });
-const prompts = readSkillRules("cv-draft", ["V3 Summary instructions", "V3 Summary editor instructions", "V3 Judge instructions"]);
-export const V3_SUMMARY_INSTRUCTIONS = prompts["V3 Summary instructions"];
-export const V3_JUDGE_INSTRUCTIONS = prompts["V3 Judge instructions"];
-export const V3_EDITOR_INSTRUCTIONS = V3_SUMMARY_INSTRUCTIONS + "\n\n" + prompts["V3 Summary editor instructions"];
+const judgeSchema = z.object({
+  lines: z.array(
+    z.object({
+      id: z.string().describe("The line's id, as given."),
+      verdict: z.enum(["supported", "adds"]),
+      reason: z.string().describe('For "adds": what the line adds, in one sentence, naming the word or phrase. For "supported": empty or a few words.'),
+    }),
+  ),
+});
+const prompts = readSkillRules("cv-draft", ["Summary instructions", "Summary editor instructions", "Judge instructions"]);
+export const SUMMARY_INSTRUCTIONS = prompts["Summary instructions"];
+export const JUDGE_INSTRUCTIONS = prompts["Judge instructions"];
+export const EDITOR_INSTRUCTIONS = SUMMARY_INSTRUCTIONS + "\n\n" + prompts["Summary editor instructions"];
 
 function factsFor(lines: Line[], p: ReturnType<typeof plan>) {
   return [...new Set(lines.flatMap(l => l.claims))].sort().flatMap(key => p.facts.get(key) ?? []);
@@ -67,7 +75,7 @@ async function call<S extends z.ZodType>(
   deps: DraftDeps, settings: ModelSettings, system: string, input: unknown, schema: S,
 ) {
   try {
-    return await (deps.v3Model ?? generateStructured)({ kind: "cv-v3", retry: false, ...settings, system, prompt: JSON.stringify(input), schema });
+    return await (deps.callModel ?? generateStructured)({ kind: "cv-v3", retry: false, ...settings, system, prompt: JSON.stringify(input), schema });
   } catch {
     throw new GapError("The CV model call failed. Retry.", 500);
   }
@@ -106,7 +114,7 @@ export async function writtenSummary(target: string, draft: CvDraft, body: CallB
     lines: ctx.lines.filter(l => ["role", "project", "skills"].includes(l.section)).flatMap(l => labelled(l, ctx.labels, ctx.identity) ?? []),
   };
   if (!ctx.entries.length) throw new GapError("No evidence for the Summary. Approve a Wording or select context first.", 409);
-  const first = await call(deps, ctx.settings[0]!, V3_SUMMARY_INSTRUCTIONS, input, writerSchema);
+  const first = await call(deps, ctx.settings[0]!, SUMMARY_INSTRUCTIONS, input, writerSchema);
   const from = (entries: typeof ctx.entries, item: z.infer<typeof summaryLine>): DraftLine => {
     const text = plainLine(item.text);
     checkText(text, ctx.identity);
@@ -120,16 +128,14 @@ export async function writtenSummary(target: string, draft: CvDraft, body: CallB
   const editorLines = initial.flatMap(l => labelled(l, ctx.labels, ctx.identity) ?? []);
   const citedLabels = new Set(editorLines.flatMap(l => l.cites));
   const editFacts = ctx.entries.filter(e => citedLabels.has(e.label));
-  const beforeEditor = bankV3(deps);
-  if (!beforeEditor || callContext(target, "summary", draft, body, beforeEditor, deps).scope !== ctx.scope)
+  if (callContext(target, "summary", draft, body, deps.readBank(), deps).scope !== ctx.scope)
     throw new GapError("Evidence or model settings changed before the Summary editor call. Retry.", 409);
-  const second = await call(deps, ctx.settings[1]!, V3_EDITOR_INSTRUCTIONS,
+  const second = await call(deps, ctx.settings[1]!, EDITOR_INSTRUCTIONS,
     { ...jobInput, evidence: editFacts.map(({ label, fact }) => ({ label, ...fact })), summary: editorLines }, editorSchema);
   const summary = second.output.summary.map(l => from(editFacts, l)).flatMap(l =>
     splitSentences(l.text).map(text => ({ text, claims: l.claims })));
   if (!summary.length) throw new GapError("The Summary editor returned no supported lines.", 422);
-  const latest = bankV3(deps);
-  if (!latest || callContext(target, "summary", draft, body, latest, deps).scope !== ctx.scope)
+  if (callContext(target, "summary", draft, body, deps.readBank(), deps).scope !== ctx.scope)
     throw new GapError("Evidence or selection changed while writing the Summary. Retry.", 409);
   return { ...draft, headline: plainLine(top.text, 160), headlineCitations: top.claims,
     descriptor: plainLine(sub.text, 160), descriptorCitations: sub.claims, summary };
@@ -137,7 +143,12 @@ export async function writtenSummary(target: string, draft: CvDraft, body: CallB
 
 export type BoundReview = { review: CvReview; binding: string; reviewDigest: string };
 
-export async function reviewV3(target: string, body: CallBody, bank: Bank, deps: DraftDeps): Promise<CvReview> {
+/**
+ * Reviews the saved draft: the code check, then the faithfulness judge. Every
+ * finding blocks approval, except a judge flag the user accepts.
+ */
+export async function reviewSavedDraft(target: string, body: CallBody, deps: DraftDeps): Promise<CvReview> {
+  const bank = deps.readBank();
   const draft = requireDraft(target, deps);
   if (body.revision !== undefined) assertRevision(target, draft, body, deps);
   const ctx = callContext(target, "review", draft, body, bank, deps);
@@ -154,7 +165,7 @@ export async function reviewV3(target: string, body: CallBody, bank: Bank, deps:
   const judge: CvReview["judge"] = [];
   let model: string | undefined;
   if (lines.length && !code.length) {
-    const result = await call(deps, ctx.settings[0]!, V3_JUDGE_INSTRUCTIONS, {
+    const result = await call(deps, ctx.settings[0]!, JUDGE_INSTRUCTIONS, {
       evidence: ctx.entries.map(({ label, fact }) => ({ label, ...fact })),
       lines: lines.map(({ line, ...l }) => ({ ...l, section: line.section })),
     }, judgeSchema);
@@ -169,9 +180,8 @@ export async function reviewV3(target: string, body: CallBody, bank: Bank, deps:
     }
     model = result.model;
   }
-  const latest = bankV3(deps);
   const saved = requireDraft(target, deps);
-  if (!latest || binding(saved, target, latest, deps).digest !== ctx.digest)
+  if (binding(saved, target, deps.readBank(), deps).digest !== ctx.digest)
     throw new GapError("The Draft or its support changed during Review. Review again.", 409);
   const review: CvReview = { id: "REVIEW-" + target, cv: draft.id, revision: draft.revision, checked: deps.today(),
     code, judge, judged: code.length ? 0 : lines.length, result: code.length || judge.length ? "blocked" : "clean", model };

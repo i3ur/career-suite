@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,20 +7,11 @@ import { TOOLS, type Tool } from "../src/products.ts";
 import { isListening, ProcessManager, ToolError } from "../src/server/processes.ts";
 import { bankSummary } from "../src/server/summary.ts";
 
-const sampleBank = join(import.meta.dirname, "../../packages/core/test/fixtures/sample-bank-v2");
+const sampleBank = join(import.meta.dirname, "../../packages/core/test/fixtures/sample-bank");
 
 describe("bankSummary", () => {
-  it("counts v3 context, Claims and Sources", () => {
-    const dir = join(import.meta.dirname, "../../packages/core/test/fixtures/sample-bank-v3");
-    expect(bankSummary(dir)).toMatchObject({ records: { Claims: 7, Context: 6, Sources: 1 } });
-  });
-
-  it("counts the sample bank", () => {
-    const result = bankSummary(sampleBank);
-    expect(result.ok).toBe(true);
-    if (!result.ok || !("counts" in result)) throw new Error("Missing v2 counts");
-    expect(result.counts).toEqual({ claim: 4, role: 1, project: 1, story: 1, question: 1 });
-    expect(result.issues).toBe(0);
+  it("counts context, Claims and Sources", () => {
+    expect(bankSummary(sampleBank)).toEqual({ ok: true, dir: sampleBank, records: { Claims: 7, Context: 6, Sources: 1 } });
   });
 
   it("reports a missing folder instead of throwing", () => {
@@ -28,6 +19,13 @@ describe("bankSummary", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toContain("bank folder not found");
+  });
+
+  it("reports a bank of another format instead of counting it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "home-bank-"));
+    writeFileSync(join(dir, "bank.md"), "---\nformat: evidence-bank/2\n---\n");
+    expect(bankSummary(dir)).toMatchObject({ ok: false, error: expect.stringContaining("format") });
+    rmSync(dir, { recursive: true });
   });
 });
 

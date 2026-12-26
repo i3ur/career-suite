@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Evidence Bank app: browse Claims and their links, edit statements and wordings, delete Claims",
+  "description": "Evidence Bank app: browse, edit and delete confirmed records",
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client/BankApp.tsx",

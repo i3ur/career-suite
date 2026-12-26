@@ -7,11 +7,11 @@ Tools that collect one person's professional facts into a checked **Evidence Ban
 ### Evidence
 
 **Evidence Bank**:
-The person's own store of confirmed career facts: **Claims**, **Roles**, **Projects**, **Stories** and the **Notes** they cite.
+The person's own store of confirmed career facts: **Claims**, their context (**Roles**, **Projects**, customer assignments, products, skills) and the **Sources** they cite.
 _Avoid_: bank of facts, profile, database
 
 **Claim**:
-One checked fact about the person, as a short **Statement** with the **Wordings** that may print it.
+One confirmed fact about the person's work or views, as a short **Statement**: a problem, objective, responsibility, decision, contribution, outcome or perspective.
 _Avoid_: fact, achievement, bullet
 
 **Statement**:
@@ -19,12 +19,12 @@ The plain, exact text of what a **Claim** says is true; no **Wording** may say m
 _Avoid_: description
 
 **Wording**:
-One approved way to say a **Claim** on a CV; the first one is the default.
+One approved text that may print on a CV, with the facts it cites. The CV app keeps it, not the bank.
 _Avoid_: phrasing, bullet text
 
-**Note**:
-The person's own account of something, kept as the evidence a **Claim** cites.
-_Avoid_: source, proof
+**Source**:
+Where a fact comes from: the person's own account, a conversation or a document. Never printed or sent to a model.
+_Avoid_: note, proof
 
 **Role**:
 One job the person held: employer, title, dates and location.
@@ -32,9 +32,6 @@ _Avoid_: position, experience entry
 
 **Project**:
 A piece of work the person did, inside a **Role** or personal.
-
-**Story**:
-A longer account of a situation the person handled, for interviews and letters.
 
 ### Applying
 
@@ -67,7 +64,7 @@ The check of one **Revision**: a code check of exact facts, and a **Judge** that
 The model in a **Review** that reads each line next to its **Claims** and flags one that says more.
 
 **Setup**:
-The recipe for a generic CV that is not for one **JD**: its **Claims** in order and its headline.
+The recipe for a generic CV that is not for one **JD**: its **Wordings** in order and its headline.
 _Avoid_: template, generic target
 
 **Application**:

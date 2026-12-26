@@ -1,5 +1,7 @@
 # Implementation plan for Claims and future Applications
 
+> **Written for the earlier bank format, which is gone.** Parts 3 and 4 are now built in: a Fit turns stale when its requirements or the bank change, and approval and export check a digest of what was reviewed. Check the rest against [the current design](bank-v3/bank-v3.md) before you use it.
+
 The goal is to make each Claim easy to verify, catch stale evidence before it reaches a new CV, and preserve the exact Revision the user approves and sends. Deliver the Claim work first. Each phase can ship separately.
 
 ## Scope and compatibility

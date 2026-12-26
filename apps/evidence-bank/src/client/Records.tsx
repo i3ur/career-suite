@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { Badge, Button, Message, Page, Section } from "@career/ui";
 import type { BrowserData } from "../records.ts";
-import { call } from "./BankApp.tsx";
+import { call } from "./call.ts";
 
-type Data = Extract<BrowserData, { revision: string }>;
-type Item = Data["records"][number];
+type Item = BrowserData["records"][number];
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 const url = "/api/bank/records";
 
-export function Records({ data, refresh }: { data: Data; refresh: () => void }) {
+export function Records({ data, refresh }: { data: BrowserData; refresh: () => void }) {
   const [id, select] = useState(locationId);
   const [query, search] = useState("");
   const record = data.records.find(r => r.id === id) ?? data.records[0]!;

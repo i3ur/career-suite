@@ -5,8 +5,6 @@ description: Ask the user to approve a job's reviewed CV draft, save that revisi
 
 # Approve and export the CV
 
-For a v3 Draft, show the exact Revision, current Review, and chosen template in the approval request. Pass the agreed template to `cv approve --revision N --template ID --confirmed-by-user`. Export renders the approved input and archives the first PDF and DOCX. Use `cv version-file` for the exact archived file and `cv version show` for the evidence record.
-
 Ask the user to approve the reviewed CV draft, save the approved revision, and export it as PDF and DOCX. Approval is the user's decision. You only ask, and run `approve` after the user's yes in chat.
 
 Run commands from career-suite: `npm run --silent cv|jobs|bank -- <command>`; with no command, each prints its usage.
@@ -21,29 +19,28 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
    - `review` or `fix`: say why (`next.reason`), and hand over to `cv-edit`. Do not approve.
    - `export`: the current revision is approved but not exported. Go to step 6.
    - `sent`: the current revision is approved and exported. Go to step 7 for the files. Marking it sent is not this skill's step (see step 8).
-   - `done`: this revision was sent already (`next.reason` says when). The files of the sent revision: `version-file <JOB-id> <N> pdf --json` and `… docx --json`, with N = `draft.revision`. Give them as in step 7, and stop.
+   - `done`: this revision was sent already (`next.reason` says when). The files of the sent revision: `version-file <JOB-id> <N> pdf --json` and `… docx --json`, with N = `draft.revision`. Give them as in step 7, and stop. `versions <JOB-id>` lists every approved and sent revision; add `--legacy` to `version-file` for one marked `legacy` (sent before the current bank format).
 3. **Show what the user approves.**
-   - The revision: `draft.revision`. A link to the CV file: `<data folder>/cvs/<draft.id>.md` (a Markdown link with the absolute path).
-   - The review: `review.revision` and `review.result`. Check that `review.revision` is the same as `draft.revision`; if not, the review is old: hand over to `cv-edit` for a new review.
+   - The revision: `draft.revision`, and a link to the CV page: `http://127.0.0.1:5170/cv/<JOB-id>/draft`.
+   - The review: `review.revision` and `review.result`. No `review`, or `reviewStale: true`: the draft or its facts changed; hand over to `cv-edit` for a new review.
    - Each judge flag in `review.judge`: its `at`, the `text` and the `reason`.
-   - `issues` with `level: "error"`, each with `at` and `message`. Approval fails while they are there: hand over to `cv-edit`.
+   - The template: the default one (`cv templates --json`), or the one the user names. Approval fixes it for this revision.
 4. **Ask.** Ask: "Approve revision N?" (N = `draft.revision`). If there are judge flags, ask for each one: accept it, or fix it first?
    - The user wants to fix a flag, or change anything: hand over to `cv-edit`. Do not approve.
    - Approval needs every judge flag accepted. Do not accept a flag for the user.
 5. **Approve.** Only after the user's yes in chat for this revision number, run:
-   `cv approve <JOB-id> --revision N [--accept AT,…] --confirmed-by-user --json`
+   `cv approve <JOB-id> --revision N [--accept AT,…] [--template ID] --confirmed-by-user --json`
    - `--accept` takes the `at` of each flag the user accepted, comma-separated exactly as the review gives it (for example `--accept summary.0,role.ROLE-ACME-2020.1`). Leave it out when there are no flags.
    - A yes for one revision never counts for another. If the draft changed after the yes (`draft.revision` is new), show it again and ask again.
    - Never pass `--confirmed-by-user` without that yes.
-   - It fails with `status: 409`: show `error`. "The draft changed since this page loaded it": someone saved meanwhile; run `draft show` again and go back to step 3. A code finding, an open judge flag or a draft error: hand over to `cv-edit`.
+   - It fails with `status: 409`: show `error`. "The Draft changed": someone saved meanwhile; run `draft show` again and go back to step 3. A code finding or an open judge flag: hand over to `cv-edit`.
    - Approved: the output says `Approved revision N`, and `next.step` is `export`.
-6. **Export.** Run `cv export <JOB-id> --json`. It uses the default template. Do not ask about templates. Only if the user names another template: run `cv templates --json`, and pass its `id` with `--template`.
+6. **Export.** Run `cv export <JOB-id> --json`. It renders the approved text with the approved template and keeps both files with the revision. Running it again returns the same files.
    - It takes up to a minute or two (the renderer starts LibreOffice).
-   - It fails: show `error` word for word. "The CV renderer isn't set up": the user runs `uv sync` in `tools/cv-render` of career-suite. "Approve revision N first": go back to step 2. Status 422 is the renderer's own check (layout, words, fonts): show the reasons and ask the user what to do.
+   - It fails: show `error` word for word. "The CV renderer isn't set up": the user runs `uv sync` in `tools/cv-render` of career-suite. "Approve this Revision": go back to step 2. "Evidence or … changed": hand over to `cv-edit` for a new revision. Status 422: the renderer or its own check (layout, words, fonts) failed; earlier files stay.
    - Exported: the output says `Exported revision N with <template>`, and `export.revision` is `draft.revision`.
-   - A job CV is also copied into its application folder: `export.application` and `export.copied` name the folder and files (`applications/<folder>/<name>`). A name with `_rN` means a file of that name was already there (a sent CV, or one the user made), and the export kept it. No folder found: the output says so; nothing is copied, and that is fine.
-7. **Give the files.** Run `cv file <JOB-id> pdf --json` and `cv file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. When the export copied the files, also give the copies in `applications/<folder>/` as links: they already have that name. Ask the user to open the PDF and look at it.
-   - The files are the last export. Check that `export.revision` (in `draft show --json`) is `draft.revision`; if not, the files are an older revision: export again (step 6).
+   - A job CV is also copied into its application folder (`applications/<folder>/`) when one matches the company. A file already there under that name stays, and the copy gets `_rN` in its name.
+7. **Give the files.** Run `cv file <JOB-id> pdf --json` and `cv file <JOB-id> docx --json`. Give both `path` values as Markdown links with the absolute path. Say that `name` is the file name to use when sending. When the job has a folder in `applications/`, name it too: the copies there already have the name to send. Ask the user to open the PDF and look at it.
 8. **Next.**
    - Then the user submits the application on the employer's site. Never do it yourself.
    - When the user says it was sent: step 10 of `apply`, the `mark-sent` skill. Do not run `cv sent` from this skill.
@@ -51,6 +48,6 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 ## Rules
 
 - Approvals are the user's only. Never approve, and never accept a judge flag, without the user's yes in chat for this revision.
-- Never write an `approved` field by hand. Never edit or write files in `cvs/` or `cvs/versions/` of the data folder: a hook blocks Edit and Write there, and Bash writes are off limits too. Changes go through `cv-edit`.
+- Never write an `approved` field by hand. Never edit or write files in `cvs/` of the data folder: a hook blocks Edit and Write there, and Bash writes are off limits too. Changes go through `cv-edit`.
 - Export never runs a critique. A critique runs only when the user asks (`cv-critique`), and is never part of approve or export.
 - Do not commit in the data folder unless the user asks.

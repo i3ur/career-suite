@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applicationsFolder, cvFolder, cvsFolder, DATA_FOLDERS, dataFolder, dataRootOf, findDataRoot } from "../src/index.ts";
+import { applicationsFolder, DATA_FOLDERS, dataFolder, dataRootOf, findDataRoot, resultFolder } from "../src/index.ts";
 
 describe("dataFolder", () => {
   it("names the top-level paths of the data folder", () => {
@@ -16,33 +16,26 @@ describe("dataFolder", () => {
       fits: "/data/fits",
       cvs: "/data/cvs",
       applications: "/data/applications",
-      cv: "/data/cv",
       library: "/data/library",
     });
   });
 
-  it("names the folders and files inside cvs/, applications/ and cv/", () => {
-    expect(cvsFolder("/data/cvs")).toEqual({ setups: "/data/cvs/setups", versions: "/data/cvs/versions" });
+  it("names the tracker files, and where checks and CVs that cite the bank go", () => {
+    expect(resultFolder("/data/cvs")).toBe("/data/cvs/v3");
     expect(applicationsFolder("/data/applications")).toEqual({
       tracker: "/data/applications/tracker.json",
       trackerExport: "/data/applications/tracker.md",
-      learnDecisions: "/data/applications/learn-decisions.toml",
-    });
-    expect(cvFolder("/data/cv")).toEqual({
-      positioning: "/data/cv/positioning",
-      notes: "/data/cv/notes",
-      generationPolicy: "/data/cv/generation-policy.md",
     });
   });
 
   it("finds the data folder from one of its top folders", () => {
     expect(dataRootOf("/data/bank")).toBe("/data");
     expect(dataRootOf("/data/cvs/")).toBe("/data");
-    expect(dataFolder(dataRootOf("/data/bank")).cv).toBe("/data/cv");
+    expect(dataFolder(dataRootOf("/data/bank")).cvs).toBe("/data/cvs");
   });
 
   it("data init makes every top folder the apps write into, except bank/ (it has its own setup)", () => {
-    expect([...DATA_FOLDERS]).toEqual(["applications", "cv", "cvs", "fits", "gaps", "jobs", "library"]);
+    expect([...DATA_FOLDERS]).toEqual(["applications", "cvs", "fits", "gaps", "jobs", "library"]);
   });
 });
 

@@ -3,11 +3,11 @@ import { chmodSync, statSync, symlinkSync, cpSync, existsSync, mkdirSync, mkdtem
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { v3, readVersionedBank } from "../src/index.ts";
+import { v3 } from "../src/index.ts";
 import { applyProposal } from "../src/bank-v3/proposal.ts";
 import { fingerprint, recover } from "../src/bank-v3/transaction.ts";
 
-const sample = join(import.meta.dirname, "fixtures/sample-bank-v3");
+const sample = join(import.meta.dirname, "fixtures/sample-bank");
 const cli = join(import.meta.dirname, "../src/cli.ts");
 let root: string, dir: string;
 beforeEach(() => {
@@ -205,27 +205,22 @@ describe("bank CLI", () => {
     writeFileSync(name, text.replace("Alex Example", "Invalid"));
     expect(JSON.parse(run("check", "--json").stdout).errors).toBe(1);
     expect(run("fmt").status).toBe(1);
-    expect(() => readVersionedBank(dir)).toThrow(/confirmation_hash/);
+    expect(() => v3.readBankV3(dir)).toThrow(/confirmation_hash/);
   }, 20000);
 
-  it("refuses legacy conversion of a versioned bank before creating output", () => {
-    copy();
-    const out = join(root, "conversion");
-    const result = run("convert", "--to", out);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/legacy banks only/);
-    expect(existsSync(out)).toBe(false);
+  it("answers an unknown option with the usage", () => {
+    const result = run("convert", "--to", "x");
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/usage:/);
   });
 
-  it.each(["init", "convert"])("rejects %s destinations inside a bank before writing", command => {
+  it("rejects init destinations inside a bank before writing", () => {
     copy();
     const alias = join(root, "alias");
     symlinkSync(join(dir, "roles"), alias);
-    const legacy = join(import.meta.dirname, "fixtures/sample-bank");
     const before = fingerprint(dir);
     for (const target of [join(dir, "new"), join(alias, "missing", "new")]) {
-      const args = command === "init" ? ["init", target] : ["convert", "--bank", legacy, "--to", target];
-      const result = spawnSync(process.execPath, ["--import", "tsx", cli, ...args], { encoding: "utf8" });
+      const result = spawnSync(process.execPath, ["--import", "tsx", cli, "init", target], { encoding: "utf8" });
       expect(result.status).toBe(1);
       expect(result.stderr).toMatch(/nested bank/);
       expect(fingerprint(dir)).toBe(before);
@@ -276,11 +271,13 @@ describe("bank CLI", () => {
     }
   });
 
-  it("keeps v2 commands and rejects v3 proposals against v2", () => {
-    cpSync(join(import.meta.dirname, "fixtures/sample-bank-v2"), dir, { recursive: true });
+  it.each(["check", "stats", "fmt"])("%s refuses a bank of an earlier format and changes nothing", command => {
+    copy();
+    writeFileSync(join(dir, "bank.md"), "---\nformat: evidence-bank/2\n---\n");
     const before = fingerprint(dir);
-    expect(run("check", "--strict").status).toBe(0);
-    expect(JSON.parse(run("stats", "--json").stdout).format).toBe("evidence-bank/2");
+    const result = run(command);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/expected evidence-bank\/3/);
     expect(() => preview(batch)).toThrow(/format/);
     expect(fingerprint(dir)).toBe(before);
   });
@@ -428,7 +425,7 @@ describe("whole-bank publication", () => {
     copy();
     const before = fingerprint(dir);
     const token = interrupt(point);
-    expect(() => readVersionedBank(dir)).toThrow();
+    expect(() => v3.readBankV3(dir)).toThrow();
     expect(existsSync(dir + ".lock")).toBe(true);
     const complete = ["after", "cleanup", "deleting"].includes(point);
     expect(JSON.parse(run("recover").stdout).status).toBe(complete ? "completed" : "rolled back");
@@ -443,15 +440,13 @@ describe("whole-bank publication", () => {
     }
   });
 
-  it.each(["init", "convert"])("blocks %s under a missing bank between renames", command => {
+  it("blocks init under a missing bank between renames", () => {
     copy();
     const before = fingerprint(dir);
     interrupt("between");
     const lock = readFileSync(dir + ".lock", "utf8");
     const target = join(dir, "missing", "new");
-    const legacy = join(import.meta.dirname, "fixtures/sample-bank");
-    const args = command === "init" ? ["init", target] : ["convert", "--bank", legacy, "--to", target];
-    const result = spawnSync(process.execPath, ["--import", "tsx", cli, ...args], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, ["--import", "tsx", cli, "init", target], { encoding: "utf8" });
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/bank recover/);
     expect(existsSync(dir)).toBe(false);
@@ -461,7 +456,7 @@ describe("whole-bank publication", () => {
     expect(readdirSync(root).sort()).toEqual(["bank", "batch.json"]);
   });
 
-  it.each(["init", "convert", "preview", "apply"])("blocks nested %s during interrupted first intake", command => {
+  it.each(["init", "preview", "apply"])("blocks nested %s during interrupted first intake", command => {
     mkdirSync(dir);
     const before = fingerprint(dir);
     const target = join(dir, "new");
@@ -469,9 +464,7 @@ describe("whole-bank publication", () => {
     const token = v3.previewProposal(target, input).token;
     interrupt("before", input);
     const lock = readFileSync(dir + ".lock", "utf8");
-    const legacy = join(import.meta.dirname, "fixtures/sample-bank");
     const args = command === "init" ? [target]
-      : command === "convert" ? ["--bank", legacy, "--to", target]
       : ["--bank", target, "--from", join(root, "batch.json")];
     if (command === "apply") args.push("--preview", token, "--confirmed-by-user");
     const result = spawnSync(process.execPath, ["--import", "tsx", cli, command, ...args], { encoding: "utf8" });
@@ -493,7 +486,7 @@ describe("whole-bank publication", () => {
     expect(() => v3.previewProposal(alias, batch)).toThrow(/symbolic link/);
     interrupt("after");
     const lock = readFileSync(actual + ".lock", "utf8");
-    expect(() => readVersionedBank(alias)).toThrow(/symbolic link/);
+    expect(() => v3.readBankV3(alias)).toThrow(/symbolic link/);
     for (const command of ["check", "recover"]) {
       const result = spawnSync(process.execPath, ["--import", "tsx", cli, command, "--bank", alias], { encoding: "utf8" });
       expect(result.status).toBe(1);

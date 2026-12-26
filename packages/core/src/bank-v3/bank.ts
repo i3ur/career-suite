@@ -2,9 +2,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { checkBankRoot } from "../bank-location.ts";
-import { detectBankFormat } from "../bank-format.ts";
+import { BANK_FILE, BankFormatError, checkBankFormat } from "../bank-format.ts";
 import { entityPath, parseEntityFile } from "./file.ts";
-import { FORMAT, type Entity } from "./schemas.ts";
+import type { Entity } from "./schemas.ts";
 import { indexValidated } from "./knowledge.ts";
 
 export const retiredFile = ".retired.json";
@@ -16,29 +16,25 @@ export function entryIds(entity?: Entity) {
   return collections.flatMap(name => Object.keys(Reflect.get(f, name) ?? {}).map(key => `${f.id}.${name}.${key}`));
 }
 
-function requireV3(dir: string) {
-  if (detectBankFormat(dir) !== FORMAT) throw new Error(`bank.md: format: expected ${FORMAT}`);
-}
-
-export function markdownFiles(dir: string): string[] {
+function markdownFiles(dir: string): string[] {
   const entries = readdirSync(dir, { recursive: true, withFileTypes: true });
   if (entries.some(entry => entry.isSymbolicLink())) throw new Error("Unsupported symbolic link inside the bank");
   return entries
     .filter(entry => entry.isFile() && entry.name.endsWith(".md"))
     .map(entry => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .filter(file => file !== "bank.md").sort();
+    .filter(file => file !== BANK_FILE).sort();
 }
 
 export function readBankV3(bankDir: string) {
   const dir = resolve(bankDir);
   checkBankRoot(dir);
-  const directory = statSync(dir, { bigint: true });
+  const busy = () => new BankFormatError("Bank write in progress or interrupted. Retry or use bank recover.");
+  if (existsSync(dir + ".lock")) throw busy();
+  if (!existsSync(dir)) throw new BankFormatError("bank folder not found. Complete initial intake first.");
+  const generation = statSync(dir, { bigint: true }).ino;
   function checkSnapshot() {
-    if (existsSync(dir + ".lock") || statSync(dir, { bigint: true }).ino !== directory.ino) {
-      throw new Error("Bank write in progress or interrupted. Retry or use bank recover.");
-    }
+    if (existsSync(dir + ".lock") || statSync(dir, { bigint: true }).ino !== generation) throw busy();
   }
-  checkSnapshot();
   const bank = readSnapshot(dir);
   checkSnapshot();
   return bank;
@@ -46,7 +42,7 @@ export function readBankV3(bankDir: string) {
 
 /** For the transaction owner while readers are excluded. */
 export function readSnapshot(dir: string) {
-  requireV3(dir);
+  checkBankFormat(dir);
   const files = markdownFiles(dir);
   const entities = files.map(file => {
     const entity = parseEntityFile(readFileSync(join(dir, file), "utf8"), file);

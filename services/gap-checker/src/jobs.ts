@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { digest, evaluationBank, loadGapBank, type GapBank } from "./bank.ts";
-import { requirementDigest, fitId, fitsDir, gapsDir, jobFit, jobsDir, readFit, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type FitVerdict, type Gap, type GapWrite, type Job, type JobFitRow, type JobRequirement } from "@career/core";
+import { digest, loadGapBank, type GapBank } from "./bank.ts";
+import { requirementDigest, fitId, fitsDir, gapsDir, jobFit, jobsDir, readFit, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type Gap, type GapWrite, type Job, type JobFitRow, type JobRequirement } from "@career/core";
 import { isModelId } from "./models.ts";
 import { checkGaps, defaultDeps, GapError, resolvePosting, type GapDeps, type GapResponse } from "./service.ts";
 
@@ -32,7 +32,7 @@ export const defaultJobDeps: JobDeps = {
 
 export function currentFit(id: string, deps: Pick<JobDeps, "fitsDir" | "currentBank">, bank?: GapBank) {
   const fit = readFit(id, deps.fitsDir());
-  if (fit?.input) {
+  if (fit) {
     // A fit saved with permission choices has another digest, so it shows as stale and is checked again.
     const facts = (bank ?? deps.currentBank?.())?.facts;
     fit.staleEvidence = !facts || digest(facts) !== fit.input.evidence;
@@ -101,7 +101,7 @@ export async function checkSavedJob(
   const latest = deps.currentBank?.().facts;
   if (digest(paths) !== digest([deps.jobsDir(), deps.gapsDir(), deps.fitsDir()]) ||
       digest(job) !== digest(readJob(job.id, deps.jobsDir())) ||
-      (deps.currentBank && (result.input ? !latest || digest(latest) !== result.input.evidence : latest))) {
+      (latest && digest(latest) !== result.input.evidence)) {
     throw new GapError("Job or bank changed during evaluation. Check again.", 409);
   }
   if (!job.requirements?.length) {
@@ -119,9 +119,7 @@ export async function checkSavedJob(
   // Lines come back in list order, one per requirement: line i is R(i+1).
   const refs = job.requirements.map((r) => r.id);
   const lines = result.report.requirements.map((r, i) => ({ ...r, ref: refs[i]! }));
-  const support = (line: typeof lines[number]) => result.citations
-    ? { claims: [], citations: line.claimIds.map(id => result.citations![id]!) }
-    : { claims: line.claimIds };
+  const citations = (line: typeof lines[number]) => line.claimIds.map(id => result.citations[id]!);
   const found = lines
     .filter((r) => r.verdict !== "strong")
     .map((r) => ({
@@ -130,7 +128,7 @@ export async function checkSavedJob(
       need: r.kind,
       verdict: r.verdict as "gap" | "partial",
       reasoning: r.reasoning,
-      ...support(r),
+      citations: citations(r),
     }));
   const gaps = writeJobGaps(job.id, found, deps.today(), paths[1]);
   const fit: Fit = {
@@ -139,8 +137,8 @@ export async function checkSavedJob(
     checked: deps.today(),
     model: result.model,
     summary: result.report.summary,
-    ...(result.input && { input: { ...result.input, requirements: requirementDigest(job) } }),
-    lines: lines.map((r) => ({ ref: r.ref, verdict: r.verdict, ...support(r), reasoning: r.reasoning })),
+    input: { ...result.input, requirements: requirementDigest(job) },
+    lines: lines.map((r) => ({ ref: r.ref, verdict: r.verdict, citations: citations(r), reasoning: r.reasoning })),
   };
   writeFit(fit, paths[2]);
   return { ...result, job, gaps, fit };

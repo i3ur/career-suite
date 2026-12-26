@@ -4,10 +4,9 @@
 
 See [Bank v3 data schemas and examples](bank-v3-schemas.md) for the implemented file contract and a complete set of linked records.
 
-The [implementation plan](bank-v3-implementation.md) covers delivery and testing. The [migration plan](bank-v3-migration.md) covers review, activation and rollback.
+[Operations](operations.md) covers starting a bank, trials on a copy, recovery and old CVs.
 
-**Agreed design · 17 December 2026**
-The [glossary](../../GLOSSARY.md) and [Bank v2 schemas](../../packages/core/src/bank-v2/schemas.ts) describe the running system. I1–I3 implement the file contract, evidence queries and confirmed writes. The bank CLI supports both versions. Applications still use v2. Reading a bank changes no files.
+The [glossary](../../GLOSSARY.md) has the words this project uses. Reading a bank changes no files.
 
 ## What should the bank answer?
 
@@ -83,7 +82,7 @@ A consumer that needs reproducibility records the data repository commit, entity
 
 ## Confirm and maintain records
 
-Use an isolated v3 directory. The applications and `bank init` still use v2. The commands below run from the suite root. Keep the input JSON and preview private and outside the bank. For example, an existing bank could receive this batch.
+The commands below run from the suite root. Keep the input JSON and preview private and outside the bank. For example, an existing bank could receive this batch.
 
 ```json
 {
@@ -109,7 +108,7 @@ Use an isolated v3 directory. The applications and `bank init` still use v2. The
 
 Each optional array has one purpose. `create` adds full records with new descriptive IDs. `update` replaces full records under existing IDs, so include every field to keep. `delete` lists IDs. Mention each ID once per batch. For first intake select an absent or empty directory with an existing parent and include Person and its Source together. Each new record needs an unused file path. Even an empty directory at that path blocks creation.
 
-Keep each bank outside every other bank. Maintenance, `init` and `convert` check destination ancestors for a bank manifest or sibling lock, including through parent directory aliases. The lock protects an empty bank during first intake and a missing bank between renames. Another tool's lock can also block maintenance. Check which tool owns the reported file before attempting recovery. Use the actual v3 bank directory for reads, writes and recovery. A symbolic link to the bank would point these commands to a different lock file.
+Keep each bank outside every other bank. Maintenance and `init` check destination ancestors for a bank manifest or sibling lock, including through parent directory aliases. The lock protects an empty bank during first intake and a missing bank between renames. Another tool's lock can also block maintenance. Check which tool owns the reported file before attempting recovery. Use the actual v3 bank directory for reads, writes and recovery. A symbolic link to the bank would point these commands to a different lock file.
 
 Omit all stamp fields, evidence baselines, Wordings and approvals. The CLI reserves removed record IDs and local entry keys in `.retired.json`. Preserve this file with the bank.
 
@@ -124,11 +123,11 @@ Preview validates the resulting bank in memory. It shows before and after values
 
 The token binds the preview, proposal, directory and entire bank, including file permissions and untracked attachments. Changes require a fresh preview and confirmation. A preview stays valid across midnight. Apply dates new confirmations on the UTC day of publication. The flag records the caller's assertion of consent. The caller must ask the person. A decline needs no command. Only apply publishes new stamps. Additional support can retain an existing stamp only if every confirmed link remains, including support inherited by a field.
 
-Use `stats`, `show ID` and `check` with `--bank DIR` for private read-only inspection. V3 always checks the whole bank and stops at the first structural error, including with `--strict`. Agents can separately ask about missing measurements, responsibility and scope. `fmt` canonicalises record files and keeps stamps. Invalid stamps block formatting and proposals. Restore a verified version before proposing a correction.
+Use `stats`, `show ID` and `check` with `--bank DIR` for private read-only inspection. `check` always reads the whole bank and stops at the first structural error, including with `--strict`. Agents can separately ask about missing measurements, responsibility and scope. `fmt` canonicalises record files and keeps stamps. Invalid stamps block formatting and proposals. Restore a verified version before proposing a correction.
 
 ### Publication and recovery
 
-Apply and v3 formatting use an exclusive sibling lock and a complete sibling copy. The writer prepares a private lock file and publishes it with an exclusive hard link. The lock holds the writer PID, time, transaction ID, fingerprints and lists of paths, permissions and file hashes for both versions. A crash before linking may leave an inactive private temporary file. It cannot block a retry.
+Apply and `fmt` use an exclusive sibling lock and a complete sibling copy. The writer prepares a private lock file and publishes it with an exclusive hard link. The lock holds the writer PID, time, transaction ID, fingerprints and lists of paths, permissions and file hashes for both versions. A crash before linking may leave an inactive private temporary file. It cannot block a retry.
 
 After acquiring the lock, the writer rechecks the bank location and fingerprint. It checks the fingerprint again before replacement. Staging starts in a private directory. Each file gets its final name only after the write or copy finishes. Recovery can discard an interrupted write under its transaction-specific temporary name. Existing files and directories keep their ordinary Unix access modes. New directories and files default to owner-only access. The writer rejects setuid, setgid and sticky bits before publication. The owner must be able to read files and traverse and read directories in the copy. The writer validates the copy, renames the original to a backup, then renames the copy into place. Readers can briefly fail. Use one local filesystem supporting hard links and cooperating CLI writers. Avoid manual edits during a write. Symlinks and special files are unsupported. Allow room for another copy.
 
@@ -174,7 +173,7 @@ Two rules hold for every reader. Sources are raw notes and documents, so they ar
 
 ## Bank API
 
-Use `readVersionedBank(dir)` from `@career/core`. For `evidence-bank/3`, use `bank.knowledge`. The reader verifies stamps and checks the complete bank before exposing queries. The checked snapshot is immutable. Reopen after changes. This is a local library.
+Use `v3.readBankV3(dir)` from `@career/core`; its `knowledge` holds the queries below. The reader verifies stamps and checks the complete bank before exposing queries. The checked snapshot is immutable. Reopen after changes. This is a local library.
 
 | Internal operation | Result |
 | --- | --- |
@@ -256,29 +255,12 @@ A CV could say “Reviewed duplicate dispatches and recommended a unique key for
 
 Applications also derive tenure, seniority and suitability. A CV line may draw on several Claims and context fields. The approval of that line belongs to the CV workflow. It cannot confirm new bank knowledge.
 
-[ADR 0001](../adr/0001-agent-picks-job-cv-lines.md) remains in force. Agent-selected job CVs can look beyond the Fit and currently pick approved Wordings for experience bullets. Moving Wordings to the CV application requires preserving that selection path. Allowing the initial picker to compose fresh bullets would require revisiting the ADR separately.
+[ADR 0001](../adr/0001-agent-picks-job-cv-lines.md) remains in force. Agent-selected job CVs can look beyond the Fit and pick approved Wordings for experience bullets. Allowing the initial picker to compose fresh bullets would require revisiting the ADR separately.
 
-## Migration considerations
-
-This design does not initiate a migration. A future migration should be reviewable against the original bank and preserve historical citations.
-
-| Bank v2 material | Proposed treatment |
-| --- | --- |
-| Role headings, profile Claims and fixed CV details | Reconcile duplicates against Role and Person fields. Keep conflicting values for review before choosing one. |
-| Projects and experience Claims | Distinguish Products, Projects and Engagements. Split independent assertions where ownership, context or reuse differs. Keep aggregate counts and original accounts. |
-| Skill Claims | Extract Skill references, usage, knowledge and factual boundaries. Leave self-ratings out. |
-| Notes, imported evidence and Stories | Preserve originals as Sources where available. Keep references to imported material. Separate generated presentation from the person's account. |
-| Wordings, approval stamps, Setups and role targeting | Preserve the existing CV material in its application. An old Wording approval cannot confirm a newly split assertion. |
-| Visibility | It says which output a fact suits, so it does not enter the bank. Use it to mark Wordings in the CV app. |
-
-Keep a mapping from each old ID to its successor records or fields. Preview ambiguous replacements for current consumers. Leave old Applications, sent Revisions and their citations intact. Never guess which of several successors an old citation meant.
-
-### File contract decisions
+## File contract decisions
 
 **Citations.** Use an immutable record ID and an optional dotted field path. For example, cite `PERSON` and `education.dispatch_course.issuer`. Contacts, languages, education, credentials, profiles and Skill usage use stable local keys. Keep a key through corrections and never recycle it. Reordering a map preserves citations. A removed key fails lookup. Cite a simple list as a whole. Field evidence uses the same paths.
 
 **Confirmation.** The [v1 hash](bank-v3-schemas.md#confirmation) covers the original record and field Source links. New supporting links may be added and undone. Removing or replacing a confirmed link requires fresh confirmation. The reader and writer verify the stamp. The CLI owns confirmation and its date.
 
-**Revision history.** A consumer may cite a data commit only when every input it used matches that commit, including supporting context. Otherwise it keeps a private snapshot of the exact inputs and their digest with the Revision. This includes untracked inputs. An unrelated local change does not force a snapshot. A corrected number in today's bank must never replace a historical input. Snapshot storage and verification belong to consumers in I6.
-
-Later milestones test ambiguous Roles, aggregate totals, changed Perspectives and historical corrections.
+**Revision history.** A consumer may cite a data commit only when every input it used matches that commit, including supporting context. Otherwise it keeps a private snapshot of the exact inputs and their digest with the Revision. This includes untracked inputs. An unrelated local change does not force a snapshot. A corrected number in today's bank must never replace a historical input. Consumers store and verify their own snapshots.

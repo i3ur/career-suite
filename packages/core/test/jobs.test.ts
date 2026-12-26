@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { fitClaims, fitId, gapId, jobFit, readFit, readFits, readGaps, readJob, readJobs, saveJob, slug, writeFit, writeJob, writeJobGaps, type Fit } from "../src/jobs.ts";
+import { fitId, gapId, jobFit, readFit, readGaps, readJob, readJobs, requirementDigest, saveJob, slug, writeFit, writeJob, writeJobGaps, type Fit, type Job } from "../src/jobs.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "jobs-"));
 const POSTING = "Backend Engineer\n\nYou know Go and Kubernetes.";
@@ -77,30 +77,36 @@ describe("saveJob", () => {
 });
 
 describe("writeJobGaps", () => {
-  const k8s = { ref: "R1", requirement: "Kubernetes", need: "must" as const, verdict: "gap" as const, reasoning: "No claim shows Kubernetes." };
-  const aws = { ref: "R2", requirement: "AWS", need: "nice" as const, verdict: "partial" as const, reasoning: "Educational only.", claims: ["CLM-AWS-01"] };
+  const k8s = { ref: "R1", requirement: "Kubernetes", need: "must" as const, verdict: "gap" as const, reasoning: "Nothing shows Kubernetes.", citations: [] };
+  const aws = { ref: "R2", requirement: "AWS", need: "nice" as const, verdict: "partial" as const, reasoning: "Educational only.", citations: [{ id: "SKILL-AWS" }] };
 
   test("writes gaps, keeps first-found date, removes ones the bank now covers, never touches closed ones", () => {
     const dir = tmp();
-    writeFileSync(join(dir, "BLG-OLD-01.md"), "---\nid: BLG-OLD-01\nkind: backlog\n---\n");
+    // Notes beside the results are left alone.
+    writeFileSync(join(dir, "GAP-NOTES.md"), "mine");
     const first = writeJobGaps("JOB-ACME", [k8s, aws], "2026-11-17", dir);
     expect(first.written.map((g) => g.id)).toEqual(["GAP-ACME-R1", "GAP-ACME-R2"]);
-    expect(readFileSync(join(dir, "GAP-ACME-R2.md"), "utf8")).toBe(
-      "---\nid: GAP-ACME-R2\nkind: gap\njob: JOB-ACME\nref: R2\nrequirement: AWS\nneed: nice\nverdict: partial\nstatus: open\nfound: 2026-11-17\nchecked: 2026-11-17\nclaims:\n  - CLM-AWS-01\n---\n\nEducational only.\n",
-    );
+    expect(readGaps(dir)[1]).toEqual({
+      id: "GAP-ACME-R2", job: "JOB-ACME", ref: "R2", requirement: "AWS", need: "nice", verdict: "partial", status: "open",
+      found: "2026-11-17", checked: "2026-11-17", citations: [{ id: "SKILL-AWS" }], reasoning: "Educational only.",
+    });
 
     // Close the Kubernetes gap by hand, then check again: AWS is now covered.
-    const path = join(dir, "GAP-ACME-R1.md");
-    writeFileSync(path, readFileSync(path, "utf8").replace("status: open", "status: closed"));
+    const path = join(dir, "GAP-ACME-R1.json");
+    writeFileSync(path, readFileSync(path, "utf8").replace('"status": "open"', '"status": "closed"'));
     const again = writeJobGaps("JOB-ACME", [k8s, { ...aws, ref: "R3", requirement: "Terraform" }], "2026-11-20", dir);
     expect(again).toMatchObject({ removed: ["GAP-ACME-R2"], kept: ["GAP-ACME-R1"] });
     expect(readGaps(dir).map((g) => [g.id, g.status, g.found, g.checked])).toEqual([
       ["GAP-ACME-R1", "closed", "2026-11-17", "2026-11-17"],
       ["GAP-ACME-R3", "open", "2026-11-20", "2026-11-20"],
     ]);
-    // Same ref again, reworded: same file, first-found date kept.
-    writeJobGaps("JOB-ACME", [{ ...aws, ref: "R3", requirement: "Terraform in production" }], "2026-11-21", dir);
+    // Found again: first-found date kept.
+    writeJobGaps("JOB-ACME", [{ ...aws, ref: "R3", requirement: "Terraform" }], "2026-11-21", dir);
     expect(readGaps(dir).find((g) => g.id === "GAP-ACME-R3")).toMatchObject({ found: "2026-11-20", checked: "2026-11-21" });
+    // Same ref, another requirement: a new gap.
+    writeJobGaps("JOB-ACME", [{ ...aws, ref: "R3", requirement: "Terraform in production" }], "2026-11-22", dir);
+    expect(readGaps(dir).find((g) => g.id === "GAP-ACME-R3")).toMatchObject({ found: "2026-11-22" });
+    expect(readFileSync(join(dir, "GAP-NOTES.md"), "utf8")).toBe("mine");
   });
 
   test("ids come from the job id and the ref; a ref twice is an error", () => {
@@ -116,29 +122,20 @@ describe("fits", () => {
     checked: "2026-11-17",
     model: "claude-sonnet-5-5",
     summary: "Good fit: Go is shown, Kubernetes is not.",
+    input: { requirements: "a", evidence: "b" },
     lines: [
-      { ref: "R1", verdict: "strong", claims: ["CLM-GO-01", "CLM-GO-02"], reasoning: "You wrote services in Go." },
-      { ref: "R2", verdict: "gap", claims: [], reasoning: "No claim shows Kubernetes.\n\nNot even a prototype." },
-      { ref: "R3", verdict: "partial", claims: ["CLM-AWS-01", "CLM-GO-01"], reasoning: "Educational only." },
+      { ref: "R1", verdict: "strong", citations: [{ id: "SKILL-GO" }, { id: "ROLE-ACME", path: "title" }], reasoning: "You wrote services in Go." },
+      { ref: "R2", verdict: "gap", citations: [], reasoning: "Nothing shows Kubernetes.\n\nNot even a prototype." },
+      { ref: "R3", verdict: "partial", citations: [{ id: "SKILL-AWS" }], reasoning: "Educational only." },
     ],
   };
 
-  test("round-trips: verdicts and claims as maps, reasoning under ## R<n>", () => {
+  test("round-trips as JSON with its citations", () => {
     const dir = tmp();
     writeFit(fit, dir);
-    expect(readFileSync(join(dir, "FIT-ACME.md"), "utf8")).toBe(
-      "---\nid: FIT-ACME\nkind: fit\njob: JOB-ACME\nchecked: 2026-11-17\nmodel: claude-sonnet-5-5\nsummary: \"Good fit: Go is shown, Kubernetes is not.\"\n" +
-        "verdicts:\n  R1: strong\n  R2: gap\n  R3: partial\nclaims:\n  R1: CLM-GO-01 CLM-GO-02\n  R3: CLM-AWS-01 CLM-GO-01\n---\n\n" +
-        "## R1\n\nYou wrote services in Go.\n\n## R2\n\nNo claim shows Kubernetes.\n\nNot even a prototype.\n\n## R3\n\nEducational only.\n",
-    );
     expect(readFit("JOB-ACME", dir)).toEqual(fit);
-    expect(readFits(dir)).toEqual([fit]);
     expect(readFit("JOB-NONE", dir)).toBeUndefined();
     expect(fitId("JOB-ACME-LEAD")).toBe("FIT-ACME-LEAD");
-  });
-
-  test("fitClaims: Claims of strong and partial lines, once each", () => {
-    expect(fitClaims(fit)).toEqual(["CLM-GO-01", "CLM-GO-02", "CLM-AWS-01"]);
   });
 });
 
@@ -159,23 +156,24 @@ describe("jobFit", () => {
     job: job.id,
     checked: "2026-11-18",
     summary: "Good fit.",
+    input: { requirements: requirementDigest(job), evidence: "" },
     lines: [
-      { ref: "R1", verdict: "strong", claims: ["CLM-GO-01"], reasoning: "Go services." },
-      { ref: "R2", verdict: "gap", claims: [], reasoning: "None." },
-      { ref: "R3", verdict: "partial", claims: ["CLM-EN-01"], reasoning: "Some." },
+      { ref: "R1", verdict: "strong", citations: [{ id: "SKILL-GO" }], reasoning: "Go services." },
+      { ref: "R2", verdict: "gap", citations: [], reasoning: "None." },
+      { ref: "R3", verdict: "partial", citations: [{ id: "PERSON", path: "languages.english" }], reasoning: "Some." },
     ],
   };
   const gap = (ref: string, status: "open" | "closed" = "open") => ({
-    id: `GAP-ACME-LEAD-${ref}`, job: job.id, ref, requirement: ref, need: "must" as const, verdict: "gap" as const, status, found: "2026-11-18", checked: "2026-11-18", reasoning: "",
+    id: `GAP-ACME-LEAD-${ref}`, job: job.id, ref, requirement: ref, need: "must" as const, verdict: "gap" as const, status, found: "2026-11-18", checked: "2026-11-18", reasoning: "", citations: [],
   });
 
   test("one row per requirement, in its order, with the latest verdict, the gap file of a weak line, and counts", () => {
     const view = jobFit(job, fit, [gap("R1"), gap("R2", "closed"), { ...gap("R3"), job: "JOB-OTHER" }]);
     expect(view.stale).toBe(false);
-    expect(view.rows.map((r) => [r.ref, r.need, r.verdict, r.claims, r.gap?.id])).toEqual([
-      ["R1", "must", "strong", ["CLM-GO-01"], undefined],
+    expect(view.rows.map((r) => [r.ref, r.need, r.verdict, r.citations.map((c) => c.id), r.gap?.id])).toEqual([
+      ["R1", "must", "strong", ["SKILL-GO"], undefined],
       ["R2", "nice", "gap", [], "GAP-ACME-LEAD-R2"],
-      ["R3", "must", "partial", ["CLM-EN-01"], undefined],
+      ["R3", "must", "partial", ["PERSON"], undefined],
     ]);
     expect(view.rows[1]!.gap).toEqual({ id: "GAP-ACME-LEAD-R2", status: "closed" });
     expect(view.counts).toEqual({ strong: 1, partial: 1, gap: 1, mustStrong: 1, musts: 2 });
@@ -193,8 +191,9 @@ describe("jobFit", () => {
   });
 
   test("a job saved before requirement lists: the check's lines, as must-haves, not stale", () => {
-    const { requirements: _r, ...old } = job;
-    const view = jobFit(old, fit, []);
+    const { requirements: _r, ...rest } = job;
+    const old: Pick<Job, "id" | "requirements"> = rest;
+    const view = jobFit(old, { ...fit, input: { requirements: requirementDigest(old), evidence: "" } }, []);
     expect(view.stale).toBe(false);
     expect(view.rows.map((r) => [r.ref, r.requirement, r.need])).toEqual([["R1", "R1", "must"], ["R2", "R2", "must"], ["R3", "R3", "must"]]);
   });

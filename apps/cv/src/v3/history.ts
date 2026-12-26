@@ -2,18 +2,18 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { cvDraftId, cvExportId, cvVersionId, EXPORT_FORMATS, exportFileName, fitId, readExport, readJob, readVersions, v3,
+import { cvDraftId, cvExportId, cvVersionId, EXPORT_FORMATS, exportFileName, fitId, readJob, readVersions, v3,
   type CvDraft, type CvExport, type CvVersion, type ExportFormat } from "@career/core";
 import { GapError } from "@career/gap-checker";
-import { copyExact, applicationFolder, applicationsRoot } from "../application.ts";
+import { copyExact, applicationFolder, applicationsRoot, type ApplicationDeps } from "../application.ts";
 import type { DraftDeps } from "../draft.ts";
 import type { ExportDeps } from "../export.ts";
-import type { SentDeps } from "../lifecycle.ts";
+import type { DraftView } from "../view.ts";
 import { assertRevision, loadSaved, requireDraft, viewBase } from "./draft.ts";
 import { exactFacts, support } from "./evidence.ts";
 import { activeWordings, setupFor } from "./material.ts";
 import { binding, type BoundReview, type CallBody } from "./models.ts";
-import { bankV3, children, digest, locations, read, validTarget, write } from "./store.ts";
+import { children, digest, locations, read, validTarget, write } from "./store.ts";
 
 type Bank = v3.Snapshot;
 type Approval = {
@@ -70,7 +70,13 @@ function exportInfo(target: string, revision: number, deps: DraftDeps) {
   return { ...history, exported: saved, path };
 }
 
-export async function approveV3(target: string, body: CallBody & { accept?: unknown; reviewDigest?: unknown }, bank: Bank, deps: ExportDeps) {
+/**
+ * Approves the current revision: it needs a review of exactly this text and
+ * evidence with no code finding. A judge flag blocks too, unless you accept it.
+ * Keeps an immutable copy of the revision, its evidence and its template.
+ */
+export async function approveRevision(target: string, body: CallBody & { accept?: unknown; reviewDigest?: unknown }, deps: ExportDeps) {
+  const bank = deps.readBank();
   const draft = requireDraft(target, deps);
   assertRevision(target, draft, body, deps);
   if (revisionInfo(target, draft.revision, deps)) throw new GapError("This Revision already has an approval. Save a new Revision to change it.", 409);
@@ -86,9 +92,9 @@ export async function approveV3(target: string, body: CallBody & { accept?: unkn
   const { templates, default: fallback } = await deps.renderer.templates();
   const template = body.template ?? fallback;
   if (typeof template !== "string" || !templates.some(t => t.id === template)) throw new GapError("Choose an available template.", 400);
-  const latest = bankV3(deps);
+  const latest = deps.readBank();
   const current = loadSaved(target, deps);
-  if (!latest || !current || latest.dir !== bank.dir || binding(current, target, latest, deps).digest !== ctx.digest ||
+  if (!current || latest.dir !== bank.dir || binding(current, target, latest, deps).digest !== ctx.digest ||
       digest(read<BoundReview>(locations(deps).review(target))) !== digest(review) || revisionInfo(target, draft.revision, deps))
     throw new GapError("The Draft, Review or support changed during approval. Review again.", 409);
   const title = ctx.p.source.job ? { title: ctx.p.source.job.title, company: ctx.p.source.job.company } : { title: ctx.p.source.title };
@@ -117,12 +123,12 @@ export async function approveV3(target: string, body: CallBody & { accept?: unkn
   return version;
 }
 
-function checkCurrentSupport(target: string, history: NonNullable<ReturnType<typeof revisionInfo>>, deps: DraftDeps, bank = bankV3(deps)) {
+function checkCurrentSupport(target: string, history: NonNullable<ReturnType<typeof revisionInfo>>, deps: DraftDeps, bank = deps.readBank()) {
   const draft = loadSaved(target, deps);
   const { approval } = history;
   const source = draft?.job ? readJob(target, deps.jobsDir()) : setupFor(target, deps);
   const title = source && { title: source.title, ...("company" in source && { company: source.company }) };
-  if (!bank || !draft || digest(draft) !== digest(approval.version.draft) || digest(title) !== digest(approval.title))
+  if (!draft || digest(draft) !== digest(approval.version.draft) || digest(title) !== digest(approval.title))
     throw new GapError("Evidence or selection changed. Review and approve a new Revision before export.", 409);
   const current = support(bank, exactFacts(bank, approval.historical.evidence.map(f => f.citation)));
   const currentWordings = new Map(activeWordings(bank, deps).map(w => [w.id, w]));
@@ -147,7 +153,8 @@ function applicationCopies(saved: NonNullable<ReturnType<typeof exportInfo>>, de
     copyExact(verifyFile(saved, format), path, exportFileName(draft, saved.approval.title, format), revision);
 }
 
-export async function exportV3(target: string, body: { revision?: unknown; template?: unknown; revisionToken?: unknown }, deps: ExportDeps) {
+/** Renders an approved revision once and keeps its files. A later export returns the same files. */
+export async function exportSavedDraft(target: string, body: { revision?: unknown; template?: unknown; revisionToken?: unknown }, deps: ExportDeps) {
   const draft = requireDraft(target, deps);
   assertRevision(target, draft, { ...body, revision: body.revision === undefined ? draft.revision : body.revision }, deps);
   const history = revisionInfo(target, draft.revision, deps);
@@ -181,7 +188,8 @@ export async function exportV3(target: string, body: { revision?: unknown; templ
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 
-export function versionFileV3(target: string, revision: number, format: ExportFormat, deps: DraftDeps) {
+/** A revision's exported file, checked against its digest, with the name it should get. */
+export function exportedVersion(target: string, revision: number, format: ExportFormat, deps: DraftDeps) {
   const saved = exportInfo(target, revision, deps);
   if (!saved) throw new GapError("This Revision has no saved export.", 404);
   return {
@@ -190,7 +198,11 @@ export function versionFileV3(target: string, revision: number, format: ExportFo
   };
 }
 
-export function markSentV3(target: string, body: { revision?: unknown; application?: unknown }, deps: SentDeps) {
+/**
+ * Marks an exported revision sent. With an application folder, its PDF is also
+ * copied there and the folder's `accepted` pointer names it.
+ */
+export function markSent(target: string, body: { revision?: unknown; application?: unknown }, deps: DraftDeps & ApplicationDeps) {
   if (typeof body.revision !== "number") throw new GapError("Say which exported Revision was sent.", 400);
   const saved = exportInfo(target, body.revision, deps);
   if (!saved) throw new GapError("Export this approved Revision first.", 409);
@@ -235,30 +247,32 @@ function scanHistory(target: string, deps: DraftDeps) {
   return { versions, damaged };
 }
 
-export function versionsV3(target: string, deps: DraftDeps) {
+export function savedVersions(target: string, deps: DraftDeps) {
   return scanHistory(target, deps).versions;
 }
 
-export function historicalV3(target: string, revision: number, deps: DraftDeps) {
+/** One approved revision with the evidence it used. Never reads the bank. */
+export function approvedRevision(target: string, revision: number, deps: DraftDeps) {
   const saved = revisionInfo(target, revision, deps);
-  if (!saved) throw new GapError("No approved v3 Revision " + revision, 404);
+  if (!saved) throw new GapError("No approved Revision " + revision, 404);
   return { ...saved.approval, digest: saved.digest };
 }
 
+/** Every approved and sent revision, CVs sent before the current bank format (`legacy`) included. */
 export function listHistory(target: string, deps: DraftDeps) {
   validTarget(target);
   const { versions, damaged } = scanHistory(target, deps);
-  const legacy = readExport(target, deps.cvsDir());
   return [
-    ...damaged.map(revision => ({ id: cvVersionId(cvDraftId(target), revision), revision, damaged: true, v3: true })),
-    ...versions.map(({ draft: _draft, ...version }) => ({ ...version, v3: true as const })),
+    ...damaged.map(revision => ({ id: cvVersionId(cvDraftId(target), revision), revision, damaged: true as const })),
+    ...versions.map(({ draft: _draft, ...version }) => version),
     ...readVersions(cvDraftId(target), deps.cvsDir()).map(({ draft: _draft, ...version }) => ({
-      ...version, legacy: true as const, exported: !!version.sent || legacy?.revision === version.revision,
+      ...version, legacy: true as const, exported: !!version.sent,
     })),
   ];
 }
 
-export function viewV3(target: string, draft: CvDraft, bank: Bank, deps: DraftDeps) {
+/** A draft as the page and the CLI show it, with its review, export and versions. */
+export function draftView(target: string, draft: CvDraft, bank: Bank, deps: DraftDeps): DraftView {
   const base = viewBase(target, draft, bank, deps);
   const review = read<BoundReview>(locations(deps).review(target));
   const current = review && review.binding === binding(draft, target, bank, deps).digest &&

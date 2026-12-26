@@ -2,30 +2,17 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { saveJob, v2, writeJob } from "@career/core";
+import { saveJob, writeJob } from "@career/core";
 import { describe, expect, it } from "vitest";
 import { packForRowId, PrepError, prepareRow } from "../src/prep.ts";
 import { tempData, write } from "./helpers.ts";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "cli.ts");
 const ROW = "acme::lead-example";
-const JD = "Lead Example\n\n## Requirements\n\n- Ship UNIQUE-BULLET-STL in production\n";
+const JD = "Lead Example\n\n## Requirements\n\n- Stop duplicate dispatches in UNIQUE-BULLET production\n";
 
 function setup() {
   const data = tempData({ withBank: true });
-  v2.writeEntity(data.bank, {
-    id: "CLM-OTHER-SECRET-01",
-    kind: "claim",
-    fields: {
-      type: "application",
-      statement: "Secret other company stl fact.",
-      wording: ["Secret other company stl fact."],
-      visibility: "application_only",
-      role_tags: ["staff_tl", "other"],
-      evidence: ["UCN-2026-01-01-fixture"],
-    },
-    body: "",
-  });
   write(join(data.apps, "acme/job/Lead Example at Acme.md"), JD);
   writeTracker(data.apps);
   write(join(data.apps, "acme/accepted"), "kind: cv-accepted\nrevision: 0\ncv: latest/cv.pdf\n");
@@ -49,24 +36,17 @@ function writeTracker(apps: string, link?: { label: string; url: string }) {
 const packText = (root: string, packPath: string) => readFileSync(join(root, packPath), "utf8");
 
 describe("interview prep pack", () => {
-  it("cites eligible bank ids, quotes the JD and leaves the mapping unfilled", () => {
+  it("cites bank ids, quotes the JD and leaves each match to check", () => {
     const { root, paths, apps } = setup();
     const result = packForRowId(paths, ROW, "init");
     expect(result).toMatchObject({ created: true, pack_version: 1, pack_path: "applications/acme/interview-packs/lead-example/v1.md" });
     expect(result.prompt).toContain("interview-prep skill");
     expect(result.prompt).toContain(`npm run --silent applications:prep -- init --row-id ${ROW}`);
     const text = packText(root, result.pack_path);
-    expect(text).toContain("CLM-EXAM-LEAD-01");
-    expect(text).toContain("Drove delivery with a three-person team on the flagship title.");
-    // application_only, but prioritized by the default positioning profile.
-    expect(text).toContain("Played the company's live title.");
-    expect(text).toContain("Stakeholder kickoff after shipping the world map.");
-    expect(text).toContain("- [ ] Requirements / Ship UNIQUE-BULLET-STL in production — unfilled");
+    expect(text).toContain("### Requirements · Stop duplicate dispatches in UNIQUE-BULLET production");
+    expect(text).toContain("- [ ] Possible match, please check");
+    expect(text).toContain("CONTRIBUTION-RETRY-REVIEW");
     expect(text).toContain("accepted_cv:** latest/cv.pdf");
-    expect(text).toContain("positioning:** `POS-STAFF-TL`");
-    expect(text).not.toContain("Led a three-person client team");
-    // Another company's application_only Claim stays out.
-    expect(text).not.toContain("Secret other company stl fact.");
     expect(readFileSync(join(apps, "acme/accepted"), "utf8")).toBe("kind: cv-accepted\nrevision: 0\ncv: latest/cv.pdf\n");
     const pointer = readFileSync(join(apps, "acme/interview-packs/lead-example/latest"), "utf8");
     expect(pointer).toContain("version: 1");
@@ -74,7 +54,7 @@ describe("interview prep pack", () => {
   });
 
   it("uses the saved job's requirement list when there is one", () => {
-    const { root, paths, apps } = setup();
+    const { root, paths } = setup();
     const { job } = saveJob({ title: "Lead Example", company: "Acme", posting: JD, saved: "2026-10-01" }, join(root, "jobs"));
     // A checked job: the requirement list job-reqs shows.
     writeJob(
@@ -88,11 +68,10 @@ describe("interview prep pack", () => {
       join(root, "jobs"),
     );
     const text = packText(root, packForRowId(paths, ROW, "init").pack_path);
-    expect(text).toContain(`From the saved job \`jobs/${job.id}.md\``);
-    expect(text).toContain("### Must-have\n\n- Ship in production");
-    expect(text).toContain("### Nice-to-have\n\n- Lead a large team");
-    expect(text).not.toContain("UNIQUE-BULLET-STL");
-    expect(text).toContain("Must-have / Ship in production — unfilled");
+    expect(text).toContain(`from the saved job \`jobs/${job.id}.md\``);
+    expect(text).toContain("### Must-have R1 · Ship in production");
+    expect(text).toContain("### Nice-to-have R2 · Lead a large team");
+    expect(text).not.toContain("UNIQUE-BULLET");
   });
 
   it("finds the saved job by the posting link too", () => {
@@ -111,26 +90,6 @@ describe("interview prep pack", () => {
     );
     writeTracker(apps, { label: "Acme careers", url: "https://jobs.acme.example/7" });
     expect(packText(root, packForRowId(paths, ROW, "init").pack_path)).toContain("LINKED-JOB-LINE");
-  });
-
-  it("prints the current situation", () => {
-    const { root, paths, bank } = setup();
-    v2.writeEntity(bank, {
-      id: "SIT-CURRENT",
-      kind: "situation",
-      fields: {
-        facts: { end_date: "2026-11-30", earliest_start: "2026-12-01" },
-        visibility: "interview_only",
-        evidence: ["UCN-2026-01-01-fixture"],
-        as_of: "2026-10-14",
-        review_after: "2026-12-01",
-      },
-      body: "",
-    });
-    const text = packText(root, packForRowId(paths, ROW, "init").pack_path);
-    expect(text).toContain("## Current situation");
-    expect(text).toContain("`SIT-CURRENT` as of 2026-10-14, review after 2026-12-01");
-    expect(text).toContain("  - earliest_start: 2026-12-01");
   });
 
   it("a second init keeps the pack; newVersion writes the next one", () => {
@@ -168,6 +127,9 @@ describe("interview prep pack", () => {
     expect(() => packForRowId(paths, "acme::nope", "init")).toThrow(expect.objectContaining({ code: 1 }));
     expect(() => packForRowId({ ...paths, bank: join(root, "no-bank") }, ROW, "init")).toThrow(expect.objectContaining({ code: 2 }));
     expect(() => packForRowId(paths, "acme::nope", "init")).toThrow(PrepError);
+    // A bank of another format is refused, not read in part.
+    writeFileSync(join(paths.bank, "bank.md"), "---\nformat: evidence-bank/2\n---\n");
+    expect(() => packForRowId(paths, ROW, "init")).toThrow(expect.objectContaining({ code: 2, message: expect.stringContaining("format") }));
     const unknown = spawnSync(process.execPath, ["--import", "tsx", CLI, "prep", "init", "--row-id", "acme::nope", "--applications", paths.applications, "--bank", paths.bank], { encoding: "utf8" });
     expect(unknown.status).toBe(1);
     const noBank = spawnSync(process.execPath, ["--import", "tsx", CLI, "prep", "init", "--row-id", ROW, "--applications", paths.applications, "--bank", join(root, "no-bank")], { encoding: "utf8" });

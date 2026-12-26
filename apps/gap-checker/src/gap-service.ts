@@ -35,12 +35,10 @@ export type FetchedPosting = {
   source: "json-ld" | "page-text" | "file";
 };
 
-export type GapResponse = CheckedReport & { citations?: Record<string, { id: string; path?: string }>; evidence: Record<string, string>; fetched?: FetchedPosting };
+export type GapResponse = CheckedReport & { citations: Record<string, { id: string; path?: string }>; evidence: Record<string, string>; fetched?: FetchedPosting };
 
 export type ServiceBank = {
-  facts?: { label: string }[];
-  claims: { id: string; statement: string; wording: string[]; role?: string }[];
-  roles: { id: string; employer: string; title: string; start: string; end: string }[];
+  facts: { label: string }[];
   /** The bank exactly as the report model reads it. */
   rendered: string;
 };

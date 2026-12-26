@@ -17,7 +17,7 @@ createRoot(root).render(
     {/^\/cv(\/|$)/.test(window.location.pathname) ? (
       <CvApp pathname={window.location.pathname} />
     ) : /^\/bank(\/|$)/.test(window.location.pathname) ? (
-      <BankApp pathname={window.location.pathname} />
+      <BankApp />
     ) : /^\/gap(\/|$)/.test(window.location.pathname) ? (
       <GapApp />
     ) : (

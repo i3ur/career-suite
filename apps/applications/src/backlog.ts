@@ -4,7 +4,7 @@
  * opens a link. Filters and sorting work on this summary, not on the tracker.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dataFolder, dataRootOf, detectBankFormat, jobFit, readJobs, resultFolder, v3, type Job } from "@career/core";
+import { dataFolder, dataRootOf, jobFit, readJobs, resultFolder, type Job } from "@career/core";
 import { currentFit, loadGapBank, type GapBank } from "@career/gap-checker";
 import type { Availability } from "./availability.ts";
 import { classifyApplication } from "./classify.ts";
@@ -68,17 +68,14 @@ export function postingDate(text: string, day: string): string | null {
 }
 
 function fitReader(paths: PrepPaths) {
-  const fits = dataFolder(dataRootOf(paths.applications)).fits;
-  let bank: { fitsDir: string; bank: GapBank } | undefined;
+  const fits = resultFolder(dataFolder(dataRootOf(paths.applications)).fits);
+  let bank: GapBank | undefined;
   // Read once, and only when a job needs it.
-  const load = () => bank ??= {
-    fitsDir: resultFolder(fits, detectBankFormat(paths.bank) === v3.FORMAT ? 3 : 2), bank: loadGapBank(paths.bank),
-  };
+  const load = () => bank ??= loadGapBank(paths.bank);
   return (job: Job): BacklogFit => {
     let view;
     try {
-      const selected = load();
-      const fit = currentFit(job.id, { fitsDir: () => selected.fitsDir }, selected.bank);
+      const fit = currentFit(job.id, { fitsDir: () => fits }, load());
       view = fit && jobFit(job, fit, []);
     } catch {
       return { status: "missing", why: "the fit or the bank could not be read" };

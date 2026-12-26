@@ -65,8 +65,7 @@ async function main(argv: string[]): Promise<void> {
       const items = context.filter((c) => c.kind === kind).map((c) => c.item);
       if (items.length) console.log(`Context, not rated (${kind === "duty" ? "duties" : "stack"}): ${items.join("; ")}`);
     }
-    if (result.fit.input) console.log("Fit matrix in fits/v3/" + result.fit.id + ".json");
-    else console.log(`Fit matrix: fits/${result.fit.id}.md`);
+    console.log(`Fit matrix: fits/v3/${result.fit.id}.json`);
     return;
   }
 

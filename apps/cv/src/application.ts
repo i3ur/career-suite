@@ -1,4 +1,4 @@
-import { writeFileSync, copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataFolder, resolveDataRoot, type Job } from "@career/core";
 
@@ -10,7 +10,7 @@ import { dataFolder, resolveDataRoot, type Job } from "@career/core";
  * (`<Title> at <Company>.md`, as job-create-jd names it; punctuation and
  * case are ignored), else the one named
  * after the company (lower case, words joined by hyphens). No folder: no copy;
- * an export never makes one.
+ * the app never makes one.
  */
 
 export type ApplicationDeps = {
@@ -48,31 +48,6 @@ export function applicationFolder(job: Pick<Job, "title" | "company">, deps: App
   if (byJd.length === 1) return byJd[0];
   const byName = companyFolderName(job.company ?? "");
   return byName && listed.includes(byName) ? byName : undefined;
-}
-
-/**
- * Copies each file into the folder under its name. A file already there is
- * replaced only when it is the same, or when `owned` names it (the last export
- * wrote it, and that revision was not sent); else the copy gets `_r<revision>`
- * before the extension, so a sent or hand-made file stays as it was. The
- * last export's own copies that this one didn't replace are removed.
- * Returns the names written.
- */
-export function copyToApplication(
-  files: { from: string; name: string }[],
-  folder: string,
-  owned: readonly string[],
-  revision: number,
-): string[] {
-  const written = files.map(({ from, name }) => {
-    const target = join(folder, name);
-    if (!owned.includes(name)) return copyExact(from, folder, name, revision);
-    copyFileSync(from, target);
-    return name;
-  });
-  // The last export's own copies under other names are out of date.
-  for (const name of owned) if (!written.includes(name)) rmSync(join(folder, name), { force: true });
-  return written;
 }
 
 /** Place a copy under the usual name or an unused revision-suffixed name. */

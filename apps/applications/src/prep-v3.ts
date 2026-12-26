@@ -1,5 +1,5 @@
 /**
- * The Bank v3 part of an interview pack. It starts from the job's
+ * The evidence part of an interview pack. It starts from the job's
  * requirements: a current fit check names the facts for each one, otherwise
  * facts that share words with it are shown as possible matches. No model call.
  */

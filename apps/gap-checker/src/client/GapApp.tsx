@@ -101,7 +101,7 @@ export function Report({ result }: { result: GapResponse }) {
                   <p className="gc-reasoning">{row.reasoning}</p>
                   {row.claimIds.map((id) => (
                     <p key={id} className="gc-cite">
-                      <code>{result.citations?.[id] ? [result.citations[id].id, result.citations[id].path].filter(Boolean).join(".") : id}</code> {result.evidence[id]}
+                      <code>{[result.citations[id]?.id ?? id, result.citations[id]?.path].filter(Boolean).join(".")}</code> {result.evidence[id]}
                     </p>
                   ))}
                 </>

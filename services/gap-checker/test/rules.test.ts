@@ -5,19 +5,16 @@ import { parseRules } from "@career/core";
 import { fixedPrompt, instructions } from "../src/report.ts";
 
 // The gap/fit prompt is read from packages/core/skills/job-fit/rules.md.
-// The fixed-list hash is of the prompt as it was when it lived in report.ts
-// (2026-11-18); the system prompt hash is from 2026-11-19 (optional and
-// either/or requirement lines). A change to rules.md fails here on purpose:
+// A change to rules.md fails here on purpose:
 // check a few saved jobs again and compare their fits, run Gap Checker's eval
-// (`pnpm eval` in ~/work/gap-checker), then put the new hash here.
-const SYSTEM_PROMPT_SHA256 = "9d5cedc8736361705f917b2ba3ad4e0b81211d62ad7cfaf522896af0e86aeb30";
+// (`npm run gap-checker:eval`), then put the new hash here.
+const SYSTEM_PROMPT_SHA256 = "0bfa727b8ee52186238df5f43dd50b458ad4e3d428b7e43413cff57c248bbe7c";
 const FIXED_PROMPT_SHA256 = "94b99aadf8039bc3378a67eaeab98431a548b4cd9ca420a098470fb33c256d68";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 test("the system prompt read from job-fit/rules.md is unchanged", () => {
   assert.equal(sha256(instructions()), SYSTEM_PROMPT_SHA256);
-  assert.equal(sha256(instructions({ facts: [], claims: [], roles: [] })), "0bfa727b8ee52186238df5f43dd50b458ad4e3d428b7e43413cff57c248bbe7c");
 });
 
 test("the fixed-list prompt is unchanged", () => {

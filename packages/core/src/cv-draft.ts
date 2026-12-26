@@ -1,43 +1,20 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { parseEntityFile, serializeEntity, type EntityFile, type Fields } from "./bank-v2/file.ts";
-import type { BankV2, Claim, Role } from "./bank-v2/read.ts";
-import { approvalHash } from "./bank-v2/wording.ts";
 import { resolveDataRoot } from "./data-root.ts";
-import { fitClaims, type Fit, type JobRequirement } from "./jobs.ts";
 import { dataFolder } from "./data-folder.ts";
-import { fieldList, fieldText } from "./fields.ts";
 
 /**
- * Job CV drafts (roadmap 1.4). A draft is built only from the Claims its job's
- * fit allows (`fitClaims`) plus the fixed parts every CV has (name, contact,
- * education, languages, and each Role's title and dates), then edited by hand.
- * Every line keeps the Claims it cites.
+ * A CV draft: its lines, what each line cites, and its Markdown form. The CV
+ * app drafts, checks and saves them (apps/cv/src/v3). Every line keeps the
+ * evidence it cites, as `RECORD-ID` or `RECORD-ID.field.path`.
  *
- *   cvs/CV-<job>.md   frontmatter: job, fit (the check it was drafted from),
- *                     added (Claims the user added to this CV on purpose),
- *                     condensed (the oldest Roles, printed as one "Earlier
- *                     roles" line), relocation, revision, created, edited.
- *                     Body: the CV as Markdown; each line ends with the ids it
- *                     cites in an HTML comment, `text <!-- CLM-A CLM-B -->`.
- *                     An optional `## Projects` section after the experience
- *                     holds personal projects: `### name`, its dates, its lines.
- *
- * Which Claim goes where follows Career Tracker's `create-cv-for-jd` with a
- * confirmed fit matrix and default placements, so both cite the same entities
- * for the same Claim list (checked in 1.4, before Career Tracker's CV commands retired).
- *
- * The fit model is not stable, so two things keep a draft usable across fits:
- * the user may add an approved, CV-eligible Claim to one draft on purpose
- * (`added`, never by editing the fit), and a Claim a saved draft already cites
- * that a new fit left out is kept with a warning (`not-in-fit`) instead of
- * refused. The review's code check still flags it until the user adds it or
- * deletes the line, so nothing outside the fit is approved by accident.
+ * In Markdown each line ends with the ids it cites in an HTML comment,
+ * `text <!-- ROLE-X.title CONTRIBUTION-Y -->`. An optional `## Projects`
+ * section after the experience holds personal projects: `### name`, its
+ * dates, its lines.
  */
 
 export type DraftLine = {
   text: string;
-  /** Claim ids the line cites; a role heading also lists its Role id first. */
+  /** What the line cites; a role heading in Markdown also lists its Role id first. */
   claims: string[];
 };
 
@@ -74,14 +51,14 @@ export type CvDraft = {
   /** Date of the fit check it was drafted from; "" for a generic CV. */
   fit: string;
   /**
-   * Claims the user added to this draft on purpose, beyond its fit or setup
-   * (approved and CV-eligible when added). They stay allowed whatever a new fit picks.
+   * Evidence the user added to this draft on purpose, beyond its fit or setup
+   * (backed by a current Wording or context field when added). It stays allowed whatever a new fit picks.
    */
   added?: string[];
   /**
    * "agent": the agent picked this draft's lines from the whole bank (the
-   * cv-draft skill, from a `--skeleton` draft), so it may cite any CV-eligible
-   * Claim (`agentAllowed`), not only its fit's. Unset: code placed the fit's Claims.
+   * cv-draft skill, from a `--skeleton` draft), so it may cite any
+   * fact, not only its fit's. Unset: code placed the fit's evidence.
    */
   selection?: "agent";
   /**
@@ -153,127 +130,9 @@ export function cvDraftId(target: string): string {
   return `CV-${targetSlug(target)}`;
 }
 
-/** The job or setup a draft is for. */
-export function draftTarget(draft: Pick<CvDraft, "job" | "setup">): string {
-  return draft.setup || draft.job;
-}
+// ---------------------------------------------------------------- dates
 
-// ---------------------------------------------------------------- what a job CV may cite
-
-const PROFILE_TAGS = ["identity", "contact", "education", "language"];
-const ROLE_META = /^CLM-[A-Z0-9]+-(TITLE|DATES|LOCATION)-01$/;
-const RELOCATION = "CLM-PROFILE-RELOCATION-01";
-const IDENTITY_ORDER = ["NAME", "LOCATION", "CITIZENSHIP", "RELOCATION"];
 const MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-const tags = (c: Claim): string[] => c.role_tags ?? [];
-const hasTag = (c: Claim, tag: string): boolean => tags(c).includes(tag);
-const isProfile = (c: Claim): boolean => tags(c).some((t) => PROFILE_TAGS.includes(t));
-const isHeading = (c: Claim): boolean => ROLE_META.test(c.id) && !isProfile(c);
-const isSummaryClass = (c: Claim): boolean =>
-  c.id.startsWith("CLM-SUMMARY-") || c.id.startsWith("CLM-TENURE-") || (c.id.startsWith("CLM-PROFILE-") && !isProfile(c));
-const isSkill = (c: Claim): boolean => c.id.startsWith("CLM-SKILL-") || hasTag(c, "skill");
-const isBullet = (c: Claim): boolean => !c.id.startsWith("CLM-TENURE-") && !ROLE_META.test(c.id);
-
-/**
- * Claims a job CV may print, as Career Tracker decides it: public_cv, plus
- * application_only identity and contact Claims (not the company-fit CLM-APP-*).
- */
-export function cvEligible(bank: BankV2): Map<string, Claim> {
-  const out = new Map<string, Claim>();
-  for (const c of bank.claims()) {
-    const ok =
-      c.visibility === "public_cv" ||
-      (c.visibility === "application_only" && !c.id.startsWith("CLM-APP-") && (hasTag(c, "identity") || hasTag(c, "contact")));
-    if (ok) out.set(c.id, c);
-  }
-  return out;
-}
-
-/**
- * Claims a Summary line may cite whatever the fit picks: every CV-eligible
- * Claim with approved wordings, except the fixed profile parts (name, contact,
- * education, languages). The Summary sums up the whole career, so it may draw
- * on Summary and tenure Claims a requirement-by-requirement fit never matches;
- * the review judge checks each sentence against what it cites.
- */
-export function summaryCitable(bank: BankV2): Set<string> {
-  return new Set([...cvEligible(bank).values()].filter((c) => !isProfile(c) && wordingApproved(c)).map((c) => c.id));
-}
-
-/** What a line in `section` may cite: `allowed`, plus `summaryCitable` for a Summary line. */
-export function citableIn(section: string, allowed: Set<string>, summary: Set<string>): Set<string> {
-  return section === "summary" ? new Set([...allowed, ...summary]) : allowed;
-}
-
-function profileClaims(eligible: Map<string, Claim>, relocation: boolean): Claim[] {
-  return [...eligible.values()].filter((c) => isProfile(c) && (relocation || c.id !== RELOCATION));
-}
-
-/**
- * The lines under a CV's or letter's name: name first, then location,
- * citizenship, relocation (only when asked) and the contact lines.
- */
-export function headerLines(bank: BankV2, relocation: boolean): DraftLine[] {
-  const profile = profileClaims(cvEligible(bank), relocation);
-  const identityRank = (c: Claim) => {
-    const i = IDENTITY_ORDER.findIndex((t) => c.id.includes(`-${t}-`));
-    return i < 0 ? IDENTITY_ORDER.length : i;
-  };
-  const identity = profile
-    .filter((c) => hasTag(c, "identity"))
-    .sort((a, b) => identityRank(a) - identityRank(b) || a.id.localeCompare(b.id));
-  const contact = profile.filter((c) => hasTag(c, "contact")).sort((a, b) => a.id.localeCompare(b.id));
-  return [...identity, ...contact].map(line);
-}
-
-/** Roles, most recent first. */
-function rolesByStart(bank: BankV2): Role[] {
-  return [...bank.roles()].sort((a, b) => String(b.start).localeCompare(String(a.start)));
-}
-
-function roleOf(c: Claim, roles: Role[]): string | undefined {
-  const links = c.links ?? [];
-  return roles.find((r) => links.includes(r.id))?.id;
-}
-
-function headingClaims(eligible: Map<string, Claim>, roleId: string): Claim[] {
-  return [...eligible.values()].filter((c) => (c.links ?? []).includes(roleId) && isHeading(c)).sort((a, b) => a.id.localeCompare(b.id));
-}
-
-/**
- * Every Claim a draft for this fit may cite: the fixed parts (profile Claims
- * and each Role's heading Claims; relocation only when asked) and the fit's
- * Claims. Ids the bank no longer has as eligible are left out.
- */
-export function allowedClaims(bank: BankV2, fit: Fit, relocation: boolean): Set<string> {
-  return allowedFrom(bank, fitClaims(fit), relocation);
-}
-
-/**
- * What a draft the agent picked (`selection: "agent"`) may cite: every
- * CV-eligible Claim, the relocation line only when asked. Wording approval is
- * warned per line (`wording-not-approved`), as for a fit's Claims.
- */
-export function agentAllowed(bank: BankV2, relocation: boolean): Set<string> {
-  return allowedFrom(bank, [...cvEligible(bank).keys()].filter((id) => relocation || id !== RELOCATION), relocation);
-}
-
-/** The same for any Claim list: a job's fit Claims or a generic CV's setup Claims. */
-export function allowedFrom(bank: BankV2, claims: Iterable<string>, relocation: boolean): Set<string> {
-  const eligible = cvEligible(bank);
-  const out = new Set<string>();
-  for (const c of eligible.values()) if (isProfile(c) && (relocation || c.id !== RELOCATION)) out.add(c.id);
-  for (const r of bank.roles()) for (const c of headingClaims(eligible, r.id)) out.add(c.id);
-  for (const id of claims) if (eligible.has(id)) out.add(id);
-  return out;
-}
-
-// ---------------------------------------------------------------- building a draft
-
-export function claimText(c: Pick<Claim, "wording" | "statement">): string {
-  return c.wording?.[0] ?? c.statement;
-}
 
 export function formatRoleDate(value: string): string {
   if (value === "present") return "Present";
@@ -281,162 +140,10 @@ export function formatRoleDate(value: string): string {
   return m ? `${MONTHS[Number(m[2])]} ${m[1]}` : value;
 }
 
-type Placement = "header" | "summary" | "skills" | "role";
-
-function placement(c: Claim, roles: Role[]): Placement {
-  if (isProfile(c)) return "header";
-  if (isSummaryClass(c)) return "summary";
-  if (isSkill(c)) return "skills";
-  if (roleOf(c, roles) && isBullet(c)) return "role";
-  return "summary";
-}
-
-/** The fit's strong and partial lines, must-haves first, posting order inside. */
-function orderedLines(fit: Fit, requirements: JobRequirement[] | undefined): Fit["lines"] {
-  const need = new Map((requirements ?? []).map((r) => [r.id, r.need]));
-  const rank = (ref: string) => (need.get(ref) === "nice" ? 1 : 0);
-  return fit.lines.filter((l) => l.verdict !== "gap").sort((a, b) => rank(a.ref) - rank(b.ref));
-}
-
-const line = (c: Claim): DraftLine => ({ text: claimText(c), claims: [c.id] });
-
-export function buildDraft(options: {
-  bank: BankV2;
-  today: string;
-  relocation?: boolean;
-  headline?: string;
-  descriptor?: string;
-  /** Claims the user added on purpose: kept, and placed after the fit's or setup's. */
-  added?: string[];
-} & (
-  | { fit: Fit; requirements?: JobRequirement[] }
-  /** A generic CV (roadmap 1.7): its setup's Claims, in the setup's order. */
-  | { setup: { id: string; claims: string[] } }
-)): CvDraft {
-  const { bank, today } = options;
-  const relocation = options.relocation ?? false;
-  const eligible = cvEligible(bank);
-  const roles = rolesByStart(bank);
-
-  const added = [...new Set(options.added ?? [])];
-  const ordered = [
-    ...("fit" in options ? orderedLines(options.fit, options.requirements).flatMap((l) => l.claims) : options.setup.claims),
-    ...added,
-  ];
-  const placed: Record<Placement, string[]> = { header: [], summary: [], skills: [], role: [] };
-  for (const id of ordered) {
-    const c = eligible.get(id);
-    if (!c) continue;
-    const where = placement(c, roles);
-    if (!placed[where].includes(id)) placed[where].push(id);
-  }
-  const get = (id: string) => eligible.get(id)!;
-
-  const profile = profileClaims(eligible, relocation);
-  const byId = (a: Claim, b: Claim) => a.id.localeCompare(b.id);
-  const education = profile.filter((c) => hasTag(c, "education")).sort(byId);
-  const languages = profile.filter((c) => hasTag(c, "language")).sort(byId);
-
-  const perRole = new Map<string, Claim[]>();
-  const summary = placed.summary.map(get);
-  for (const id of placed.role) {
-    const c = get(id);
-    const role = roleOf(c, roles)!;
-    perRole.set(role, [...(perRole.get(role) ?? []), c]);
-  }
-  // Only the Summary Claims the fit or setup picks; a job CV's Summary is written by the summary writer (the CV app's summary.ts).
-  const summaryClaims = summary;
-
-  const draftRoles: DraftRole[] = [];
-  for (const r of roles) {
-    const heading = headingClaims(eligible, r.id);
-    const bullets = (perRole.get(r.id) ?? []).filter(isBullet);
-    if (!heading.length && !bullets.length) continue;
-    draftRoles.push({
-      role: r.id,
-      heading: `${r.employer} — ${r.title}`,
-      dates: `${formatRoleDate(String(r.start))}–${formatRoleDate(String(r.end))}`,
-      claims: heading.map((c) => c.id),
-      bullets: bullets.map(line),
-    });
-  }
-
-  const target = "fit" in options ? options.fit.job : options.setup.id;
-  return {
-    id: cvDraftId(target),
-    job: "fit" in options ? options.fit.job : "",
-    setup: "fit" in options ? "" : options.setup.id,
-    fit: "fit" in options ? options.fit.checked : "",
-    ...(added.length ? { added } : {}),
-    headline: options.headline ?? "",
-    descriptor: options.descriptor ?? "",
-    relocation,
-    revision: 1,
-    created: today,
-    edited: today,
-    header: headerLines(bank, relocation),
-    summary: summaryClaims.map(line),
-    skills: placed.skills.map(get).map(line),
-    roles: draftRoles,
-    education: education.map(line),
-    languages: languages.map(line),
-  };
-}
-
-/**
- * A job CV's skeleton for the agent to fill (the cv-draft skill): the fixed
- * parts only (header, education, languages, every Role's heading and dates),
- * no Summary, skills or bullets. Marked `selection: "agent"`.
- */
-export function skeletonDraft(options: { bank: BankV2; fit: Fit; today: string; relocation?: boolean; headline?: string; descriptor?: string }): CvDraft {
-  const { fit, ...rest } = options;
-  return { ...buildDraft({ ...rest, fit: { ...fit, lines: [] } }), selection: "agent" };
-}
-
-/**
- * Claims a saved draft cites that it may keep citing although `allowed` lacks
- * them: still CV-eligible in the bank (a Claim gone from the bank or hidden is
- * never kept). A Summary citation the Summary rule allows (`summaryCitable`)
- * keeps nothing: it would let other lines cite that Claim too.
- */
-export function keptClaims(draft: CvDraft, bank: BankV2, allowed: Set<string>): Set<string> {
-  const eligible = cvEligible(bank);
-  const summary = summaryCitable(bank);
-  const inSummary = new Set(draft.summary.flatMap((l) => l.claims));
-  const elsewhere = new Set(draftClaims({ ...draft, summary: [] }));
-  return new Set(
-    draftClaims(draft).filter((id) => !allowed.has(id) && eligible.has(id) && (elsewhere.has(id) || (inSummary.has(id) && !summary.has(id)))),
-  );
-}
-
-/** Every id a draft cites, Role ids excluded. */
-export function draftClaims(draft: CvDraft): string[] {
-  const ids = [
-    ...LINE_SECTIONS.flatMap((s) => draft[s].flatMap((l) => l.claims)),
-    ...draft.roles.flatMap((r) => [...r.claims, ...r.bullets.flatMap((l) => l.claims)]),
-    ...(draft.projects ?? []).flatMap((p) => p.bullets.flatMap((l) => l.claims)),
-  ];
-  return [...new Set(ids)];
-}
-
 // ---------------------------------------------------------------- checks while editing
 
-export type DraftIssueCode =
-  /** Cites a Claim the job's fit does not allow (error: saving is refused). */
-  | "not-allowed"
-  /**
-   * Cites a Claim the saved draft already cited that the job's fit no longer
-   * picks (warning: saving keeps it; the review flags it until it is added or deleted).
-   */
-  | "not-in-fit"
-  /** The line cites no Claim (warning). */
-  | "no-claim"
-  /** A project line cites a Claim of a Role: it belongs under that Role (warning). */
-  | "project-role"
-  /** A cited Claim's wordings are not approved, or changed since (warning, as the commit hook). */
-  | "wording-not-approved"
-  /** The text is none of its Claim's approved wordings: your wording, for review (note). */
-  | "edited";
+/** `not-in-fit`: the current selection does not allow a citation. `not-allowed`: any other finding. */
+export type DraftIssueCode = "not-allowed" | "not-in-fit";
 
 export type DraftIssue = {
   code: DraftIssueCode;
@@ -447,87 +154,7 @@ export type DraftIssue = {
   claims?: string[];
 };
 
-const norm = (s: string) => s.replace(/\s+/g, " ").trim();
-
-export function wordingApproved(c: Claim): boolean {
-  return !!c.approved && c.approved === approvalHash(c.statement, c.wording ?? []);
-}
-
-/**
- * What a draft's lines cite, checked against the fit and the bank. Code never
- * judges wording itself: a line in your own words is only noted, for review.
- * `kept`: Claims the saved draft already cites (`keptClaims`); outside `allowed`
- * they are a warning, not an error, so a new fit can't make the draft unsavable.
- */
-export function checkDraft(draft: CvDraft, bank: BankV2, allowed: Set<string>, kept: Set<string> = new Set()): DraftIssue[] {
-  const eligible = cvEligible(bank);
-  const issues: DraftIssue[] = [];
-  const summary = summaryCitable(bank);
-  const checkLine = (at: string, l: DraftLine, owned = true) => {
-    const may = citableIn(at.split(".")[0]!, allowed, summary);
-    const outside = l.claims.filter((id) => !may.has(id));
-    const keep = outside.filter((id) => kept.has(id));
-    const bad = outside.filter((id) => !kept.has(id));
-    if (bad.length)
-      issues.push({ code: "not-allowed", level: "error", at, claims: bad, message: `Not a Claim this job's fit allows: ${bad.join(", ")}.` });
-    if (keep.length)
-      issues.push({
-        code: "not-in-fit",
-        level: "warning",
-        at,
-        claims: keep,
-        message: `The latest fit no longer picks ${keep.join(", ")}; the draft keeps it. Add it to this CV on purpose (claim add) or delete the line: the review flags it until then.`,
-      });
-    if (!l.claims.length) issues.push({ code: "no-claim", level: "warning", at, message: "This line cites no Claim." });
-    const cited = l.claims.map((id) => eligible.get(id)).filter((c): c is Claim => !!c);
-    const unapproved = cited.filter((c) => !wordingApproved(c)).map((c) => c.id);
-    if (unapproved.length)
-      issues.push({
-        code: "wording-not-approved",
-        level: "warning",
-        at,
-        claims: unapproved,
-        message: `Wording not approved (or changed since): ${unapproved.join(", ")}. Use the bank-wording skill, then bank approve.`,
-      });
-    // A Claim with no wordings prints its statement; the missing approval is warned above.
-    const printable = (c: Claim) => (c.wording?.length ? c.wording : [c.statement]).map(norm);
-    if (owned && cited.length && !cited.some((c) => printable(c).includes(norm(l.text))))
-      issues.push({ code: "edited", level: "note", at, message: "Your own wording, not an approved one: review checks it (roadmap 1.5)." });
-  };
-  for (const s of LINE_SECTIONS) draft[s].forEach((l, i) => checkLine(`${s}.${i}`, l));
-  for (const r of draft.roles) {
-    // The heading text comes from the Role, not a wording.
-    checkLine(`role.${r.role}`, { text: r.heading, claims: r.claims }, false);
-    r.bullets.forEach((l, i) => checkLine(`role.${r.role}.${i}`, l));
-  }
-  const roles = [...bank.roles()];
-  (draft.projects ?? []).forEach((p, n) =>
-    p.bullets.forEach((l, i) => {
-      const at = `project.${n}.${i}`;
-      checkLine(at, l);
-      const owned = l.claims.filter((id) => {
-        const c = eligible.get(id);
-        return c && !isProfile(c) && roleOf(c, roles);
-      });
-      if (owned.length)
-        issues.push({
-          code: "project-role",
-          level: "warning",
-          at,
-          claims: owned,
-          message: `${owned.join(", ")} belong${owned.length === 1 ? "s" : ""} to a Role: put the line under that Role, not in Projects.`,
-        });
-    }),
-  );
-  return issues;
-}
-
 // ---------------------------------------------------------------- printed parts
-
-/** A project's heading as printed: `name (dates)`, or the name alone. */
-export function projectHeading(p: Pick<DraftProject, "name" | "dates">): string {
-  return p.dates ? `${p.name} (${p.dates})` : p.name;
-}
 
 const years = (dates: string) => dates.replace(/(?:[A-Z][a-z]+ )?(\d{4})/g, "$1");
 
@@ -659,58 +286,4 @@ export function markdownToDraft(meta: Omit<CvDraft, LineSection | "roles">, body
     draft[section].push(l);
   }
   return draft;
-}
-
-const CV_ORDER = ["job", "setup", "fit", "selection", "added", "condensed", "relocation", "headline", "descriptor", "revision", "created", "edited"] as const;
-
-export function draftToEntity(draft: CvDraft): EntityFile {
-  const fields: Fields = {};
-  // A job CV has no setup and a generic CV no job or fit; empty fields are left out.
-  if (draft.job) fields.job = draft.job;
-  if (draft.setup) fields.setup = draft.setup;
-  if (draft.fit) fields.fit = draft.fit;
-  if (draft.selection) fields.selection = draft.selection;
-  if (draft.added?.length) fields.added = draft.added;
-  if (draft.condensed?.length) fields.condensed = draft.condensed;
-  fields.relocation = String(draft.relocation);
-  if (draft.headline) fields.headline = draft.headline;
-  if (draft.descriptor) fields.descriptor = draft.descriptor;
-  Object.assign(fields, { revision: String(draft.revision), created: draft.created, edited: draft.edited });
-  return { id: draft.id, kind: "cv", fields, body: draftToMarkdown(draft) };
-}
-
-export function entityToDraft(entity: EntityFile): CvDraft {
-  const f = entity.fields;
-  return markdownToDraft(
-    {
-      id: entity.id,
-      job: fieldText(f.job),
-      setup: fieldText(f.setup),
-      fit: fieldText(f.fit),
-      ...(fieldText(f.selection) === "agent" ? { selection: "agent" as const } : {}),
-      ...(fieldList(f.added).length ? { added: fieldList(f.added) } : {}),
-      ...(fieldList(f.condensed).length ? { condensed: fieldList(f.condensed) } : {}),
-      headline: fieldText(f.headline),
-      descriptor: fieldText(f.descriptor),
-      relocation: fieldText(f.relocation) === "true",
-      revision: Number(fieldText(f.revision)) || 1,
-      created: fieldText(f.created),
-      edited: fieldText(f.edited),
-    },
-    entity.body,
-  );
-}
-
-export function readDraft(target: string, dir: string = cvsDir()): CvDraft | undefined {
-  const path = join(dir, `${cvDraftId(target)}.md`);
-  if (!existsSync(path)) return undefined;
-  const entity = parseEntityFile(readFileSync(path, "utf8"));
-  return entity.kind === "cv" ? entityToDraft(entity) : undefined;
-}
-
-export function writeDraft(draft: CvDraft, dir: string = cvsDir()): string {
-  mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${draft.id}.md`);
-  writeFileSync(path, serializeEntity(draftToEntity(draft), { fieldOrder: CV_ORDER }));
-  return path;
 }

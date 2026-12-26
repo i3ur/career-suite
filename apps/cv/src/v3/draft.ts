@@ -6,18 +6,18 @@ import type { DraftDeps } from "../draft.ts";
 import type { DraftClaim, DraftView } from "../view.ts";
 import { catalog, type Fact } from "./evidence.ts";
 import { activeWordings, fits, setupFor, type Wording } from "./material.ts";
-import { bankV3, children, citationKey, digest, keyCitation, locations, plainLine, read, validTarget, write } from "./store.ts";
+import { children, citationKey, digest, keyCitation, locations, plainLine, read, validTarget, write } from "./store.ts";
 
 type Bank = v3.Snapshot;
-export type Source = ReturnType<typeof draftSourceV3>;
+export type Source = ReturnType<typeof draftSource>;
 const relocation = "Open to relocation";
 const relocationIntent = /\b(?:open|willing|available) to (?:relocat(?:e|ion)|move)\b/i;
 
-export function draftSourceV3(target: string, deps: DraftDeps, bank: Bank, fresh = false) {
+export function draftSource(target: string, deps: DraftDeps, bank: Bank, fresh = false) {
   validTarget(target);
   if (isSetupId(target)) {
     const setup = setupFor(target, deps);
-    if (!setup) throw new GapError("No matching v3 Setup. Save a Setup for this generic target first.", 404);
+    if (!setup) throw new GapError("No matching Setup. Save a Setup for this generic target first.", 404);
     return { setup, title: setup.title };
   }
   const job = readJob(target, deps.jobsDir());
@@ -75,7 +75,7 @@ function roleFor(wording: Wording, facts: Map<string, Fact>) {
 }
 
 export function plan(target: string, draft: CvDraft, bank: Bank, deps: DraftDeps) {
-  const source = draftSourceV3(target, deps, bank);
+  const source = draftSource(target, deps, bank);
   const facts = catalog(bank);
   const active = activeWordings(bank, deps);
   const wordings = active.filter(w => fits(w, !source.setup));
@@ -133,9 +133,14 @@ export function exactWording(line: DraftLine, wordings: Wording[]) {
   return wordings.find(w => w.text === line.text && digest(w.citations.map(citationKey).sort()) === digest(keys));
 }
 
-export function allowedLine(line: Line, p: Plan) {
+/** The citations of a line that its section does not allow. The Summary may use more facts than the other lines. */
+function notAllowed(line: Line, p: Plan) {
   const allowed = ["summary", "headline", "descriptor"].includes(line.section) ? p.summary : p.allowed;
-  return line.claims.every(key => allowed.has(key));
+  return line.claims.filter(key => !allowed.has(key));
+}
+
+export function allowedLine(line: Line, p: Plan) {
+  return !notAllowed(line, p).length;
 }
 
 function matches(line: Line, facts: Fact[]) {
@@ -221,9 +226,9 @@ export function revisionToken(draft: CvDraft, deps: DraftDeps) {
 
 export function build(target: string, body: { skeleton?: unknown; relocation?: unknown; replace?: unknown; revision?: unknown },
   bank: Bank, deps: DraftDeps) {
-  const source = draftSourceV3(target, deps, bank, true);
+  const source = draftSource(target, deps, bank, true);
   const saved = loadSaved(target, deps);
-  if (saved && body.replace !== true) throw new GapError("This target already has a v3 Draft.", 409);
+  if (saved && body.replace !== true) throw new GapError("This target already has a Draft. Replace it only to lose your edits.", 409);
   if (saved) assertRevision(target, saved, body, deps);
   const today = deps.today();
   const past = children(locations(deps).revisions(target)).filter(e => e.isDirectory() && /^\d+$/.test(e.name)).map(e => Number(e.name));
@@ -336,7 +341,7 @@ export function save(target: string, body: { revision?: unknown; revisionToken?:
 
 export function requireDraft(target: string, deps: DraftDeps) {
   const draft = loadSaved(target, deps);
-  if (!draft) throw new GapError("This target has no v3 Draft yet.", 404);
+  if (!draft) throw new GapError("This target has no Draft yet.", 404);
   return draft;
 }
 
@@ -346,38 +351,41 @@ export function changeCitation(target: string, key: unknown, body: { revision?: 
   keyCitation(key);
   const draft = requireDraft(target, deps);
   assertRevision(target, draft, body, deps);
-  if (draft.selection === "agent") throw new GapError("Agent selection already covers all eligible evidence.", 400);
+  if (draft.selection === "agent") throw new GapError("Agent selection already covers the whole bank.", 400);
   const p = plan(target, draft, bank, deps);
   if (adding && (!p.facts.has(key) || !p.wordings.some(w => w.citations.some(c => citationKey(c) === key)) && !p.summary.has(key)))
-    throw new GapError("Choose eligible evidence backed by a current Wording or context field.", 400);
+    throw new GapError("Choose evidence backed by a current Wording or context field.", 400);
   const added = new Set(draft.added ?? []);
   adding ? added.add(key) : added.delete(key);
-  write(locations(deps).draft(target), { ...draft, added: [...added], revision: draft.revision + 1, edited: deps.today() }, { previous: draft });
+  const next: CvDraft = { ...draft, added: [...added], revision: draft.revision + 1, edited: deps.today() };
+  write(locations(deps).draft(target), next, { previous: draft });
+  return next;
 }
 
 export function viewBase(target: string, draft: CvDraft, bank: Bank, deps: DraftDeps) {
   const p = plan(target, draft, bank, deps);
-  const used = new Set(allLines(draft).flatMap(l => l.claims));
+  const lines = allLines(draft);
+  const used = new Set(lines.flatMap(l => l.claims));
+  const kept = new Set(lines.flatMap(l => notAllowed(l, p)));
   const claims: Record<string, DraftClaim> = {};
   const addable: DraftView["addable"] = [];
   for (const [id, fact] of p.facts) {
     const wordings = p.wordings.filter(w => w.citations.some(c => citationKey(c) === id));
     const allowed = p.allowed.has(id);
     const summary = p.summary.has(id);
-    if (!allowed && !used.has(id) && !summary) {
-      if (wordings.length) addable.push({ id, text: String(fact.value) });
-      continue;
-    }
+    // Facts the Summary may use still have to be added before another line can cite them.
+    if (!allowed && !kept.has(id) && wordings.length) addable.push({ id, text: String(fact.value) });
+    if (!allowed && !used.has(id) && !summary) continue;
     claims[id] = { id, citation: fact.citation, text: String(fact.value), allowed, wordings: wordings.map(w => w.text),
       approved: !!wordings.length, ...(summary && { summary: true }),
-      ...(draft.added?.includes(id) && { added: true }), ...(!allowed && !summary && { kept: true }) };
+      ...(draft.added?.includes(id) && { added: true }), ...(!allowed && kept.has(id) && { kept: true }) };
   }
   for (const id of used) if (!claims[id]) claims[id] = { id, text: "", wordings: [], approved: false, allowed: false, missing: true };
   const issues: DraftIssue[] = check(draft, p, bank).map(f => ({ ...f, code: f.code === "not-in-fit" ? "not-in-fit" : "not-allowed", level: "warning" }));
   const availableWordings = p.wordings.map(w => ({ id: w.id, text: w.text, claims: w.citations.map(citationKey),
     section: w.section, role: roleFor(w, p.facts), project: w.project }));
   return {
-    v3: true, draft, issues, claims, revisionToken: revisionToken(draft, deps), title: p.source.title, fitChecked: p.source.fit?.checked ?? "",
+    draft, issues, claims, revisionToken: revisionToken(draft, deps), title: p.source.title, fitChecked: p.source.fit?.checked ?? "",
     ...(draft.condensed?.length && { earlier: earlierRolesText(draft) }),
     unused: draft.selection === "agent" ? [] : [...p.allowed].filter(k => !used.has(k) && claims[k]),
     addable, availableWordings,
@@ -385,5 +393,7 @@ export function viewBase(target: string, draft: CvDraft, bank: Bank, deps: Draft
 }
 
 export function ensureSameDraft(target: string, before: CvDraft | undefined, deps: DraftDeps) {
-  if (digest(loadSaved(target, deps)) !== digest(before) || !bankV3(deps)) throw new GapError("The Draft or bank selection changed. Retry.", 409);
+  if (digest(loadSaved(target, deps)) !== digest(before)) throw new GapError("The Draft changed. Retry.", 409);
+  // A bank that was moved or broken meanwhile stops the save here.
+  deps.readBank();
 }

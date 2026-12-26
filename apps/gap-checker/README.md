@@ -6,6 +6,8 @@ This is the page (React, served by the home screen at `/gap`) and the eval. The 
 
 ## Goal
 
+This is the direction, not what runs today: today the bank goes to the model whole, in one prompt, on your own computer. See [Run](#run).
+
 A real, deployed LLM product with real users and measured quality:
 
 - RAG over the user's evidence (pgvector)
@@ -45,7 +47,7 @@ The service runs in one of two modes (`GAP_MODE`, set where the service runs):
 
 Both use the same prompt, schema and citation check.
 
-Models: **Sonnet 5.5** (default) or **Opus 5.5**, both at medium effort. The page has a picker to switch per report. On one posting Sonnet took about 17 s and Opus about 50 s; Opus split the posting into more requirements (15 vs 10).
+Models: **Opus 5.5** (default) or **Sonnet 5.5**, both at medium effort. The page has a picker to switch per report, and `GAP_MODEL` sets the default. On one posting Sonnet took about 17 s and Opus about 50 s; Opus split the posting into more requirements (15 vs 10).
 
 **Posting URLs.** Paste a bare URL and the service fetches it: schema.org `JobPosting` JSON-LD first (Microsoft, Workday, Ashby, Teamtailor embed it even though their pages render in the browser), otherwise the page's visible text (Greenhouse, Amazon). Private and local addresses are refused, redirects are checked hop by hop, and pages are capped at 3 MB. If the text is not one job posting (a job list after a closed role, an error page), the model says so and the app returns an error instead of a report. The page shows what was read.
 
@@ -62,8 +64,8 @@ npm run gap-checker:eval -- --resume eval/local/runs/<run>  # re-score; only mis
 
 Runs each posting in the config through the service, the same path the page takes (local mode, so no API cost), then scores it:
 
-- **invented**: cited IDs not in the bank (the citation check), and **→gap**: strong/partial lines left with no valid claim.
-- **faithful**: an Opus 5.5 judge reads each line's reasoning against the bank and the records it cites, and flags added or uncited facts, stronger verbs, dropped hedges, work shown as current at a role that has ended, and verdicts stronger than the evidence (rules from the bank's generation policy). Each line gets a verdict and a short note for spot-checks.
+- **invented**: cited evidence labels that don't exist (the citation check), and **→gap**: strong/partial lines left with no valid evidence.
+- **faithful**: an Opus 5.5 judge reads each line's reasoning against the bank and the records it cites, and flags added or uncited facts, stronger verbs, dropped hedges, work shown as current at a role that has ended, and verdicts stronger than the evidence. Each line gets a verdict and a short note for spot-checks.
 - **recall**: share of hand-labelled requirements the report found, matched by an Opus 5.5 judge.
 - time and tokens per report.
 
@@ -99,7 +101,7 @@ After the fix the run-to-run spread (3–4 points) is much smaller than the gap 
 
 ### Results after the move to the service (2026-11-17)
 
-Same 12 postings and labels, one run per model, through the Gap Checker service on the Bank v2 bank (178 public_cv Claims with their Roles, no Guardrails). The judge's guardrail check became a check that work at an ended Role isn't shown as current; it flagged nothing.
+Same 12 postings and labels, one run per model, through the Gap Checker service on the bank as it was then (178 Claims with their Roles, no Guardrails). The judge's guardrail check became a check that work at an ended Role isn't shown as current; it flagged nothing.
 
 | | Sonnet 5.5 | Opus 5.5 |
 |---|---|---|
@@ -115,4 +117,4 @@ Both match or beat the October range. Sonnet failed the CLI's JSON-schema check 
 
 Caveats: the judge is Opus 5.5, which may favour Opus output; recall is near 100% for both, so these labels don't separate the models; 12 postings and 5 labelled ones are a small set.
 
-The service reads a Bank v2 evidence bank (outside this repo): the public_cv Claims with their wordings, and the Roles they belong to with dates (Bank v2 has no Guardrails; a Role's end date says what is current), sent in one cached prompt. Every cited ID is checked against the bank after generation; unknown IDs are removed and reported, and a match left with no valid claim becomes a gap.
+These runs used the bank format of that time. Today the service reads every current fact in the bank, with its context and dates, in one cached prompt. Every cited label is checked after generation: unknown ones are removed and reported, and a match left with no valid evidence becomes a gap.

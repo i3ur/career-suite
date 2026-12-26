@@ -8,6 +8,7 @@ How the repo is built, how to work on it, and how personal data stays out of it.
 | --- | --- |
 | [home/](home/README.md) | The home page that `npm start` opens. It links every app. |
 | [apps/applications/](apps/applications/README.md) | Applications: saved jobs, stages, sent CVs, interview prep, outcome report. |
+| [apps/chrome-extension/](apps/chrome-extension/) | Toolbar button that opens or starts the home page. |
 | [apps/cv/](apps/cv/README.md) | CV: JDs, fit, CV drafts. How a CV is made, step by step. |
 | [apps/evidence-bank/](apps/evidence-bank/) | The Evidence Bank page. |
 | [apps/gap-checker/](apps/gap-checker/README.md) | Gap Checker page (at `/gap` on the home screen) and its eval, on top of the Gap Checker service. |
@@ -37,19 +38,21 @@ TypeScript runs directly with `tsx` and `vitest`. There is no build step.
 npm run check
 ```
 
-This runs the typecheck, the tests, and the Python tests of the renderer.
+This runs the typecheck, the tests, and the Python tests of the renderer. After a change to the bank's schemas, also run `npm run schemas`.
+
+In Claude Code, two hooks (`.claude/settings.json`) add to a session. One blocks Edit and Write on CV files in the data folder. The other keeps a session on its goal when it has one in `.goals/` (local, never commit it): a second model checks each answer against it.
 
 ## Keeping personal data out
 
 This repo is public. Your data lives in a data folder outside it: keep that folder in its own private git repo, or in no repo. Never put it inside this one.
 
-`npm install` turns on git hooks that keep personal data out of commits. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run it before every commit. Tests use a synthetic bank, never your data.
+`npm install` turns on git hooks that keep personal data out of commits. They read your name, contacts and employers from your bank, plus any extra words in `<data folder>/public-guard.txt` (one per line, `!word` to allow one). The list itself never enters the repo. `npm run guard -- history` scans every commit the same way. There is no CI, so run `npm run check` before every commit. Tests use a synthetic bank, never your data.
 
-GitHub issues are public too: write them without data from your bank or job search.
+GitHub issues are public: write them without data from your bank or job search.
 
 ## Docs
 
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses.
 - [docs/adr/](docs/adr/): design decisions and why.
 - [AGENTS.md](AGENTS.md): rules for AI agents that change this repo.
-- Issues and the roadmap: [GitHub issues](../../issues), map in [#29](../../issues/29).
+- Issues and the roadmap: Linear, for the maintainer. What comes next is in the [README](README.md#whats-next). To report a problem or suggest something, [open a GitHub issue](../../issues).

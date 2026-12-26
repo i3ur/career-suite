@@ -1,4 +1,4 @@
-import { cpSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fitId, requirementDigest, v3, writeFit, writeJob, type Job } from "@career/core";
 import { digest, evaluationBank } from "@career/gap-checker";
@@ -7,7 +7,6 @@ import { backlogItems, postingDate, selectBacklog, type BacklogItem } from "../s
 import { readTracker, type TrackerRow } from "../src/tracker.ts";
 import { scan, setFields, tempData, write } from "./helpers.ts";
 
-const BANK = join(import.meta.dirname, "../../../packages/core/test/fixtures/sample-bank-v3");
 const DAY = "2026-10-10";
 
 function files(root: string): Record<string, string> {
@@ -17,8 +16,7 @@ function files(root: string): Record<string, string> {
 
 describe("backlog summary", () => {
   function setup() {
-    const { root, apps, bank } = tempData();
-    cpSync(BANK, bank, { recursive: true });
+    const { root, apps, bank } = tempData({ withBank: true });
     const jd = (role: string, facts: string, url = `https://jobs.acme.example/${role.split(" ")[0]!.toLowerCase()}`) =>
       write(join(apps, `acme/job/${role} at Acme.md`), `${role}\n\n${url}\n\n${facts}\n\n## Tasks\n\nPosted: 2020-01-01\n`);
     const check = (key: string, verdict: "strong" | "gap", options: { stale?: boolean; url?: string; title?: string } = {}) => {
@@ -31,7 +29,7 @@ describe("backlog summary", () => {
       writeFit({
         id: fitId(job.id), job: job.id, checked: "2026-10-02", summary: "Fine",
         input: { requirements: requirementDigest(job), evidence: options.stale ? "old" : evidence },
-        lines: [{ ref: "R1", verdict, claims: [], citations: [], reasoning: "Because." }],
+        lines: [{ ref: "R1", verdict, citations: [], reasoning: "Because." }],
       }, join(root, "fits", "v3"));
     };
     const items = () => {
