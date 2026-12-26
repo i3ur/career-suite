@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { formatJobs, checkSavedJob, listGaps, listJobs, saveJobPosting, setRequirements, showJob } from "./jobs.ts";
+import { contextLines } from "./context.ts";
+import { formatJobs, checkSavedJob, listGaps, listJobs, refreshContext, saveJobPosting, setRequirements, showJob } from "./jobs.ts";
 import { PostingError } from "./posting.ts";
 import { GapError } from "./service.ts";
 
@@ -13,6 +14,7 @@ const USAGE = `Usage:
   npm run jobs -- check <JOB-id> [--model claude-opus-5-5 | claude-sonnet-5-5]
   npm run jobs -- show <JOB-id>                       requirements and the latest fit, no model call
   npm run jobs -- requirements <JOB-id> --set <FILE>  replace the requirement list (JSON array of {id?, requirement, need?})
+  npm run jobs -- context <JOB-id> [--model M]        read duties, stacks and interview steps again; requirements and fit stay
   npm run jobs -- list            saved jobs
   npm run jobs -- fmt             rewrite every job file in today's layout (original posting, then requirements found)
   npm run jobs -- gaps [JOB-id]   open gaps, all or one job's
@@ -60,11 +62,7 @@ async function main(argv: string[]): Promise<void> {
     console.log(`${result.report.requirements.length} requirements; ${written.length} gaps written, ${removed.length} closed by the bank, ${kept.length} closed by you kept.`);
     for (const gap of written) console.log(`  ${gap.verdict === "gap" ? "gap    " : "partial"}  ${gap.need}  ${gap.requirement}`);
     for (const id of removed) console.log(`  removed  ${id}`);
-    const { context } = result.report;
-    for (const kind of ["duty", "stack"] as const) {
-      const items = context.filter((c) => c.kind === kind).map((c) => c.item);
-      if (items.length) console.log(`Context, not rated (${kind === "duty" ? "duties" : "stack"}): ${items.join("; ")}`);
-    }
+    for (const line of contextLines(result.job)) console.log(line);
     console.log(`Fit matrix: fits/v3/${result.fit.id}.json`);
     return;
   }
@@ -81,6 +79,15 @@ async function main(argv: string[]): Promise<void> {
       const verdict = lines.get(r.id)?.verdict ?? "-";
       console.log(`  ${r.id.padEnd(4)} ${r.need.padEnd(4)} ${verdict.padEnd(7)} ${r.requirement}`);
     }
+    for (const line of contextLines(job)) console.log(line);
+    return;
+  }
+
+  if (command === "context" && rest.length === 1) {
+    const { posting: _posting, ...job } = await refreshContext({ job: rest[0], model: values.model });
+    if (json) return print({ job });
+    console.log(`${job.id}: context saved; requirements and fit unchanged.`);
+    for (const line of contextLines(job)) console.log(line);
     return;
   }
 

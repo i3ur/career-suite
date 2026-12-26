@@ -8,7 +8,7 @@ import { fixedPrompt, instructions } from "../src/report.ts";
 // A change to rules.md fails here on purpose:
 // check a few saved jobs again and compare their fits, run Gap Checker's eval
 // (`npm run gap-checker:eval`), then put the new hash here.
-const SYSTEM_PROMPT_SHA256 = "0bfa727b8ee52186238df5f43dd50b458ad4e3d428b7e43413cff57c248bbe7c";
+const SYSTEM_PROMPT_SHA256 = "37899291e830bf3a1911092651213db2e4e80c46895e1062833c7d4b7c4d791d";
 const FIXED_PROMPT_SHA256 = "94b99aadf8039bc3378a67eaeab98431a548b4cd9ca420a098470fb33c256d68";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");

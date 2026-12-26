@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { checkCitations } from "../src/citations.ts";
-import { checkSavedJob, formatJobs, guessTitle, saveJobPosting, setRequirements, showJob, type JobDeps } from "../src/jobs.ts";
+import { checkSavedJob, formatJobs, guessTitle, refreshContext, saveJobPosting, setRequirements, showJob, type JobDeps } from "../src/jobs.ts";
 import type { FixedRequirement } from "../src/report.ts";
-import { readFit, readJob } from "@career/core";
+import { readFit, readJob, writeJob } from "@career/core";
 import { createGapServer } from "../src/server.ts";
 import { GO_BANK as bank } from "./helpers.ts";
 
@@ -41,13 +41,16 @@ function deps(): JobDeps & { postings: string[]; fixed: (FixedRequirement[] | un
     jobsDir: () => join(root, "jobs"),
     gapsDir: () => join(root, "gaps"),
     fitsDir: () => join(root, "fits"),
+    readContext: async () => ({ postingFound: true, context: [...CONTEXT] }),
     today: () => "2026-11-17",
   };
 }
 
 const CONTEXT = [
   { item: "Run the API", kind: "duty" as const },
-  { item: "Postgres", kind: "stack" as const },
+  { item: "Postgres", kind: "role-stack" as const },
+  { item: "Rails", kind: "company-stack" as const },
+  { item: "Recruiter call", kind: "interview" as const },
 ];
 
 test("guessTitle: fetched title, else the first line", () => {
@@ -75,7 +78,7 @@ describe("saved jobs", () => {
     ]);
 
     // ...and saved its context with it.
-    expect(readJob(saved.job.id, d.jobsDir())).toMatchObject({ duties: ["Run the API"], stack: ["Postgres"] });
+    expect(readJob(saved.job.id, d.jobsDir())).toMatchObject({ duties: ["Run the API"], roleStack: ["Postgres"], companyStack: ["Rails"], interview: ["Recruiter call"] });
 
     // The second check rates that list: same ids, nothing removed, the saved context returned.
     const again = await checkSavedJob({ job: saved.job.id }, d);
@@ -115,6 +118,52 @@ describe("saved jobs", () => {
     [{ job: "JOB-MISSING", model: "gpt" }, 400],
   ])("bad check request %#", async (request, status) => {
     await expect(checkSavedJob(request, deps())).rejects.toMatchObject({ status });
+  });
+});
+
+describe("context", () => {
+  test("refresh replaces an older job's one stack; requirements, fit and gaps stay", async () => {
+    const d = deps();
+    const { job } = await saveJobPosting({ posting: "https://jobs.example/42", company: "Acme" }, d);
+    await expect(refreshContext({ job: job.id }, d)).rejects.toMatchObject({ status: 409 });
+    const { job: checked } = await checkSavedJob({ job: job.id }, d);
+    const { roleStack: _r, companyStack: _c, interview: _i, ...rest } = checked;
+    writeJob({ ...rest, stack: ["Postgres", "Rails"] }, d.jobsDir());
+    // An older job keeps its mixed list until it is read again.
+    expect((await checkSavedJob({ job: job.id }, d)).report.context).toEqual([{ item: "Run the API", kind: "duty" }, { item: "Postgres", kind: "stack" }, { item: "Rails", kind: "stack" }]);
+    const before = showJob(job.id, d);
+
+    await refreshContext({ job: job.id }, d);
+    const after = showJob(job.id, d);
+    expect(after.job).toMatchObject({ duties: ["Run the API"], roleStack: ["Postgres"], companyStack: ["Rails"], interview: ["Recruiter call"] });
+    expect(after.job.stack).toBeUndefined();
+    expect(after.job.requirements).toEqual(before.job.requirements);
+    expect(after.fit).toEqual(before.fit);
+    expect(after.fit?.stale).toBe(false);
+  });
+
+  test("no interview step is saved as not described; text that is no posting changes nothing", async () => {
+    const d = deps();
+    const { job } = await saveJobPosting({ posting: "https://jobs.example/42" }, d);
+    await checkSavedJob({ job: job.id }, d);
+    const file = join(d.jobsDir(), `${job.id}.md`);
+    const before = readFileSync(file, "utf8");
+    await expect(refreshContext({ job: job.id }, { ...d, readContext: async () => ({ postingFound: false, context: [] }) })).rejects.toMatchObject({ status: 422 });
+    expect(readFileSync(file, "utf8")).toBe(before);
+    await refreshContext({ job: job.id }, { ...d, readContext: async () => ({ postingFound: true, context: [] }) });
+    expect(showJob(job.id, d).job.interview).toEqual([]);
+  });
+
+  test("a job edited during the read is not overwritten", async () => {
+    const d = deps();
+    const { job } = await saveJobPosting({ posting: "https://jobs.example/42" }, d);
+    await checkSavedJob({ job: job.id }, d);
+    const readContext = async () => {
+      setRequirements(job.id, [{ id: "R1", requirement: "Go" }], d);
+      return { postingFound: true, context: [] };
+    };
+    await expect(refreshContext({ job: job.id }, { ...d, readContext })).rejects.toMatchObject({ status: 409 });
+    expect(showJob(job.id, d).job.requirements).toHaveLength(1);
   });
 });
 

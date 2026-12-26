@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { digest, loadGapBank, type GapBank } from "./bank.ts";
 import { requirementDigest, fitId, fitsDir, gapsDir, jobFit, jobsDir, readFit, readGaps, readJob, readJobs, saveJob, writeFit, writeJob, writeJobGaps, type Fit, type Gap, type GapWrite, type Job, type JobFitRow, type JobRequirement } from "@career/core";
-import { isModelId } from "./models.ts";
+import { fromJobContext, readContext, toJobContext, type ContextRead } from "./context.ts";
+import { isModelId, type ModelId } from "./models.ts";
+import { defaultModel } from "./report.ts";
 import { checkGaps, defaultDeps, GapError, resolvePosting, type GapDeps, type GapResponse } from "./service.ts";
 
 /**
@@ -17,6 +19,7 @@ export type JobDeps = GapDeps & {
   gapsDir: () => string;
   fitsDir: () => string;
   currentBank?: () => GapBank;
+  readContext: (posting: string, model: ModelId) => Promise<ContextRead>;
   /** Today as YYYY-MM-DD. */
   today: () => string;
 };
@@ -27,6 +30,7 @@ export const defaultJobDeps: JobDeps = {
   currentBank: () => loadGapBank(),
   gapsDir: () => gapsDir(),
   fitsDir: () => fitsDir(),
+  readContext,
   today: () => new Date().toLocaleDateString("en-CA"),
 };
 
@@ -106,15 +110,11 @@ export async function checkSavedJob(
   }
   if (!job.requirements?.length) {
     job.requirements = result.report.requirements.map((r, i) => ({ id: `R${i + 1}`, requirement: r.requirement, need: r.kind }));
-    job.duties = result.report.context.filter((c) => c.kind === "duty").map((c) => c.item);
-    job.stack = result.report.context.filter((c) => c.kind === "stack").map((c) => c.item);
+    Object.assign(job, toJobContext(result.report.context));
     writeJob(job, paths[0]);
   } else {
     // A fixed check rates the saved list only; its context is the one saved with that list.
-    result.report.context = [
-      ...(job.duties ?? []).map((item) => ({ item, kind: "duty" as const })),
-      ...(job.stack ?? []).map((item) => ({ item, kind: "stack" as const })),
-    ];
+    result.report.context = fromJobContext(job);
   }
   // Lines come back in list order, one per requirement: line i is R(i+1).
   const refs = job.requirements.map((r) => r.id);
@@ -142,6 +142,26 @@ export async function checkSavedJob(
   };
   writeFit(fit, paths[2]);
   return { ...result, job, gaps, fit };
+}
+
+/**
+ * Reads a saved job's duties, stacks and interview steps again, for a job
+ * checked before the check kept them all. The requirement list, the fit and the
+ * gaps stay as they are.
+ */
+export async function refreshContext(
+  request: { job?: unknown; model?: unknown },
+  deps: Pick<JobDeps, "jobsDir" | "readContext"> = defaultJobDeps,
+): Promise<Job> {
+  if (request.model !== undefined && !isModelId(request.model)) throw new GapError(`Unknown model "${String(request.model)}".`, 400);
+  const job = savedJob(request.job, deps);
+  if (!job.requirements?.length) throw new GapError(`${job.id} has no requirement list yet. Run the first check: it reads the context too.`, 409);
+  const read = await deps.readContext(job.posting, request.model ?? defaultModel());
+  if (!read.postingFound) throw new GapError(`The saved text of ${job.id} does not read as a job posting. Nothing changed.`, 422);
+  if (digest(job) !== digest(savedJob(job.id, deps))) throw new GapError("Job changed during the read. Try again.", 409);
+  Object.assign(job, toJobContext(read.context));
+  writeJob(job, deps.jobsDir());
+  return job;
 }
 
 async function rejectFetch(): Promise<never> {

@@ -6,7 +6,7 @@ Your source is the skeleton's view, `draft show <JOB-id> --json`. `availableWord
 
 ## Steps
 
-1. **Read the requirements.** List the fit's requirements, must first and then nice, with the posting's duties and stack, each in a few key terms (technologies, practices, domains).
+1. **Read the requirements.** List the fit's requirements, must first and then nice, with the posting's duties and the role's stack (`roleStack` in `jobs show <JOB-id> --json`; an older job has one mixed `stack`), each in a few key terms (technologies, practices, domains). Leave out the company's stack (`companyStack`): it is not this job's.
    Done: every requirement has its key terms.
 2. **Shortlist.** Start with every fact the fit cites on a strong or partial line. Then read every text in `availableWordings` and add each one that shows a key term from step 1, or the same skill under another name. Keep one text per fact: when two say the same thing, keep the more specific one.
    Done: you read every available Wording, and each requirement with evidence has its texts on the shortlist.

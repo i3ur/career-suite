@@ -8,6 +8,15 @@ import { withModelLog } from "./call-log.ts";
 import { runClaudeCli } from "./claude-cli.ts";
 import { DEFAULT_MODEL, isModelId, MODELS, type ModelId } from "./models.ts";
 
+export const contextSchema = z
+  .array(
+    z.object({
+      item: z.string().describe("One duty, technology or interview step, in a few words."),
+      kind: z.enum(["duty", "role-stack", "company-stack", "interview"]),
+    }),
+  )
+  .describe("The role's duties, its stack, the company's stack and the interview steps. Not rated. Never a perk.");
+
 export const reportSchema = z.object({
   postingFound: z
     .boolean()
@@ -31,17 +40,12 @@ export const reportSchema = z.object({
       claimIds: z.array(z.string()).describe("Evidence labels that support the verdict or a stated limitation."),
     }),
   ),
-  context: z
-    .array(
-      z.object({
-        item: z.string().describe("One duty or technology, in a few words."),
-        kind: z.enum(["duty", "stack"]),
-      }),
-    )
-    .describe("The role's duties and the technologies it names without asking for them. Not rated. Never a perk or company detail."),
+  context: contextSchema,
 });
 
-export type Report = z.infer<typeof reportSchema>;
+/** "stack": a job checked before the role's and the company's stack were kept apart. */
+export type ContextItem = { item: string; kind: z.infer<typeof contextSchema>[number]["kind"] | "stack" };
+export type Report = Omit<z.infer<typeof reportSchema>, "context"> & { context: ContextItem[] };
 
 /**
  * A saved job's requirement list (roadmap 1.2). When a check gets one, the
@@ -100,17 +104,24 @@ export function fixedPrompt(fixed: FixedRequirement[]): string {
 
 // The prompt text lives in job-fit's rules.md, so the step can be tuned there
 // (see that file for the eval to run after a change). Read once, on first use.
-let rules: Record<"System prompt" | "Field evidence" | "Fixed requirement list", string> | undefined;
+const SECTIONS = ["System prompt", "Context", "Context only", "Field evidence", "Fixed requirement list"] as const;
+let rules: Record<(typeof SECTIONS)[number], string> | undefined;
 
 function fitRules() {
-  rules ??= readSkillRules("job-fit", ["System prompt", "Field evidence", "Fixed requirement list"]);
+  rules ??= readSkillRules("job-fit", [...SECTIONS]);
   return rules;
 }
 
 /** The system prompt, before the bank. */
 export function instructions(): string {
   const rules = fitRules();
-  return rules["System prompt"] + "\n\n" + rules["Field evidence"];
+  return [rules["System prompt"], rules.Context, rules["Field evidence"]].join("\n\n");
+}
+
+/** The system prompt of a context-only read: no bank, no ratings. */
+export function contextInstructions(): string {
+  const rules = fitRules();
+  return rules["Context only"] + "\n\n" + rules.Context;
 }
 
 export type Mode = "local" | "remote";
@@ -195,7 +206,7 @@ export function defaultModel(): ModelId {
   return value;
 }
 
-function postingPrompt(posting: string): string {
+export function postingPrompt(posting: string): string {
   return `<posting>\n${posting}\n</posting>`;
 }
 

@@ -40,14 +40,31 @@ describe("saveJob", () => {
       { id: "R3", requirement: "English", need: "must" },
     ];
     job.duties = ["Run the API"];
-    job.stack = ["Postgres"];
+    job.roleStack = ["Postgres"];
+    job.companyStack = ["Rails", "Postgres"];
+    job.interview = ["Recruiter call", "Coding interview"];
     writeJob(job, dir);
     const text = readFileSync(join(dir, `${job.id}.md`), "utf8");
     expect(text).toContain(`---\n\n# Original posting\n\n${POSTING}\n\n# Requirements found by the check\n\n`);
-    expect(text).toContain("## Must-have\n\n- R1: Go\n- R3: English\n\n## Nice-to-have\n\n- R2: Kubernetes: production\n\n## Duties (not rated)\n\n- Run the API\n\n## Stack (not rated)\n\n- Postgres\n");
+    expect(text).toContain("## Must-have\n\n- R1: Go\n- R3: English\n\n## Nice-to-have\n\n- R2: Kubernetes: production\n\n## Duties (not rated)\n\n- Run the API\n\n## Role stack (not rated)\n\n- Postgres\n\n## Company stack (not rated)\n\n- Rails\n- Postgres\n\n## Interview process (not rated)\n\n- Recruiter call\n- Coding interview\n");
     expect(text).not.toContain("requirements:");
     // Read back in id order, the posting word for word.
     expect(readJob(job.id, dir)).toEqual(job);
+  });
+
+  test("no interview described is kept apart from not looked for; an older file's one stack stays one", () => {
+    const dir = tmp();
+    const { job } = saveJob({ title: "Lead", posting: POSTING, saved: "2026-11-17" }, dir);
+    job.requirements = [{ id: "R1", requirement: "Go", need: "must" }];
+    job.stack = ["Postgres"];
+    writeJob(job, dir);
+    expect(readFileSync(join(dir, `${job.id}.md`), "utf8")).toContain("## Stack (not rated)\n\n- Postgres\n");
+    expect(readJob(job.id, dir)).toEqual(job);
+    expect(readJob(job.id, dir)?.interview).toBeUndefined();
+    job.interview = [];
+    writeJob(job, dir);
+    expect(readFileSync(join(dir, `${job.id}.md`), "utf8")).toContain("## Interview process (not rated)\n\nNot described in the posting.\n");
+    expect(readJob(job.id, dir)?.interview).toEqual([]);
   });
 
   test("a posting with its own headings and blank lines comes back unchanged", () => {

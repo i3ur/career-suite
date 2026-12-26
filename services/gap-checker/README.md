@@ -13,6 +13,7 @@ npm run jobs -- list
 npm run jobs -- gaps [JOB-…]
 npm run jobs -- show JOB-…             # requirement list and latest fit, no model call
 npm run jobs -- requirements JOB-… --set list.json   # replace the list: [{id?, requirement, need?}]
+npm run jobs -- context JOB-…          # read duties, stacks and interview steps again; requirements and fit stay
 npm run jobs -- fmt                    # rewrite older JD files in the two-part layout
 ```
 
@@ -24,7 +25,7 @@ All in the data folder.
 
 - `jobs/JOB-….md`: the JD. It has two parts:
   - `# Original posting`: the employer's text, word for word. The check reads only this.
-  - `# Requirements found by the check`, after the first check: `- R1: …` lines under `## Must-have` and `## Nice-to-have`, then the duties and stack (not rated).
+  - `# Requirements found by the check`, after the first check: `- R1: …` lines under `## Must-have` and `## Nice-to-have`, then, not rated: the duties, the role's stack, the company's stack and the interview process ("Not described in the posting." when there is none). Older files have one `## Stack` section and no interview section; `jobs context` renews them.
 - `fits/v3/FIT-<job>.json`: the fit. Every requirement's verdict, the facts behind it and the reasoning. It is stale after a change to the requirements or the bank.
 - `gaps/v3/GAP-<job>-R<n>.json`: one file per requirement rated `gap` or `partial`.
 

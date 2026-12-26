@@ -24,10 +24,12 @@ First run `npm run --silent data-root -- --json`: if `state` is not `ok`, follow
 4. **Show the posting and the list.** Two parts, with these headings, so the user can compare them line by line:
    - First a link to the job file: a Markdown link with the absolute path. Say that it holds both parts below, one under the other.
    - **Original posting.** Quote the posting's requirement sections word for word from the job file's `# Original posting` (for example "Must-have", "Nice to have", "About you"), with their headings. Do not quote duties, benefits or company text.
-   - **Requirements found.** Two short tables, **Must-have** and **Nice-to-have**, with columns id and requirement, in list order. Then one line for the duties and one for the stack the posting names without asking for them (`context` in the check's output, or `job.duties` / `job.stack` from `jobs show`): they are not rated.
+   - **Requirements found.** Two short tables, **Must-have** and **Nice-to-have**, with columns id and requirement, in list order. Then, not rated, one line each (from `job` in the output of `jobs check` or `jobs show`): the duties (`duties`), the role's stack (`roleStack`) and the company's stack (`companyStack`). Say that the role's stack is the one that counts for this job.
+   - **Interview process.** The steps in `job.interview`, in order; an empty list means the posting describes none: say so. If a step tests something the list has only as nice, say that it weighs more than "nice" for preparation, but do not change must/nice for it.
+   - A job with no `interview` field, or with one mixed `stack`, was checked before these were kept: offer `jobs context <JOB-id> --json`. It reads the duties, stacks and interview steps again, and leaves the requirements and the fit as they are.
    - Say that the list was made by the check's model call, not by you.
    - **Check the list against the posting.** Go through the quoted requirement sections line by line. Say, in one short line each, before you ask:
-     - a posting line with no requirement line (for example "experience with X is a plus, not a must" left out, or kept only under stack);
+     - a posting line with no requirement line (for example "experience with X is a plus, not a must" left out, or kept only under a stack);
      - two lines the posting gives as alternatives ("a degree, or instead work experience") that became two separate musts;
      - a line marked must that the posting marks optional, or the other way round.
      Suggest the fix (a new nice line, one merged line), but change nothing yet. If you find nothing, say so.

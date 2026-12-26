@@ -13,9 +13,10 @@ import { dataFolder, resultFolder } from "./data-folder.ts";
  *   jobs/JOB-<slug>.md            a saved posting. The body has two parts: "# Original posting"
  *                                 (the employer's text, word for word: what the check reads) and,
  *                                 after the first check, "# Requirements found by the check"
- *                                 (R1, R2 ... under Must-have and Nice-to-have, then the duties and
- *                                 stack, not rated). Older files keep the list in the frontmatter
- *                                 and the bare posting as the body; both are read.
+ *                                 (R1, R2 ... under Must-have and Nice-to-have, then the duties, the
+ *                                 role's and the company's stack and the interview steps, not rated).
+ *                                 Older files have one "Stack" section, or keep the list in the
+ *                                 frontmatter and the bare posting as the body; all are read.
  *   gaps/v3/GAP-<job>-R<n>.json   one requirement of a saved job the bank does not
  *                                 (or only partly) show, with Gap Checker's reasoning
  *   fits/v3/FIT-<job>.json        the job's fit matrix from its latest check: every
@@ -33,10 +34,20 @@ export type Job = {
   saved: string;
   /** Fixed by the job's first check, so every later check rates the same lines. */
   requirements?: JobRequirement[];
-  /** Read with the requirements: the role's duties and the technologies it names without asking for them. Not rated. */
-  duties?: string[];
-  stack?: string[];
   posting: string;
+} & JobContext;
+
+/** What the posting says beside its requirements. Read with them, or again by `jobs context`. Not rated. */
+export type JobContext = {
+  duties?: string[];
+  /** Technologies tied to this job or its team, also the ones a requirement asks for. */
+  roleStack?: string[];
+  /** Technologies the posting names only for the company or its whole platform. */
+  companyStack?: string[];
+  /** The hiring steps in order. Empty: the posting describes none. Undefined: not looked for yet. */
+  interview?: string[];
+  /** Older checks only: role and company technologies in one list. */
+  stack?: string[];
 };
 
 export type GapStatus = "open" | "closed";
@@ -117,7 +128,10 @@ const POSTING_HEADING = "# Original posting";
 const FOUND_HEADING = "# Requirements found by the check";
 const FOUND_NOTE =
   "Made by the check's model call from the posting above; not the employer's words. Fix lines with `npm run jobs -- requirements`. The check rates these lines, by id.";
-const SECTIONS = { must: "## Must-have", nice: "## Nice-to-have", duties: "## Duties (not rated)", stack: "## Stack (not rated)" } as const;
+const SECTIONS = { must: "## Must-have", nice: "## Nice-to-have", duties: "## Duties (not rated)",
+  roleStack: "## Role stack (not rated)", companyStack: "## Company stack (not rated)", stack: "## Stack (not rated)", interview: "## Interview process (not rated)" } as const;
+const CONTEXT_KEYS = ["duties", "roleStack", "companyStack", "stack", "interview"] as const;
+const NO_INTERVIEW = "Not described in the posting.";
 
 /** One line of text: a list item never spans lines. */
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -126,7 +140,7 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 export function jobBody(job: Job): string {
   const parts = [`${POSTING_HEADING}\n\n${job.posting.trim()}`];
   const requirements = job.requirements ?? [];
-  if (requirements.length || job.duties?.length || job.stack?.length) {
+  if (requirements.length || job.interview || CONTEXT_KEYS.some((k) => job[k]?.length)) {
     const section = (heading: string, items: string[]) => (items.length ? [`${heading}\n\n${items.join("\n")}`] : []);
     parts.push(
       [
@@ -134,15 +148,14 @@ export function jobBody(job: Job): string {
         FOUND_NOTE,
         ...section(SECTIONS.must, requirements.filter((r) => r.need === "must").map((r) => `- ${r.id}: ${oneLine(r.requirement)}`)),
         ...section(SECTIONS.nice, requirements.filter((r) => r.need === "nice").map((r) => `- ${r.id}: ${oneLine(r.requirement)}`)),
-        ...section(SECTIONS.duties, (job.duties ?? []).map((d) => `- ${oneLine(d)}`)),
-        ...section(SECTIONS.stack, (job.stack ?? []).map((d) => `- ${oneLine(d)}`)),
+        ...CONTEXT_KEYS.flatMap((k) => section(SECTIONS[k], k === "interview" && job.interview?.length === 0 ? [NO_INTERVIEW] : (job[k] ?? []).map((d) => `- ${oneLine(d)}`))),
       ].join("\n\n"),
     );
   }
   return parts.join("\n\n");
 }
 
-type BodyParts = Pick<Job, "posting" | "requirements" | "duties" | "stack">;
+type BodyParts = Pick<Job, "posting" | "requirements"> & JobContext;
 
 /** Reads a body that jobBody wrote; undefined for an older file whose body is the bare posting. */
 export function parseJobBody(body: string): BodyParts | undefined {
@@ -152,19 +165,19 @@ export function parseJobBody(body: string): BodyParts | undefined {
   if (at < 0) return { posting: body.slice(POSTING_HEADING.length).trim() };
   const posting = body.slice(POSTING_HEADING.length, at).trim();
   const requirements: JobRequirement[] = [];
-  const duties: string[] = [];
-  const stack: string[] = [];
+  const context: JobContext = {};
   let current: keyof typeof SECTIONS | undefined;
   for (const line of body.slice(at + marker.length).split("\n")) {
     const heading = (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).find((k) => SECTIONS[k] === line.trim());
     if (heading) {
       current = heading;
+      // The section without steps says the posting describes none.
+      if (heading === "interview") context.interview = [];
       continue;
     }
     const item = /^- (.*)$/.exec(line.trim())?.[1];
     if (!item || !current) continue;
-    if (current === "duties") duties.push(item);
-    else if (current === "stack") stack.push(item);
+    if (current !== "must" && current !== "nice") (context[current] ??= []).push(item);
     else {
       const m = /^(R\d+): (.*)$/.exec(item);
       if (m) requirements.push({ id: m[1]!, requirement: m[2]!, need: current });
@@ -175,8 +188,7 @@ export function parseJobBody(body: string): BodyParts | undefined {
   return {
     posting,
     requirements: requirements.length ? requirements : undefined,
-    duties: duties.length ? duties : undefined,
-    stack: stack.length ? stack : undefined,
+    ...context,
   };
 }
 
