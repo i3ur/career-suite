@@ -6,7 +6,7 @@ Career Suite is your career memory: a private, checked Evidence Bank of everythi
 
 It is free, open source, and made for anyone who needs to show their own track record.
 
-![The Evidence Bank page with made-up data: a list of facts, and one fact with its approved wordings, job and evidence.](docs/images/evidence-bank.png)
+![The Evidence Bank page with made-up data: a list of records, and one confirmed fact with its project, skills and sources.](docs/images/evidence-bank.png)
 
 ## The problem
 
