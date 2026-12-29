@@ -158,8 +158,8 @@ export async function generateReport(
     const out = await generateOnce(bank, postingPrompt(posting), reportSchema, model);
     return { ...checkCitations(reportSchema.parse(out.output), bank), ...out.meta };
   };
-  // Sonnet sometimes fails the CLI's JSON-schema check several times in a row
-  // (error_max_structured_output_retries: 3 of 36 reports on 2026-11-17); a fresh call works.
+  // A model sometimes fails the CLI's JSON-schema check several times in a row
+  // (error_max_structured_output_retries); a fresh call works.
   const generate = () => once().catch((e: unknown) => (isStructuredOutputFailure(e) ? once() : Promise.reject(e)));
   const first = await generate();
   if (!isTooShort(first.report)) return first;
@@ -195,10 +195,10 @@ async function generateOnce(bank: GapBank, prompt: string, schema: z.ZodType, mo
   return mode() === "local" ? generateLocal(bank, prompt, schema, model) : generateRemote(bank, prompt, schema, model);
 }
 
-// Explicit, because the default differs by model (Sonnet 5.5: high, Opus 5.5: medium).
+// Explicit, because the default differs by model.
 const EFFORT = "medium";
 
-// GAP_MODEL in the environment picks the default; the page can override it per report.
+// GAP_MODEL in the environment picks the default; a request can name another.
 export function defaultModel(): ModelId {
   const value = process.env.GAP_MODEL;
   if (value === undefined) return DEFAULT_MODEL;

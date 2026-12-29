@@ -17,18 +17,16 @@ const RESULT: GapResponse = {
   issues: [{ requirement: "Go", problem: 'verdict "partial" had no valid evidence; set to gap' }],
   stats: { requirements: 2, citations: 1, inventedCitations: 0 },
   mode: "local",
-  model: "claude-sonnet-5-5",
+  model: "claude-opus-5-5",
   evidence: { E1: "Built about 12 internal APIs" },
   citations: { E1: { id: "CONTRIBUTION-API" } },
   fetched: { url: "https://example.com/job", title: "Engineer at Example", text: "We need APIs.", source: "json-ld" },
 };
 
 describe("Gap Checker page", () => {
-  test("starts with an empty form and both models", () => {
+  test("starts with an empty form", () => {
     const html = renderToStaticMarkup(<GapApp />);
     expect(html).toContain("Check fit");
-    expect(html).toContain("Sonnet 5.5");
-    expect(html).toContain("Opus 5.5");
     expect(html).toContain('aria-current="page"');
   });
 

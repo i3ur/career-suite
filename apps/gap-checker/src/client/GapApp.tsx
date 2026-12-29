@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AppShell, Badge, Button, Message, Page, Section, Table, type NavItem, type Tone } from "@career/ui";
 import type { FetchedPosting, GapResponse, Requirement } from "../gap-service.ts";
-import { DEFAULT_MODEL, MODELS, type ModelId } from "../models.ts";
 
 export const GAP_BASE = "/gap";
 
@@ -26,11 +25,11 @@ const SOURCE: Record<FetchedPosting["source"], string> = {
 };
 
 /** Asks the home server, which passes the request on to the Gap Checker service. */
-async function requestReport(posting: string, model: ModelId): Promise<GapResponse> {
+async function requestReport(posting: string): Promise<GapResponse> {
   const res = await fetch("/api/gap/report", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ posting, model }),
+    body: JSON.stringify({ posting }),
   });
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(body.error ?? `the server answered ${res.status}`);
@@ -123,7 +122,6 @@ export function Report({ result }: { result: GapResponse }) {
 
 export function GapApp() {
   const [posting, setPosting] = useState("");
-  const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
   const [result, setResult] = useState<GapResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -133,7 +131,7 @@ export function GapApp() {
     setError(null);
     setResult(null);
     try {
-      setResult(await requestReport(posting, model));
+      setResult(await requestReport(posting));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -157,13 +155,6 @@ export function GapApp() {
             <Button variant="primary" onClick={() => void check()} disabled={loading || posting.trim().length === 0}>
               {loading ? "Checking… (about a minute)" : "Check fit"}
             </Button>
-            <select className="gc-select" value={model} onChange={(e) => setModel(e.target.value as ModelId)} aria-label="Model" disabled={loading}>
-              {MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
         {error && <Message tone="bad">{error}</Message>}

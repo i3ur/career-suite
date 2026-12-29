@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { checkCitations } from "../src/citations.ts";
 import { createGapServer } from "../src/server.ts";
 import { checkGaps, GapError, type GapDeps } from "../src/service.ts";
+import { isStructuredModel } from "../src/structured.ts";
 import { GO_BANK as bank } from "./helpers.ts";
 
 const POSTING = "We are hiring a backend engineer. You know Go and Kubernetes and like small teams.";
@@ -41,10 +42,15 @@ describe("checkGaps", () => {
     expect(result.model).toBe("claude-opus-5-5");
   });
 
-  test("fetches a URL and passes the model through", async () => {
-    const result = await checkGaps({ posting: "https://example.com/job", model: "claude-sonnet-5-5" }, deps());
+  test("fetches a URL", async () => {
+    const result = await checkGaps({ posting: "https://example.com/job", model: "claude-opus-5-5" }, deps());
     expect(result.fetched?.source).toBe("page-text");
-    expect(result.model).toBe("claude-sonnet-5-5");
+    expect(result.model).toBe("claude-opus-5-5");
+  });
+
+  test("refuses Sonnet, which stays available to other apps' structured calls", async () => {
+    await expect(checkGaps({ posting: POSTING, model: "claude-sonnet-5-5" }, deps())).rejects.toThrow("Unknown model");
+    expect(isStructuredModel("claude-sonnet-5-5")).toBe(true);
   });
 
   test.each([

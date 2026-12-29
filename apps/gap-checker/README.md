@@ -47,7 +47,7 @@ The service runs in one of two modes (`GAP_MODE`, set where the service runs):
 
 Both use the same prompt, schema and citation check.
 
-Models: **Opus 5.5** (default) or **Sonnet 5.5**, both at medium effort. The page has a picker to switch per report, and `GAP_MODEL` sets the default. On one posting Sonnet took about 17 s and Opus about 50 s; Opus split the posting into more requirements (15 vs 10).
+Model: **Opus 5.5** at medium effort. Sonnet 5.5 was faster but overstated the evidence more often (see the eval below), so reports no longer offer it. The CV tools choose their own models.
 
 **Posting URLs.** Paste a bare URL and the service fetches it: schema.org `JobPosting` JSON-LD first (Microsoft, Workday, Ashby, Teamtailor embed it even though their pages render in the browser), otherwise the page's visible text (Greenhouse, Amazon). Private and local addresses are refused, redirects are checked hop by hop, and pages are capped at 3 MB. If the text is not one job posting (a job list after a closed role, an error page), the model says so and the app returns an error instead of a report. The page shows what was read.
 
@@ -58,7 +58,7 @@ The eval reads `GAP_SERVICE_URL` from `apps/gap-checker/.env.local` (gitignored)
 ## Eval
 
 ```bash
-npm run gap-checker:eval -- --model sonnet --model opus     # one run per model
+npm run gap-checker:eval                                    # one run; repeat --model opus for more
 npm run gap-checker:eval -- --resume eval/local/runs/<run>  # re-score; judges again what is missing or whose input or rules changed
 ```
 
@@ -74,22 +74,24 @@ Runs each posting in the config through the service, the same path the page take
 
 Postings, labels and results are personal, so they live in `apps/gap-checker/eval/local/` (gitignored): `config.json` (see `eval/config.example.json`), `labels/<id>.json`, `runs/<run>/`.
 
-### Results (2026-12-28)
+### Results (2026-12-29)
 
-The current baseline: the v3 bank, today's job-fit prompt and the scoring above. 11 postings (4 AI, 3 full-stack, 2 Unity, 2 off-profile); 4 of them labelled (43 requirements, 36 of them must, and 18 duties). Sonnet is the pooled rate of three runs with the per-run range; its issue counts are the total of the three. Opus is one run.
+The current baseline: the v3 bank, today's job-fit prompt and the scoring above. 11 postings (4 AI, 3 full-stack, 2 Unity, 2 off-profile); 4 of them labelled (43 requirements, 36 of them must, and 18 duties). Three runs per model: the pooled rate with the per-run range; issue counts are the total of the three. Reports use Opus only because of this result.
 
-| | Sonnet 5.5 (3 runs) | Opus 5.5 (1 run) |
+| | Opus 5.5 | Sonnet 5.5 (no longer offered) |
 |---|---|---|
-| Requirements per report | 8.1 | 8.8 |
-| Invented citations | 0 / 1086 | 0 / 412 |
-| **Faithful lines** | **82%** (77–85%) | **94%** |
-| Linked facts (not counted against a line) | 19 | 1 |
-| Added / uncited fact | 4 / 22 | 0 / 1 |
-| Stronger verb / dropped hedge | 19 / 1 | 3 / 0 |
-| Shown as current / verdict too strong | 3 / 2 | 1 / 1 |
+| Requirements per report | 8.7 | 8.1 |
+| Invented citations | 0 / 1190 | 0 / 1086 |
+| **Faithful lines** | **94%** (94–95%) | **82%** (77–85%) |
+| Linked facts (not counted against a line) | 4 | 19 |
+| Added / uncited fact | 0 / 2 | 4 / 22 |
+| Stronger verb / dropped hedge | 10 / 0 | 19 / 1 |
+| Shown as current / verdict too strong | 2 / 2 | 3 / 2 |
 | Recall / must recall | 100% / 100% | 100% / 100% |
-| Duties found / rated as a requirement | 54 of 54 / 2 | 18 of 18 / 0 |
-| Time per report | avg 18 s | avg 32 s |
+| Duties found / rated as a requirement | 54 of 54 / 0 | 54 of 54 / 2 |
+| Time per report | avg 32 s | avg 18 s |
+
+Most Opus flags are a verb stronger than the evidence. The same two lines came back in all three runs: work built with another person, told as built alone.
 
 How far to trust it:
 - The judge varies between runs and misses errors. On two saved Sonnet runs, one pass with these rules caught 25 of the 32 real errors that an audit had confirmed. Read the rates as a comparison between runs, not as an exact error rate, and use several runs.

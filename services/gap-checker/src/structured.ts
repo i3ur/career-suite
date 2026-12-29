@@ -4,14 +4,14 @@ import { z } from "zod";
 import { withModelLog } from "./call-log.ts";
 import { runClaudeCli } from "./claude-cli.ts";
 import { runCodexCli } from "./codex-cli.ts";
-import { isModelId, type ModelId } from "./models.ts";
+import { isClaudeModel, type ClaudeModel } from "./models.ts";
 import { isStructuredOutputFailure, mode, type Mode } from "./report.ts";
 
 const codexModels = ["gpt-6.2-sol", "gpt-6.3-astra"] as const;
-export type StructuredModel = ModelId | (typeof codexModels)[number];
+export type StructuredModel = ClaudeModel | (typeof codexModels)[number];
 
 export function isStructuredModel(value: unknown): value is StructuredModel {
-  return isModelId(value) || codexModels.some(id => value === id);
+  return isClaudeModel(value) || codexModels.some(id => value === id);
 }
 
 /**
@@ -40,7 +40,7 @@ export async function generateStructured<S extends z.ZodType>(options: {
   const effort = options.effort ?? "medium";
   const once = async (): Promise<StructuredResult<z.infer<S>>> => {
     const kind = options.kind ?? "structured";
-    if (!isModelId(options.model)) {
+    if (!isClaudeModel(options.model)) {
       const schema = z.toJSONSchema(options.schema);
       const request = { kind, mode: "local" as const, model: options.model, effort, system: options.system, prompt: options.prompt, schema };
       const result = await withModelLog(request, () => runCodexCli({ ...request, jsonSchema: schema }));

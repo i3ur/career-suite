@@ -8,16 +8,13 @@
   gap: 12px;
   margin-bottom: 20px;
 }
-.gc-form textarea,
-.gc-select {
+.gc-form textarea {
   font: inherit;
   color: var(--ck-text);
   background: var(--ck-surface);
   border: 1px solid var(--ck-border);
   border-radius: var(--ck-radius);
   padding: 8px 10px;
-}
-.gc-form textarea {
   resize: vertical;
   font-family: var(--ck-mono);
   font-size: 13px;

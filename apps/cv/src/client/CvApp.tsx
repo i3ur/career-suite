@@ -319,7 +319,7 @@ function JobPage({ id }: { id: string }) {
       }
       actions={
         <>
-          {models.length > 0 && (
+          {models.length > 1 && (
             <select className="cv-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model" disabled={checking}>
               {models.map((m) => (
                 <option key={m.id} value={m.id}>

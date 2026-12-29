@@ -1,7 +1,7 @@
 import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataFolder, findDataRoot } from "@career/core";
-import { GapError, isModelId, isStructuredModel, type StructuredModel } from "@career/gap-checker";
+import { GapError, isClaudeModel, isStructuredModel, type StructuredModel } from "@career/gap-checker";
 import { parse } from "smol-toml";
 import { z } from "zod";
 
@@ -78,7 +78,7 @@ export function initCvModelSettings(source: string, root: string): string {
 function environmentModel(env: NodeJS.ProcessEnv, key: "REVIEW_MODEL" | "CV_SUMMARY_MODEL") {
   const model = env[key];
   if (model === undefined) return undefined;
-  if (key === "REVIEW_MODEL" ? !isModelId(model) : !isStructuredModel(model)) {
+  if (key === "REVIEW_MODEL" ? !isClaudeModel(model) : !isStructuredModel(model)) {
     const provider = key === "REVIEW_MODEL" ? "Claude" : "Claude or GPT";
     throw new Error(`${key} must be a supported ${provider} model ID, got "${model}"`);
   }

@@ -7,5 +7,5 @@
 - The Summary (`src/v3/models.ts`) is written by a model call from the bank's facts; draft code leaves bullets out of it.
 - After changing the judge in `src/v3/models.ts`, its prompt or the code check, run `npm run cv:review-eval`. It uses a synthetic bank.
 - History: an approved Revision and its export must open from their saved evidence and digests, whatever the bank says now. CVs sent before the current bank format live in `cvs/versions/` and are read-only (`--legacy`).
-- Critique (`src/critique.ts`) holds `RULES`, part weights and the judge prompt; the user's "CV critique rules" doc describes them. Change both together, bump `CRITIQUE_VERSION`, and run `npm run cv:critique-eval` against the user's ratings. Critique runs on demand only, apart from review, approve and export.
+- Critique (`src/critique.ts`) holds `RULES`, part weights and the judge prompt; the user's "CV critique rules" doc describes them. Change both together, bump `CRITIQUE_VERSION`, and run `npm run cv:critique-eval`, a smoke check on made-up data. Critique runs on demand only, apart from review, approve and export.
 - Learn (`src/v3/learn.ts`): keep the proposal id format (`learnProposalId` in core), so earlier declines still apply. Accepting approves a Wording; it never changes the bank.

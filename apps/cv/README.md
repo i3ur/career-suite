@@ -177,7 +177,7 @@ Under `/api/cv` (`src/api.ts`). Writes are accepted only from the page itself.
 ## Evals
 
 - `npm run cv:review-eval -- [--checker code|judge] [--case TEXT] [--model ID]` checks the review against cases with a known verdict, on a synthetic CV. Run it after changing the judge or the code check.
-- `npm run cv:critique-eval` compares the critique's scores with your own ratings, from a private folder (`--career-tracker DIR`). `--synthetic` runs one critique on made-up data instead.
+- `npm run cv:critique-eval` runs one critique on made-up data, to show that the command works. It does not score the critique's judgment.
 
 ## Choose models and reasoning effort
 

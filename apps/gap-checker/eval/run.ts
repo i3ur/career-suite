@@ -8,7 +8,7 @@ import { isModelId, MODELS, type ModelId } from "../src/models.ts";
 import { faithfulnessCall, inputHash, JUDGE_MODEL, recallCall, runJudge, type Faithfulness, type JudgeUsage, type Label, type Recall } from "./judges.ts";
 import { ISSUE_LEGEND, scoreRow, table, type Row } from "./metrics.ts";
 
-// npm run gap-checker:eval -- [--model sonnet|opus]... [--only id,id] [--resume runDir] [--no-judge] [--concurrency n]
+// npm run gap-checker:eval -- [--model opus]... [--only id,id] [--resume runDir] [--no-judge] [--concurrency n]
 //
 // Reports come from the Gap Checker service (npm run gap), the
 // same path the page takes. Postings and the bank are personal: the config
@@ -24,7 +24,7 @@ const LOCAL = process.env.GAP_EVAL_DIR || path.resolve(import.meta.dirname, "loc
 
 const { values } = parseArgs({
   options: {
-    model: { type: "string", multiple: true, default: ["sonnet"] },
+    model: { type: "string", multiple: true, default: ["opus"] },
     only: { type: "string" },
     resume: { type: "string" },
     "no-judge": { type: "boolean", default: false },
@@ -35,7 +35,7 @@ const { values } = parseArgs({
 
 function modelId(name: string): ModelId {
   const id = MODELS.find((m) => m.id === name || m.label.toLowerCase().startsWith(name.toLowerCase()))?.id;
-  if (!id || !isModelId(id)) throw new Error(`Unknown model "${name}"; use sonnet, opus or a full ID`);
+  if (!id || !isModelId(id)) throw new Error(`Unknown model "${name}"; use ${MODELS.map((m) => m.id).join(" or ")}`);
   return id;
 }
 
