@@ -45,7 +45,7 @@ Every tool reads from the one bank. None keeps its own copy of your facts.
 - **Facts strict, wording flexible.** An output may reword a fact but never say more than it.
 - **You approve.** Nothing enters the bank, and nothing goes out, without your yes.
 - **Checked twice.** Code checks exact facts such as dates and numbers. A second AI model flags any line that says more than the facts it cites.
-- **Measured.** In the latest eval on 12 real job postings, fit reports made 0 citations to facts that don't exist, out of 790. With the large model, 98% of lines stayed faithful to the facts they cite. Details: [Gap Checker eval](apps/gap-checker/README.md#eval).
+- **Measured.** In the latest eval (11 real job postings, 4 runs), fit reports made 0 citations to facts that don't exist, out of 1,498. An AI judge found 94% of lines faithful to the facts with the large model, and 82% with the smaller one. Details: [Gap Checker eval](apps/gap-checker/README.md#eval).
 
 ## Your data stays yours
 

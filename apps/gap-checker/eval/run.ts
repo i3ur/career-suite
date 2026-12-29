@@ -5,7 +5,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { requestBank, requestReport, serviceUrl, type CheckedReport, type GapResponse } from "../src/gap-service.ts";
 import { isModelId, MODELS, type ModelId } from "../src/models.ts";
-import { judgeFaithfulness, judgeRecall, JUDGE_MODEL, type Faithfulness, type JudgeUsage, type Label, type Recall } from "./judges.ts";
+import { faithfulnessCall, inputHash, JUDGE_MODEL, recallCall, runJudge, type Faithfulness, type JudgeUsage, type Label, type Recall } from "./judges.ts";
 import { ISSUE_LEGEND, scoreRow, table, type Row } from "./metrics.ts";
 
 // npm run gap-checker:eval -- [--model sonnet|opus]... [--only id,id] [--resume runDir] [--no-judge] [--concurrency n]
@@ -55,7 +55,7 @@ async function pool<T>(items: T[], limit: number, work: (item: T) => Promise<voi
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Saved = { checked?: CheckedReport; ms?: number; error?: string };
-type Judged<T> = { output: T; usage: JudgeUsage; labelsHash?: string };
+type Judged<T> = { output: T; usage: JudgeUsage; inputHash?: string };
 
 async function main() {
   const config = await readJson<Config>(values.config);
@@ -101,33 +101,30 @@ async function main() {
         console.log(`  ${p.id}: report ${saved.error ? `failed (${saved.error.slice(0, 80)})` : `${saved.checked!.stats.requirements} reqs`} in ${((saved.ms ?? 0) / 1000).toFixed(0)} s`);
       }
 
-      let faithfulness: Judged<Faithfulness> | undefined;
-      let recall: Judged<Recall> | undefined;
       const labels = (await readJson<{ requirements: Label[] }>(path.join(LOCAL, "labels", `${p.id}.json`)))?.requirements;
       const checked = saved.checked;
-      if (checked && !values["no-judge"]) {
+      let unjudged = 0;
+      // A saved judgment counts only while its input is the same: a change of
+      // the rules, the judge's model, the report or the labels judges it again.
+      const judged = async <T>(kind: string, call: Parameters<typeof runJudge<T>>[0]): Promise<T | undefined> => {
+        const hash = inputHash(call);
+        const old = await readJson<Judged<T>>(file(kind));
+        if (old?.inputHash === hash) return old.output;
         try {
-          faithfulness = await readJson(file("faithfulness"));
-          if (!faithfulness) {
-            faithfulness = await judgeFaithfulness(bank, checked.report);
-            await writeJson(file("faithfulness"), faithfulness);
-            judgeUsage.push(faithfulness.usage);
-          }
-          if (labels) {
-            // Labels can be corrected later; a changed list is judged again.
-            const labelsHash = createHash("sha256").update(JSON.stringify(labels)).digest("hex").slice(0, 12);
-            recall = await readJson(file("recall"));
-            if (recall?.labelsHash !== labelsHash) {
-              recall = { ...(await judgeRecall(labels, checked.report)), labelsHash };
-              await writeJson(file("recall"), recall);
-              judgeUsage.push(recall.usage);
-            }
-          }
+          const result = await runJudge(call);
+          await writeJson(file(kind), { ...result, inputHash: hash });
+          judgeUsage.push(result.usage);
+          return result.output;
         } catch (e) {
-          console.log(`  ${p.id}: judge failed (${message(e).slice(0, 120)})`);
+          unjudged++;
+          console.log(`  ${p.id}: ${kind} judge failed (${message(e).slice(0, 120)})`);
+          return undefined;
         }
-      }
-      rows.push(scoreRow({ posting: p.id, group: p.group, error: saved.error, checked, ms: saved.ms, faithfulness: faithfulness?.output, labels, recall: recall?.output }));
+      };
+      const judging = checked && !values["no-judge"];
+      const faithfulness = judging ? await judged<Faithfulness>("faithfulness", faithfulnessCall(bank, checked.report)) : undefined;
+      const recall = judging && labels ? await judged<Recall>("recall", recallCall(labels, checked.report)) : undefined;
+      rows.push(scoreRow({ posting: p.id, group: p.group, error: saved.error, checked, ms: saved.ms, faithfulness, bank: bank.rendered, labels, recall, unjudged }));
     });
 
     const order = postings.map((p) => p.id);
@@ -139,6 +136,11 @@ async function main() {
     await writeJson(path.join(runDir, "summary.json"), { model: meta.model, rows });
     await writeFile(path.join(runDir, "summary.md"), `# ${meta.model}\n\n${out}\n\nIssues: ${ISSUE_LEGEND}.\n`);
     console.log(`\n${out}\n\nIssues: ${ISSUE_LEGEND}.\n${judged}`);
+    const missing = rows.reduce((n, r) => n + r.unjudged, 0);
+    if (missing) {
+      console.error(`${missing} judgments are missing, so the rates above leave out their lines. Run again with --resume ${path.relative(process.cwd(), runDir)}`);
+      process.exitCode = 1;
+    }
   }
 }
 

@@ -7,6 +7,8 @@ const RESULT: GapResponse = {
   report: {
     postingFound: true,
     summary: "A good fit on APIs, a gap on Go.",
+    fewRequirements: false,
+    context: [],
     requirements: [
       { requirement: "Built REST APIs", kind: "must", verdict: "strong", reasoning: "Built about 12 internal APIs.", claimIds: ["E1"] },
       { requirement: "Go", kind: "nice", verdict: "gap", reasoning: "No Go in the bank.", claimIds: [] },

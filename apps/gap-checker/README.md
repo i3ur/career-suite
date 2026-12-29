@@ -59,17 +59,43 @@ The eval reads `GAP_SERVICE_URL` from `apps/gap-checker/.env.local` (gitignored)
 
 ```bash
 npm run gap-checker:eval -- --model sonnet --model opus     # one run per model
-npm run gap-checker:eval -- --resume eval/local/runs/<run>  # re-score; only missing or changed judgments run
+npm run gap-checker:eval -- --resume eval/local/runs/<run>  # re-score; judges again what is missing or whose input or rules changed
 ```
 
 Runs each posting in the config through the service, the same path the page takes (local mode, so no API cost), then scores it:
 
 - **invented**: cited evidence labels that don't exist (the citation check), and **→gap**: strong/partial lines left with no valid evidence.
-- **faithful**: an Opus 5.5 judge reads each line's reasoning against the bank and the records it cites, and flags added or uncited facts, stronger verbs, dropped hedges, work shown as current at a role that has ended, and verdicts stronger than the evidence. Each line gets a verdict and a short note for spot-checks.
-- **recall**: share of hand-labelled requirements the report found, matched by an Opus 5.5 judge.
+- **faithful**: an Opus 5.5 judge reads each line's reasoning against the bank and the evidence it cites, and flags added or uncited facts, stronger verbs, dropped hedges, work shown as current at a role that has ended, and verdicts stronger than the evidence. Each line gets a verdict and a short note for spot-checks.
+- **linked**: true statements the line does not cite, but whose record it cites or that a cited record points to. Code follows the links. They count apart and do not make a line unfaithful. Two Claims that only share a Role are not linked.
+- **recall**: share of hand-labelled requirements (`must`, `nice`) the report rated, matched by an Opus 5.5 judge. A requirement listed only as context is a miss.
+- **duties**: labelled duties (`duty`) found anywhere in the report, and **duty rated**: those the report rated as a requirement by mistake.
+- **unjudged**: judgments that are missing because a call failed or an answer was incomplete. The run then exits with an error.
 - time and tokens per report.
 
 Postings, labels and results are personal, so they live in `apps/gap-checker/eval/local/` (gitignored): `config.json` (see `eval/config.example.json`), `labels/<id>.json`, `runs/<run>/`.
+
+### Results (2026-12-28)
+
+The current baseline: the v3 bank, today's job-fit prompt and the scoring above. 11 postings (4 AI, 3 full-stack, 2 Unity, 2 off-profile); 4 of them labelled (43 requirements, 36 of them must, and 18 duties). Sonnet is the pooled rate of three runs with the per-run range; its issue counts are the total of the three. Opus is one run.
+
+| | Sonnet 5.5 (3 runs) | Opus 5.5 (1 run) |
+|---|---|---|
+| Requirements per report | 8.1 | 8.8 |
+| Invented citations | 0 / 1086 | 0 / 412 |
+| **Faithful lines** | **82%** (77–85%) | **94%** |
+| Linked facts (not counted against a line) | 19 | 1 |
+| Added / uncited fact | 4 / 22 | 0 / 1 |
+| Stronger verb / dropped hedge | 19 / 1 | 3 / 0 |
+| Shown as current / verdict too strong | 3 / 2 | 1 / 1 |
+| Recall / must recall | 100% / 100% | 100% / 100% |
+| Duties found / rated as a requirement | 54 of 54 / 2 | 18 of 18 / 0 |
+| Time per report | avg 18 s | avg 32 s |
+
+How far to trust it:
+- The judge varies between runs and misses errors. On two saved Sonnet runs, one pass with these rules caught 25 of the 32 real errors that an audit had confirmed. Read the rates as a comparison between runs, not as an exact error rate, and use several runs.
+- The judge is Opus 5.5, which may favour Opus output.
+- Recall is 100% for both models, so these labels don't separate them. Role stack, company stack and interview steps have no score.
+- Don't compare these rates with the older ones below: the bank format, the prompt, the postings and the scoring have all changed since.
 
 ### Results (2026-10-23)
 

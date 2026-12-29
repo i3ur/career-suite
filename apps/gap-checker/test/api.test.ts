@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { handleGapApi, ServiceError, type GapDeps, type GapResponse } from "../src/index.ts";
 
 const RESPONSE: GapResponse = {
-  report: { postingFound: true, summary: "Fits.", requirements: [] },
+  report: { postingFound: true, summary: "Fits.", fewRequirements: false, requirements: [], context: [] },
   issues: [],
   stats: { requirements: 0, citations: 0, inventedCitations: 0 },
   evidence: {},

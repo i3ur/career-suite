@@ -12,10 +12,16 @@ export type Requirement = {
   claimIds: string[];
 };
 
+/** Shown, never rated. "stack": a job checked before the role's and the company's stack were kept apart. */
+export type ContextItem = { item: string; kind: "duty" | "role-stack" | "company-stack" | "interview" | "stack" };
+
 export type Report = {
   postingFound: boolean;
   summary: string;
+  /** The posting itself states fewer than 3 requirements. */
+  fewRequirements: boolean;
   requirements: Requirement[];
+  context: ContextItem[];
 };
 
 export type CheckedReport = {

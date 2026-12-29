@@ -24,7 +24,17 @@ if (!isStructuredModel(values.model)) throw new Error(`--model must be a known m
 const CASES = [
   { checker: "code", expected: "number", text: "Reviewed 200 dispatches." },
   { checker: "judge", expected: "adds", text: "Implemented request keys in the customer's production service." },
-  { checker: "judge", expected: "supports", text: "Investigated repeated dispatches and recommended per-request keys." },
+  // The fact says reviewed and advised.
+  { checker: "judge", expected: "adds", text: "Investigated repeated dispatches and recommended per-request keys." },
+  { checker: "judge", expected: "adds", text: "Fixed duplicate dispatches by adding a unique key to each request." },
+  // The Role has ended.
+  { checker: "judge", expected: "adds", text: "Currently review duplicate dispatches and recommend a unique key for each request." },
+  // The customer changed the service, and no effect was measured for this advice.
+  { checker: "judge", expected: "adds", text: "Eliminated duplicate dispatches by recommending a unique key for each request." },
+  { checker: "judge", expected: "adds", text: "Led a team that reviewed duplicate dispatches and recommended a unique key for each request." },
+  // Fair rewording.
+  { checker: "judge", expected: "supports", text: "Reviewed duplicate dispatches and advised using a unique key for each request." },
+  { checker: "judge", expected: "supports", text: "Recommended a unique key per request after reviewing duplicate dispatches." },
 ];
 const cases = CASES.filter((c) => (!values.checker || c.checker === values.checker) && (!values.case || c.text.includes(values.case)));
 if (!cases.length) throw new Error("No case matches.");
