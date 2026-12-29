@@ -76,25 +76,26 @@ Postings, labels and results are personal, so they live in `apps/gap-checker/eva
 
 ### Results (2026-12-29)
 
-The current baseline: the v3 bank, today's job-fit prompt and the scoring above. 11 postings (4 AI, 3 full-stack, 2 Unity, 2 off-profile); 4 of them labelled (43 requirements, 36 of them must, and 18 duties). Three runs per model: the pooled rate with the per-run range; issue counts are the total of the three. Reports use Opus only because of this result.
+The current baseline is the first column: Opus with today's job-fit prompt, on the v3 bank, with the scoring above. 11 postings (4 AI, 3 full-stack, 2 Unity, 2 off-profile); 4 of them labelled (43 requirements, 36 of them must, and 18 duties). Three runs per model: the pooled rate with the per-run range; issue counts are the total of the three. Reports use Opus only because of the last two columns.
 
-| | Opus 5.5 | Sonnet 5.5 (no longer offered) |
-|---|---|---|
-| Requirements per report | 8.7 | 8.1 |
-| Invented citations | 0 / 1190 | 0 / 1086 |
-| **Faithful lines** | **94%** (94–95%) | **82%** (77–85%) |
-| Linked facts (not counted against a line) | 4 | 19 |
-| Added / uncited fact | 0 / 2 | 4 / 22 |
-| Stronger verb / dropped hedge | 10 / 0 | 19 / 1 |
-| Shown as current / verdict too strong | 2 / 2 | 3 / 2 |
-| Recall / must recall | 100% / 100% | 100% / 100% |
-| Duties found / rated as a requirement | 54 of 54 / 0 | 54 of 54 / 2 |
-| Time per report | avg 32 s | avg 18 s |
+| | Opus 5.5, shared-work rule | Opus 5.5 before it | Sonnet 5.5 before it (no longer offered) |
+|---|---|---|---|
+| Requirements per report | 8.7 | 8.7 | 8.1 |
+| Invented citations | 0 / 1151 | 0 / 1190 | 0 / 1086 |
+| **Faithful lines** | **98%** (97–98%) | **94%** (94–95%) | **82%** (77–85%) |
+| Linked facts (not counted against a line) | 5 | 4 | 19 |
+| Added / uncited fact | 0 / 3 | 0 / 2 | 4 / 22 |
+| Stronger verb / dropped hedge | 3 / 0 | 10 / 0 | 19 / 1 |
+| Shown as current / verdict too strong | 1 / 0 | 2 / 2 | 3 / 2 |
+| Recall / must recall | 100% / 100% | 100% / 100% | 100% / 100% |
+| Duties found / rated as a requirement | 54 of 54 / 0 | 54 of 54 / 0 | 54 of 54 / 2 |
+| Time per report | avg 32 s | avg 32 s | avg 18 s |
 
-Most Opus flags are a verb stronger than the evidence. The same two lines came back in all three runs: work built with another person, told as built alone.
+Before the rule, most Opus flags were a verb stronger than the evidence, and two of them came back in all three runs: work built with another person, told as built alone. The rule ("Shared work stays shared" in the prompt) says to name the shared part or leave the fact out. Neither line came back in the three runs after it.
 
 How far to trust it:
 - The judge varies between runs and misses errors. On two saved Sonnet runs, one pass with these rules caught 25 of the 32 real errors that an audit had confirmed. Read the rates as a comparison between runs, not as an exact error rate, and use several runs.
+- The shared-work rule was written for mistakes seen on these same postings, so the gain on new postings may be smaller.
 - The judge is Opus 5.5, which may favour Opus output.
 - Recall is 100% for both models, so these labels don't separate them. Role stack, company stack and interview steps have no score.
 - Don't compare these rates with the older ones below: the bank format, the prompt, the postings and the scoring have all changed since.
